@@ -10,7 +10,13 @@ const HIP = [[-180, 20], [-90, 25], [-45, 70], [0, 120], [45, 115], [90, 90], [1
 // KNEE_EXT·KNEE_INT = 넓적다리의 바깥·안쪽 돌림의 끝, KNEE_MAX = 무릎을 접는 끝, ARM_TWIST = 위팔이 기준에서 도는 끝(양쪽)
 //   바깥 돌림을 65°로 두었을 때는 엉덩이를 벽에 붙이고 무릎을 옆으로 연 채 발판을 디딘 자세(등반에서 흔한 자세)가 30° 넘는 것으로 재져 디딘 발이 떨어졌다 → 85°
 export const ANAT = { KNEE_EXT: 85 * D, KNEE_INT: 40 * D, KNEE_MAX: 150 * D, ARM_TWIST: 100 * D, hip: HIP };
-const hipMax = az => { const a = az / D; for (let i = 1; i < HIP.length; i++) if (a <= HIP[i][0]) { const [a0, e0] = HIP[i - 1], [a1, e1] = HIP[i]; return (e0 + (e1 - e0) * (a - a0) / (a1 - a0)) * D; } return HIP[HIP.length - 1][1] * D; };
+// 높은 발(p3d-0.15.10, 옵션 highStep — climb.js가 켠다. 사용자 녹화 "왼쪽 다리가 올라갈 수 있어 보이는데 안 올라간다" · 참고 영상의 무릎이 가슴 높이까지 올라가는 발):
+//   발을 골반 높이로 올리면 무릎이 가슴 쪽·바깥으로 높이 접힌다. 위의 범위(앞 120°·앞바깥 115°·바깥 돌림 85°)는 그 자세를 26~34° 넘는 것으로 봐 거부했다(test: 고관절 높이의 발은 어느 옆 자리에서도 거부).
+//   HS = { hip: 앞~옆(방위 −20°~110°)의 넓적다리 범위에 더할 각, tw: 바깥 돌림에 더할 각, line: 다리 선의 앞~옆 한계에 더할 각 }(rad). 0이면 전과 같다
+export const HS = { hip: 0, tw: 0, line: 0 };
+//   방위에 따른 몫: 앞~앞바깥(−20°~70°)은 다, 거기서 뒤·바깥(135°)과 안쪽(−45°)으로 0까지 줄어든다 — 옆(90°)은 0.7(넓적다리를 옆으로 수평 넘게 드는 것까지는 넓히지 않는다)
+const hsK = az => { const a = az / D; return a <= -45 || a >= 135 ? 0 : a < -20 ? (a + 45) / 25 : a > 70 ? (135 - a) / 65 : 1; };
+const hipMax0 = az => { const a = az / D; for (let i = 1; i < HIP.length; i++) if (a <= HIP[i][0]) { const [a0, e0] = HIP[i - 1], [a1, e1] = HIP[i]; return (e0 + (e1 - e0) * (a - a0) / (a1 - a0)) * D; } return HIP[HIP.length - 1][1] * D; };
 const qrot = (q, v) => { const x = v[0], y = v[1], z = v[2], qx = q[0], qy = q[1], qz = q[2], qw = q[3], ix = qw * x + qy * z - qz * y, iy = qw * y + qz * x - qx * z, iz = qw * z + qx * y - qy * x, iw = -qx * x - qy * y - qz * z;
   return [ix * qw + iw * -qx + iy * -qz - iz * -qy, iy * qw + iw * -qy + iz * -qx - ix * -qz, iz * qw + iw * -qz + ix * -qy - iy * -qx]; };
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(a[0], a[1], a[2]);
@@ -24,6 +30,7 @@ export function hipExcess(qH, hj, knee, sx) {
   if (el < 8 * D) return el - 20 * D; // 거의 아래로 늘어뜨린 넓적다리는 방위가 뜻이 없다
   return el - hipMax(Math.atan2(out, fwd));
 }
+function hipMax(az) { return hipMax0(az) + HS.hip * hsK(az); }
 // 다리 선(고관절 → 발목)이 뻗는 방향의 끝: 넓적다리의 범위만으로는 "무릎을 접어 발을 엉덩이 옆·어깨 높이에 대는" 자세가 걸러지지 않았다(무릎을 접으면 넓적다리는 범위 안이다).
 //   앞 105°(발이 고관절보다 조금 높은 높은 디딤까지), 앞·바깥 100°, 옆 75°, 뒤 30°, 반대쪽 옆 62°, 앞·안쪽 80°(엇갈려 디디기). 넓적다리의 방향·비틀림이 먼저 거르고 이것은 느슨한 바깥 울타리다
 //   (옆 62°·반대쪽 옆 30°로 두었을 때는 엇갈려 디디는 보통 발(몸 건너편 49cm, 62cm 아래)이 거부됐다)
@@ -32,7 +39,7 @@ const tabMax = (T, az) => { const a = az / D; for (let i = 1; i < T.length; i++)
 // 다리 전체가 범위를 넘은 각(rad. 안이면 음수): 넓적다리의 방향, 다리 선의 방향, 정강이가 위를 향하는 정도(발목이 무릎보다 한참 높으면 발바닥으로 누를 수 없다 — 수평에서 25° 위까지), 넓적다리의 비틀림 가운데 가장 큰 것
 export function legExcess(qH, hj, knee, ank, sx) {
   const L = qrot(qH, [1, 0, 0]), U = qrot(qH, [0, 1, 0]), F = qrot(qH, [0, 0, 1]), u = nrm([ank[0] - hj[0], ank[1] - hj[1], ank[2] - hj[2]]), el = Math.acos(Math.min(1, Math.max(-1, -dot(u, U))));
-  const line = el < 8 * D ? el - 25 * D : el - tabMax(LINE, Math.atan2(dot(u, L) * sx, dot(u, F)));
+  const azL = Math.atan2(dot(u, L) * sx, dot(u, F)), line = el < 8 * D ? el - 25 * D : el - tabMax(LINE, azL) - HS.line * hsK(azL);
   const sh = nrm([ank[0] - knee[0], ank[1] - knee[1], ank[2] - knee[2]]), shin = Math.asin(Math.min(1, Math.max(-1, sh[1]))) - 25 * D;
   return Math.max(hipExcess(qH, hj, knee, sx), line, shin, twistOver(femurTwist(qH, hj, knee, ank, sx)));
 }
@@ -51,7 +58,7 @@ export function femurTwist(qH, hj, knee, ank, sx) {
   const kb = dot(b, t); b = [b[0] - t[0] * kb, b[1] - t[1] * kb, b[2] - t[2] * kb]; if (len(b) < 1e-4) return null; const b0 = nrm(b), pn = nrm(p);
   return -sx * Math.atan2(dot(cross(b0, pn), t), dot(b0, pn));
 }
-const twistOver = tw => (tw === null ? -1 : Math.max(tw - ANAT.KNEE_EXT, -tw - ANAT.KNEE_INT));
+const twistOver = tw => (tw === null ? -1 : Math.max(tw - ANAT.KNEE_EXT - HS.tw, -tw - ANAT.KNEE_INT));
 // 두 마디의 가운데 관절 자리: a = 뿌리 관절, e = 끝, pole = 굽는 쪽
 const midAt = (a, e, l1, l2, pole) => { const dv = [e[0] - a[0], e[1] - a[1], e[2] - a[2]], d0 = len(dv), d = Math.min(Math.max(d0, Math.abs(l1 - l2) + 1e-4), (l1 + l2) * 0.999), u = d0 > 1e-6 ? [dv[0] / d0, dv[1] / d0, dv[2] / d0] : [0, -1, 0], x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), k = dot(pole, u), q = nrm([pole[0] - u[0] * k, pole[1] - u[1] * k, pole[2] - u[2] * k]);
   return { mid: [a[0] + u[0] * x + q[0] * h, a[1] + u[1] * x + q[1] * h, a[2] + u[2] * x + q[2] * h], u, q, h }; };
