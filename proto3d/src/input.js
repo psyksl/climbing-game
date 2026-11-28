@@ -28,6 +28,11 @@ const DEFAULT = [
   { id: 'bodyD', ctx: ['wall'], keys: ['KeyS'], label: '몸 아래로' },
   { id: 'bodyL', ctx: ['wall'], keys: ['KeyA'], label: '몸 왼쪽(화면 기준)' },
   { id: 'bodyR', ctx: ['wall'], keys: ['KeyD'], label: '몸 오른쪽(화면 기준)' },
+  // 수동 몸 쓰기(p3d-0.16.0, 옵션 bodyKeys — 키 배치 임시. 누르는 동안): 엉덩이 뒤로 · 상체 뒤로 · 몸 틀기
+  { id: 'useHip', ctx: ['wall'], keys: ['KeyX'], label: '엉덩이 뒤로 빼기(누르는 동안)' },
+  { id: 'useLean', ctx: ['wall'], keys: ['KeyC'], label: '상체 뒤로 빼기(누르는 동안)' },
+  { id: 'useTwL', ctx: ['wall'], keys: ['Digit1'], label: '몸 왼쪽으로 틀기(누르는 동안)' },
+  { id: 'useTwR', ctx: ['wall'], keys: ['Digit2'], label: '몸 오른쪽으로 틀기(누르는 동안)' },
   { id: 'camDrag', ctx: ['ground', 'view'], keys: ['Mouse2'], drag: true, label: '누른 채 끌기 = 시점 돌리기' },
   { id: 'viewMode', ctx: ['any'], keys: ['KeyV'], label: '시점 보기 모드(조작 멈춤) 켬·끔' },
   { id: 'camZoom', ctx: ['any'], keys: ['Wheel'], label: '시점 가까이·멀리' },

@@ -84,7 +84,7 @@ function resid(x, c, out) {
   // ③ 덜 움직이는 쪽(기본 자세로 돌아가려는 약한 힘)과 한계
   r[n++] = W.regP * x[PX]; r[n++] = W.regP * x[PY]; r[n++] = W.regP * (c.pzT ? 4 : 1) * (x[PZ] - (c.pzT || 0)); // pzT = 자세 보조가 청한 골반의 앞뒤 자리(p3d-0.12.0, 엉덩이 빼기. 무게중심 항이 윗몸을 반대로 보낸다)
   r[n++] = W.regH[0] * (c.yawH ? 3 : 1) * (x[YH] - (c.yawH || 0)); r[n++] = W.regH[1] * x[PH]; r[n++] = W.regH[2] * x[RH];
-  r[n++] = W.regC[0] * (x[YC] - (c.twist || c.yawT)) * (c.twist ? 1.5 : 1); r[n++] = W.regC[1] * (x[PC] - c.pitch); r[n++] = W.regC[2] * x[RC];
+  r[n++] = W.regC[0] * (x[YC] - (c.twist || c.yawT)) * (c.twist ? 1.5 : 1); r[n++] = W.regC[1] * (c.leanW || 1) * (x[PC] - c.pitch); r[n++] = W.regC[2] * x[RC];
   { const dy = x[YC] - x[YH], dp = x[PC] - x[PH], dr = x[RC] - x[RH]; // 척추가 꺾이는 정도(가슴 − 골반): 비틀기 35°, 숙임·젖힘 30°, 옆 25°를 넘으면 크게
     r[n++] = W.spine * dy; r[n++] = W.spine * dp; r[n++] = W.spine * dr; r[n++] = W.spineLim * hp(Math.abs(dy) - 0.61); r[n++] = W.spineLim * hp(Math.abs(dp) - 0.52); r[n++] = W.spineLim * hp(Math.abs(dr) - 0.44); }
   for (let i = 0; i < 2; i++) { const s = x[SL + i]; r[n++] = W.clav * (s - c.shr[i]); r[n++] = W.clavLim * hp(s - 0.50); r[n++] = W.clavLim * hp(-0.18 - s); }
