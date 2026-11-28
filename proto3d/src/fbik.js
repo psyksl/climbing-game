@@ -83,7 +83,7 @@ function resid(x, c, out) {
   { const ax = nrm(sub(g.chest, g.hip)); r[n++] = W.axis * (ax[0] - c.axis[0]); r[n++] = W.axis * (ax[1] - c.axis[1]); r[n++] = W.axis * (ax[2] - c.axis[2]); }
   // ③ 덜 움직이는 쪽(기본 자세로 돌아가려는 약한 힘)과 한계
   r[n++] = W.regP * x[PX]; r[n++] = W.regP * x[PY]; r[n++] = W.regP * (c.pzT ? 4 : 1) * (x[PZ] - (c.pzT || 0)); // pzT = 자세 보조가 청한 골반의 앞뒤 자리(p3d-0.12.0, 엉덩이 빼기. 무게중심 항이 윗몸을 반대로 보낸다)
-  r[n++] = W.regH[0] * x[YH]; r[n++] = W.regH[1] * x[PH]; r[n++] = W.regH[2] * x[RH];
+  r[n++] = W.regH[0] * (c.yawH ? 3 : 1) * (x[YH] - (c.yawH || 0)); r[n++] = W.regH[1] * x[PH]; r[n++] = W.regH[2] * x[RH];
   r[n++] = W.regC[0] * (x[YC] - (c.twist || c.yawT)) * (c.twist ? 1.5 : 1); r[n++] = W.regC[1] * (x[PC] - c.pitch); r[n++] = W.regC[2] * x[RC];
   { const dy = x[YC] - x[YH], dp = x[PC] - x[PH], dr = x[RC] - x[RH]; // 척추가 꺾이는 정도(가슴 − 골반): 비틀기 35°, 숙임·젖힘 30°, 옆 25°를 넘으면 크게
     r[n++] = W.spine * dy; r[n++] = W.spine * dp; r[n++] = W.spine * dr; r[n++] = W.spineLim * hp(Math.abs(dy) - 0.61); r[n++] = W.spineLim * hp(Math.abs(dp) - 0.52); r[n++] = W.spineLim * hp(Math.abs(dr) - 0.44); }
@@ -173,6 +173,8 @@ export function stepFB(fb, c, dt) {
 // 쓰는 값(fb.x·fb.v)만 한 걸음 뒤따르게 한다(풀지 않는다) — climb.js의 뻗기 전 검사가 풀이 값이 갈 자리를 정해 놓고 지연만 따라가 보는 데 쓴다. stepFB의 뒤따르기와 같은 식
 export function fbFollow(fb, xsT, dt) { for (let i = 0; i < NF; i++) follow(fb, i, xsT[i], FBW.hl[i], dt); }
 // 풀이 값 xs에서 잡은 팔 i의 걸린 깊이 [몸통, 머리](climb.js가 손을 뻗기 시작할 때의 값을 적어 두는 데 쓴다)
+// 몸의 자리 pos에서의 무게중심 기준(stepFB가 문맥에 넣는 값과 같은 식) — climb.js의 몸 쓰기 시험(bodyTry)이 몸을 옮긴 문맥을 만들 때 쓴다
+export const fbCom0 = (pos, yaw) => comOf(fk(NEUTRAL, pos, yaw));
 export const fbHeldPen = (xs, c, i) => { const A = c.arms[i]; if (!A || !A.pole) return null; const g = fk(xs, c.pos, c.yaw); return heldPen(g, g.sh[i], A.goal, A.pole, c.headE); };
 // 시험·진단용: 풀이 값 xs에서의 잔차와 몸의 자리
 export const fbDebug = (xs, c) => { const r = new Float64Array(120), n = resid(xs, c, r), g = fk(xs, c.pos, c.yaw), hd = add(g.chest, qrot(g.qC, [DIM.oNeck[0] + DIM.oHead[0] + DIM.headCT[0], DIM.oNeck[1] + DIM.oHead[1] + DIM.headCT[1], DIM.oNeck[2] + DIM.oHead[2] + DIM.headCT[2]])); return { r: Array.from(r.slice(0, n)), g, hd, sdHead: sdBoxes(c.boxesHead, hd), headR: DIM.headR }; };
