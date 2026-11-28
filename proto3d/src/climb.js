@@ -1795,7 +1795,7 @@ export function stepClimb(S, inp, dt) {
     // 골반만 뒤로 빼는 몫(K.woutL)은 손발이 청한 것만 따른다: 턱을 비켜 가려는 몫(clearNeed)까지 골반 치우침에 넣으면 무게중심을 맞추느라 가슴이 벽 쪽으로 나가 턱에 더 가까워졌고, 풀이가 가슴을 한계(34°)까지 틀어 잡은 팔이 몸통을 지나갔다
     const TL = T; T = Math.max(T, K.clearNeed || 0);
     if (!poseAssistOn(S) || !held.length) T = 0; else T = Math.min(T, (K.wout || 0) + outRoom(S));
-    if (K.use && K.use.out > 0 && held.length) T = Math.max(T, K.use.out); if (K.um && K.um.out && held.length) T += K.um.out; // 몸 쓰기(p3d-0.16.0)가 청한 몸 빼기(절대값): 판정을 거쳐 청한 값이라 OUT_MAX로 묶지 않는다
+    if (held.length && ((K.use && K.use.out > 0) || (K.um && K.um.out))) T = Math.max(T, (K.use ? K.use.out || 0 : 0) + (K.um ? K.um.out : 0)); // 수동 키의 몫은 청한 값에 더한다(T에 더하면 턱을 비켜 가려는 몫 clearNeed = 지금 값 + 모자람과 맞물려 끝없이 커졌다 — 브라우저 키 시험에서 1.1m) // 몸 쓰기(p3d-0.16.0)가 청한 몸 빼기(절대값): 판정을 거쳐 청한 값이라 OUT_MAX로 묶지 않는다
     K.woutT = T; K.wout = (K.wout || 0) + clamp(T - (K.wout || 0), -CL.OUT_V * dt, CL.OUT_V * dt);
     K.woutL = Math.min(K.wout, (K.woutL || 0) + clamp(Math.min(TL, T) - (K.woutL || 0), -CL.OUT_V * dt, CL.OUT_V * dt)); }
   // p3d-0.12.3 자세 보조: 벽면에 댄 발(smear)이 있으면 기준 자리의 깊이를 몸에 맞춰 되돌리지 않는다(OLDSMEARLEAD = 옛 방식). 되돌리면 "발 하중이 0.1을 넘어야 몸이 벽에서 떨어지고, 몸이 떨어져야 발 하중이 는다"가 되어, 하중이 0.09~0.10에 머물면 끝내 벽에 붙은 채 흔들렸다(캡처·벽 딛기: 고개를 들어 몸 자리가 1cm 달라진 것만으로 갈렸다)
