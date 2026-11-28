@@ -1340,7 +1340,7 @@ function collide(S, T) {
   const shParts = DIM.boxCollide && !globalThis.OLDPHYSH && T.sh ? T.sh.map(p => ({ n: '어깨', x: p.x, z: p.z, y0: p.y - DIM.armR.upper[0], y1: p.y + DIM.armR.upper[0], r: DIM.armR.upper[0] })) : [];
   const parts = [...torsoParts, ...shParts, { n: '머리', x: T.head.x, z: T.head.z, y0: T.head.y - CL.R_HEAD, y1: T.head.y + CL.R_HEAD, r: DIM.boxCollide ? DIM.headR : CL.R_HEAD }];
   const shift = (dx, dy, dz) => { for (const Q2 of parts) { Q2.x += dx; Q2.z += dz; Q2.y0 += dy; Q2.y1 += dy; } };
-  const passOn = optEffect(S.opt).pass && !!globalThis.PASS_COL && fbOn(K) && DIM.boxCollide && K.on && K.hands.some(h => h.st === 'hold'), PBOX = globalThis.PASS_BOX ?? CL.PASS_BOX, PSTEP = (globalThis.PASS_V ?? CL.PASS_V) * PHY.DT, pacc = V();
+  const passOn = optEffect(S.opt).pass && !globalThis.NOPASSCOL && fbOn(K) && DIM.boxCollide && K.on && K.hands.some(h => h.st === 'hold'), PBOX = globalThis.PASS_BOX ?? CL.PASS_BOX, PSTEP = (globalThis.PASS_V ?? CL.PASS_V) * PHY.DT, pacc = V();
   let bump = '';
   for (const P of parts) for (const x of S.world.boxes) {
     if (x.kind === 'floor' || P.y1 <= x.min.y || P.y0 >= x.max.y) continue;

@@ -17,6 +17,8 @@ const SCN = { r1: { course: '빨강', steps: [['hand', 0, '빨강 2'], ['foot', 
   b7p: { course: '파랑', stand: ['파랑 7', '파랑 8'], plat: +(E.PLAT || 0.55), steps: [['hand', 0, '파랑 7'], ['hand', 1, '파랑 8'], ['foot', 0, '파랑 발8'], ['foot', 1, '파랑 발7'], ['unplat'], ['W']] },
   // g7p(p3d-0.15.9 사용자 녹화 33~48초): 왼손 초록 7 · 오른손 초록 8을 잡고 W — 몸통이 지나가야 할 초록 5·6(가운데 선에서 3cm 옆, 벽에서 14cm 튀어나옴)의 밑면에 걸려 30초 넘게 오르지 못했다("몸통: 초록 5 아래에 닿음"이 1초마다)
   g7p: { course: '초록', stand: ['초록 7', '초록 8'], plat: +(E.PLAT || 1.0), steps: [['hand', 0, '초록 7'], ['hand', 1, '초록 8'], ['unplat'], ['smear', 0, [+(E.SX || -0.22), +(E.SY || 1.55)]], ['W']] },
+  // kx(p3d-0.15.9 사용자 녹화 2: 검정 코스): 서는 자리·발판 높이·단계를 환경 변수로 준다(STAND='["검정 7","검정 6"]' PLAT=2.0 STEPS='[…]')
+  kx: { course: '검정', stand: JSON.parse(E.STAND || '["검정 7","검정 6"]'), plat: +(E.PLAT || 2.0), steps: [] },
   r3: { course: '빨강', steps: [['hand', 0, '빨강 2'], ['hand', 1, '빨강 시작'], ['foot', 1, '빨강 발2'], ['W']] } }[E.SCN || 'r1']; if (E.STEPS) SCN.steps = JSON.parse(E.STEPS);
 const C = world.courses.find(c => c.name === SCN.course || c.id === SCN.course) || world.courses.find(c => world.boxes.some(b => b.course === c.id && b.name.startsWith(SCN.course)));
 if (!C) { console.log('코스 없음', world.courses.map(c => c.id + '/' + c.name).join(' ')); process.exit(1); }
