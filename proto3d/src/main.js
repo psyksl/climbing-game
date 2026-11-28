@@ -248,11 +248,11 @@ let helpFor = '';
 function drawHelp() {
   const m = input.st.mode, key = m + OPT.helpFold + OPT.dev + OPT.handMode + OPT.footAssist + OPT.wallRest + BIND.map(b => b.keys.join()).join('|'); if (key === helpFor) return; helpFor = key;
   const row = b => `<span class=k>${b.keys.map(keyName).filter((v, i, a) => a.indexOf(v) === i).join(' / ')}</span> ${b.label}`, kOf = id => keyName(BIND.find(b => b.id === id).keys[0]);
-  const part = (c, on, dev) => { const L = BIND.filter(b => b.ctx.includes(c) && (dev || !b.dev)); return L.length ? `<div class=${on ? 'on' : 'off'}><b>${CTX_KO[c]}</b>${on && c !== 'any' ? ' ← 지금' : ''}<br>${L.map(row).join('<br>')}</div>` : ''; };
+  const part = (c, on, dev) => { const L = BIND.filter(b => b.ctx.includes(c) && (dev || !b.dev) && (OPT.bodyKeys || !/^use(Hip|Lean|TwL|TwR)$/.test(b.id))); return L.length ? `<div class=${on ? 'on' : 'off'}><b>${CTX_KO[c]}</b>${on && c !== 'any' ? ' ← 지금' : ''}<br>${L.map(row).join('<br>')}</div>` : ''; };
   // p3d-0.15.3(임시 배치): 접힘 = 한 줄만. 펼침 = 지금 문맥 + 공통. 개발 모드 = 다른 문맥과 개발 키까지(개발 키는 개발 모드에서만 듣는다 — 보이는 줄과 듣는 키가 같다)
   // p3d-0.15.4(GPT 시안 — 사용자 확정 아님): 접힌 줄은 지금 문맥의 핵심만, 키는 실제 배정에서 가져온 키캡으로(글자를 고정해 적지 않는다). 개발 모드는 작은 배지
   const cap = (...ids) => `<span class=k>${ids.map(kOf).filter((v, i, a) => a.indexOf(v) === i).join(' ')}</span>`, badge = OPT.dev ? ' <span class=badge>개발 모드</span>' : '';
-  if (OPT.helpFold) { help.innerHTML = `<b>조작</b>${badge} ` + (m === 'wall' ? `${cap('limbL', 'limbR')} 손 ${cap('footMod')} 발 선택 ${cap('bodyU', 'bodyL', 'bodyD', 'bodyR')} 몸 이동 ${cap('jump')} 점프` : `${cap('moveF', 'moveL', 'moveB', 'moveR')} 걷기 ${cap('run')} 달리기 ${cap('jump')} 점프 ${cap('limbL', 'limbR')} 손`) + ` ${cap('helpAll')} 조작표 펼치기`; return; }
+  if (OPT.helpFold) { help.innerHTML = `<b>조작</b>${badge} ` + (m === 'wall' ? `${cap('limbL', 'limbR')} 손 ${cap('footMod')} 발 선택 ${cap('bodyU', 'bodyL', 'bodyD', 'bodyR')} 몸 이동 ${OPT.bodyKeys ? `${cap('useHip')} 엉덩이 뒤로 ${cap('useLean')} 상체 뒤로 ${cap('useTwL', 'useTwR')} 몸 틀기 ` : ''}${cap('jump')} 점프` : `${cap('moveF', 'moveL', 'moveB', 'moveR')} 걷기 ${cap('run')} 달리기 ${cap('jump')} 점프 ${cap('limbL', 'limbR')} 손`) + ` ${cap('helpAll')} 조작표 펼치기`; return; }
   help.innerHTML = `<b>조작 (임시 배치)</b>${badge}` + part(m, true, OPT.dev)
     + (OPT.dev ? ['ground', 'wall', 'view'].filter(c => c !== m && m !== 'gallery').map(c => part(c, false, true)).join('') + part('any', true, true) : part('any', true, false))
     + (conflicts().length ? `<span class=warn>겹친 입력: ${conflicts().map(c => keyName(c.key)).join(', ')}</span>` : '');
@@ -335,7 +335,7 @@ const footLog = e => (e.type === 'lift' && e.placed === 'user' && e.fcause !== '
 // 일반 화면의 손 기록(p3d-0.15.6): 거부 = 까닭 + 힌트, 예약 = "닿으면 잡아요." 같은 거부를 이어 누르면 줄을 쌓지 않고 횟수만 붙인다. 개발 모드에서는 원래 문구(까닭·cm)를 그대로 보인다
 const handLog = e => { if (OPT.dev || e.limb !== 'hand') return ''; if (e.type === 'arm') return `${e.name} · 닿으면 잡아요.`; if (e.type !== 'reject') return ''; const w = HAND_WHY(e.why); if (!w) return ''; const L = sim.climb.log; let n = 0; for (let k = L.length - 1; k >= 0; k--) { const x = L[k]; if (x.type === 'try' || x.type === 'plan' || x.type === 'guard') continue; if (x.type === 'reject' && x.limb === 'hand' && x.i === e.i && HAND_WHY(x.why) && HAND_WHY(x.why)[0] === w[0]) n++; else break; }
   return `${e.name} · <span class=warn>${w[0]}</span>${w[1] ? ' ' + w[1] : ''}${n > 1 ? ` (${n}번)` : ''}`; };
-const LOG_KO = { cancel: '취소', grab: '잡음', reject: '거부', release: '놓음', slip: '놓침', step: '디딤', lift: '발이 떨어짐', enter: '벽 등반 시작', exit: '벽 등반 끝', bump: '부딪힘', push: '도약 힘주기 시작', pushEnd: '도약 힘주기 끝', assist: '잡기 보정', arm: '예약', auto: '자동', wstop: '몸 위로 멈춤' };
+const LOG_KO = { cancel: '취소', grab: '잡음', reject: '거부', release: '놓음', slip: '놓침', step: '디딤', lift: '발이 떨어짐', enter: '벽 등반 시작', exit: '벽 등반 끝', bump: '부딪힘', push: '도약 힘주기 시작', pushEnd: '도약 힘주기 끝', assist: '잡기 보정', arm: '예약', auto: '자동', wstop: '몸 위로 멈춤', use: '몸 쓰기', hint: '알림' };
 // 임시 표시(진단 정보): 최근 300프레임의 실행 성능. 게임 시간 ÷ 실제 시간이 100%보다 낮으면 게임이 실제보다 느리게 가고 있는 것이다(느리게 ×0.25를 켜면 25%)
 function perfLine() { const w = perfWin(); return w ? `<div class=dim>실행(최근 ${w.n}프레임) ${w.fps.toFixed(0)} fps · 가장 긴 프레임 ${w.maxMs.toFixed(0)}ms · CPU 계산 시간 ${w.stepMs.toFixed(1)}ms/프레임 · 화면 갱신 처리 시간 ${w.drawMs.toFixed(1)}ms/프레임(그리기 호출까지. 그래픽 카드의 전체 비용이 아니다) · 게임 시간 ÷ 실제 시간 ${(w.simRatio * 100).toFixed(0)}% · 버린 시간 ${w.drop.toFixed(2)}초(전체 ${PERF.drop.toFixed(2)}초)</div>` : ''; }
 function drawHud(fps) {
