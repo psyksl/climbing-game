@@ -456,6 +456,7 @@ export const optEffect = opt => { const o = opt || {}, poseAssist = (!!o.poseAss
   // soft = 버티지 못하는 방향의 손에는 힘을 싣지 않는다(p3d-0.15.10, 옵션 softGrip — 사용자 녹화 "다리가 위로 올라가면 손이 풀리는 경우가 있네").
   //   0.11.4의 규칙(당기는 방향이 턱이 버티는 범위 밖인 손은 GRIP_BAD_CAP까지만 당긴다)은 발이 디뎌 있을 때만이었다 — 발 없이 두 손으로 매달려 W로 오르면
   //   어깨가 낮은 쪽 손의 높이에 다가가며 그 손이 0.1초 뒤 "당기는 방향이 턱에서 벗어남"으로 풀렸다(wstop_trace g7p). 켜면 **제대로 버티는 다른 손이 있을 때도** 그 손의 힘을 묶는다(손은 붙어 있고 힘만 뺀다)
+  //   낮은 손(h.cone — 전신 연결의 마찰 범위 안에서만 힘을 내는 손)도 같다: 범위의 끝에 닿아도(lim) 풀리지 않고 낼 수 있는 만큼만 낸다 — 모자라면 몸이 오르지 못할 뿐이다(사용자의 검정 7·5 상태에서 W+A로 왼손이 풀림. NOSOFTCONE = 이 부분 끔)
   const soft = (!!o.softGrip || !!globalThis.SOFTGRIP) && !globalThis.NOSOFTGRIP;
   return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft }; };
 // 높은 발의 범위를 관절 모듈에 적는다(판정·IK·전신 풀이가 같은 범위를 읽는다). 걸음·명령·미리보기의 들머리에서 부른다
@@ -1892,7 +1893,7 @@ export function stepClimb(S, inp, dt) {
     const pull = K.T.sh[h.i].clone().sub(h.goal).normalize(), down = -pull.y, out = Math.max(0, pull.dot(h.n)), lat = pull.clone().addScaledVector(h.n, -pull.dot(h.n)).setY(0).length();
     // 잡기 보정(p3d-0.11.4): 막 잡은 손(NEW_T 안)은 몸이 그 손 아래로 흔들려 오는 동안 당기는 방향의 한계를 ASSIST_GRIP_ANG까지 넓힌다(다른 손을 놓고 흔들려 오는 첫 0.3~0.5초에 각이 커서 곧바로 놓쳤다)
     const gAng = assistOn(S) && K.tick - (h.grabTick ?? -1e9) < CL.NEW_T / dt ? CL.ASSIST_GRIP_ANG : CL.GRIP_ANG;
-    const bad = h.load < CL.GRIP_MIN || (h.cone && !lim.includes(h)) ? '' : h.pressK > 0 ? (Math.hypot(pull.x, pull.z) / Math.max(pull.y, 1e-3) > Math.tan(CL.GRIP_ANG) ? '누르는 방향이 턱에서 벗어남' : '') : down <= 0.05 ? '위로는 당길 수 없음(어깨가 턱보다 위)' : Math.hypot(out, lat) / down > Math.tan(gAng) ? '당기는 방향이 턱에서 벗어남' : '';
+    const bad = h.load < CL.GRIP_MIN || (h.cone && (!lim.includes(h) || (softF && !globalThis.NOSOFTCONE))) ? '' : h.pressK > 0 ? (Math.hypot(pull.x, pull.z) / Math.max(pull.y, 1e-3) > Math.tan(CL.GRIP_ANG) ? '누르는 방향이 턱에서 벗어남' : '') : down <= 0.05 ? '위로는 당길 수 없음(어깨가 턱보다 위)' : Math.hypot(out, lat) / down > Math.tan(gAng) ? '당기는 방향이 턱에서 벗어남' : '';
     //   넓힌 한계 안이지만 원래 한계(GRIP_ANG) 밖이고 먼저 잡던 다른 손이 있으면 그 손을 놓아 몸이 새 손 아래로 오게 한다(두 손이 함께 버티면 몸이 그 자리에 머물러 넓힌 시간이 끝나는 순간 새 손이 놓쳤다)
     //   p3d-0.15.7: 낮은 손(h.cone — 전신 연결에서 발판을 디딘 채 어깨 가까이·아래에 있는 손. 위의 bad에서 당기는 방향의 규칙을 받지 않는다)에는 이 규칙도 걸지 않는다 — 두 발로 서서 W로 오르는 동안 막 잡은 손이 어깨 높이로 내려오면
     //   "당기는 방향이 원래 한계 밖"이 되어 먼저 잡은 다른 손을 스스로 놓았다(짧은 구간의 길 e: 초록 6을 잡고 W를 누르는 동안 초록 5의 왼손이 명령 없이 풀림 → 맞잡기가 "몸에 막혀"로 실패). OLDSIDECONE = 전처럼
