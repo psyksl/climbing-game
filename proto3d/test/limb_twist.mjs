@@ -16,7 +16,9 @@ const world = makeGym(), DEPTH = +(E.DEPTH || 3), R = +(E.R || 1.15);
 console.log(provLine(prov()), `· 깊이 ${DEPTH} · 둘레 ${R}m · 손 명령 ${PICK ? '손 조작 2의 떼어 보내기(pick)' : '눌러 보내기'}`);
 const IDS = (E.COURSES || world.courses.map(c => c.id).join(',')).split(',');
 const front = (b, n) => { const c = b.min.clone().add(b.max).multiplyScalar(0.5), half = Math.abs(n.x) * (b.max.x - b.min.x) / 2 + Math.abs(n.z) * (b.max.z - b.min.z) / 2; return c.addScaledVector(n, half).setY(b.max.y); };
-function state(C, d) { const sim = makeSim(rig, world, CLIPS), n = new THREE.Vector3(...C.frame.n), holds = world.boxes.filter(b => b.course === C.id && b.role !== 'foot').sort((a, b) => a.seq - b.seq);
+// 상태는 늘 같은 방식으로 세운다(손 미리 보내 보기는 끈 채 — 켬·끔이 같은 자세에서 시작하게). 세운 뒤에 환경의 설정으로 돌린다
+function state(C, d) { const keepND = globalThis.NOHANDDRY; globalThis.NOHANDDRY = 1; try { return state0(C, d); } finally { if (keepND === undefined) delete globalThis.NOHANDDRY; else globalThis.NOHANDDRY = keepND; } }
+function state0(C, d) { const sim = makeSim(rig, world, CLIPS), n = new THREE.Vector3(...C.frame.n), holds = world.boxes.filter(b => b.course === C.id && b.role !== 'foot').sort((a, b) => a.seq - b.seq);
   sim.reset({ pos: C.startPos, yaw: C.startYaw }); Object.assign(sim.opt, { posture: 'fb', grabAssist: true, poseAssist: true, easy: E.EASY === '1', press: true, footAssist: true, wallRest: false, linkPose: true, planReach: true, autoGuard: true });
   if (!globalThis.__optLine) console.log(globalThis.__optLine = provOptLine(sim));
   let look = null; const step = (k, cmd = []) => { for (let i = 0; i < k; i++) sim.step({ mx: 0, mz: 0, cxSign: 1, ...(look ? { look } : {}), cmd: i ? [] : cmd }); }, setLook = p => { look = p.toArray(); };
