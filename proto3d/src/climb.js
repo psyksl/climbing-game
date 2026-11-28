@@ -453,7 +453,11 @@ export const optEffect = opt => { const o = opt || {}, poseAssist = (!!o.poseAss
   const pass = (!!o.bodyPass || !!globalThis.BODYPASS) && !globalThis.NOBODYPASS && poseAssist;
   // high = 높은 발(p3d-0.15.10, S.opt.highStep — 발을 골반 높이까지 올릴 수 있게 고관절 범위를 넓힌다: anat.js HS. HIGHSTEP = 시험 전체 켬, NOHIGHSTEP = 끔). 관절 범위를 쓰는 새 자세 방식에서
   const high = (!!o.highStep || !!globalThis.HIGHSTEP) && !globalThis.NOHIGHSTEP;
-  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high }; };
+  // soft = 버티지 못하는 방향의 손에는 힘을 싣지 않는다(p3d-0.15.10, 옵션 softGrip — 사용자 녹화 "다리가 위로 올라가면 손이 풀리는 경우가 있네").
+  //   0.11.4의 규칙(당기는 방향이 턱이 버티는 범위 밖인 손은 GRIP_BAD_CAP까지만 당긴다)은 발이 디뎌 있을 때만이었다 — 발 없이 두 손으로 매달려 W로 오르면
+  //   어깨가 낮은 쪽 손의 높이에 다가가며 그 손이 0.1초 뒤 "당기는 방향이 턱에서 벗어남"으로 풀렸다(wstop_trace g7p). 켜면 **제대로 버티는 다른 손이 있을 때도** 그 손의 힘을 묶는다(손은 붙어 있고 힘만 뺀다)
+  const soft = (!!o.softGrip || !!globalThis.SOFTGRIP) && !globalThis.NOSOFTGRIP;
+  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft }; };
 // 높은 발의 범위를 관절 모듈에 적는다(판정·IK·전신 풀이가 같은 범위를 읽는다). 걸음·명령·미리보기의 들머리에서 부른다
 const syncHS = S => { const on = optEffect(S.opt).high, G = globalThis; HS.hip = on ? (G.HS_HIP ?? CL.HS_HIP) * deg : 0; HS.tw = on ? (G.HS_TW ?? CL.HS_TW) * deg : 0; HS.line = on ? (G.HS_LINE ?? CL.HS_LINE) * deg : 0; };
 const planOn = S => optEffect(S.opt).plan && fbOn(S.climb), dryOn = S => optEffect(S.opt).dry && fbOn(S.climb) && DIM.boxCollide;
@@ -1841,10 +1845,11 @@ export function stepClimb(S, inp, dt) {
   //   (처음에는 높이로만 줄였더니, 어깨가 손 높이 가까이 올라간 채 발을 옮길 때 두 손이 "당기는 방향이 턱에서 벗어남"으로 함께 미끄러졌다 — 초록, 누르기 끔에서는 3/3이던 코스)
   const prsF = pressOn(S) && planted.some(f => f.kind === 'top' && f.box && f.box.kind !== 'floor');
   const linkF = linkOn(S) && prsF && !K.push && !globalThis.OLDARMLINE;
+  const softF = optEffect(S.opt).soft;
   for (const h of held) { const uh = h.goal.clone().sub(T.sh[h.i]).normalize(), pk = prsF && !K.push ? clamp((-uh.y - 0.25) / 0.35, 0, 1) : 0; h.pressK = pk; h.cone = false;
     if (linkF && h.low) { const d = T.sh[h.i].distanceTo(h.goal); h.cone = true; C.push({ hand: true, f0: h.F, n: UP, mu: Math.tan(CL.GRIP_ANG), w: uh.y >= 0 ? uh : uh.clone().negate(), cap: CL.ARM_F * BW, perp: CL.ARM_TQ * BW / Math.max(d, 0.20), eps: 0.3, r: h.goal.clone().sub(com) }); who.push(h); continue; }
     if (pk > 0) { C.push({ arm: true, f0: null, u: uh.clone().negate(), cap: CL.PRESS_F * BW * pk, r: h.goal.clone().sub(com) }); who.push(h); continue; }
-    const cap = (K.push ? (assistOn(S) && held.length === 1 && !globalThis.OLDBURST ? CL.ASSIST_BURST1 : CL.ARM_BURST) : CL.ARM_F) * BW * (prsF && !K.push ? clamp((Math.tan(CL.GRIP_ANG) - Math.hypot(uh.x, uh.z) / Math.max(uh.y, 1e-3)) / 0.3, 0, 1) : 1);  C.push({ arm: true, f0: h.F, u: uh, cap: DIM.boxCollide && !globalThis.OLDGRIPCAP && !K.push && planted.length && !gripOk(h) ? Math.min(cap, CL.GRIP_BAD_CAP * BW) : cap, r: h.goal.clone().sub(com) }); who.push(h); }
+    const cap = (K.push ? (assistOn(S) && held.length === 1 && !globalThis.OLDBURST ? CL.ASSIST_BURST1 : CL.ARM_BURST) : CL.ARM_F) * BW * (prsF && !K.push ? clamp((Math.tan(CL.GRIP_ANG) - Math.hypot(uh.x, uh.z) / Math.max(uh.y, 1e-3)) / 0.3, 0, 1) : 1);  C.push({ arm: true, f0: h.F, u: uh, cap: DIM.boxCollide && !globalThis.OLDGRIPCAP && !K.push && (planted.length || (softF && held.some(o => o !== h && gripOk(o)))) && !gripOk(h) ? Math.min(cap, CL.GRIP_BAD_CAP * BW) : cap, r: h.goal.clone().sub(com) }); who.push(h); }
   const Fs = solveForces(C, Fd, held.length ? 0 : CL.MOM), acc = V(0, -PHY.G, 0), v0 = b.vel.clone(), p0 = b.pos.clone();
   if (globalThis.DBGUP) K.FyDbg = Fs.reduce((t, f) => t + f.y, 0) / BW;
   Fs.forEach((f, i) => { acc.addScaledVector(f, 1 / m); who[i].load = who[i].act = f.length() / BW; who[i].pas = 0; who[i].cap = C[i].cap / BW; who[i].F = f; if (!C[i].arm && !C[i].hand) who[i].ok = f.lengthSq() > 1; });
