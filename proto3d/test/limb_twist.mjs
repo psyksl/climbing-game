@@ -5,14 +5,15 @@
 //   "막힘" = 손·발이 떠난 자리에서 10cm 넘게 간 뒤 0.05초(6걸음) 넘게: 손은 팔뚝·손목이 지형에 걸림(armBlock·blockT), 손·발 모두 그려진 뼈의 가운데 점이 상자 안.
 //   "이상"의 잣대(개발 쪽이 정한 진단값. 사람의 한계를 잰 것이 아니다): 관절 범위(anat.js)를 30° 넘게 넘음 · 팔꿈치/무릎이 가는 방향이 3번 넘게 뒤집힘 · 한 걸음 회전 튐(12°).
 // 설정 = 게임 기본에 맞춤(전신 연결·뻗기 전 검사·자동 이동 보호 켬, 쉬운 조작은 끔 — EASY=1로 켬). 발은 상태를 세우느라 발 보조 켬.
-// 사용: [MODE=clip] [DEPTH=3] [COURSES=green,pink] [FEET=0] [OUT=파일.jsonl] node test/limb_twist.mjs
+// 사용: [MODE=clip] [DEPTH=3] [COURSES=green,pink] [FEET=0] [EASY=1] [PICK=1(손 조작 2에서 붙은 손을 떼어 보낸 명령)] [OUT=파일.jsonl] node test/limb_twist.mjs
 import { prov, provLine, provOptLine } from './provenance.mjs';
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href);
 const { buildCharacter } = await imp('rig.js'), { makeGym } = await imp('world.js'), { makeSim } = await imp('sim.js'), { legExcess, armExcess } = await imp('anat.js'), THREE = await import('three');
 const E = process.env, CLIPS = E.MODE === 'clip' ? JSON.parse(fs.readFileSync(path.join(HERE, '../assets_local/clips.json'), 'utf8')) : null, rig = buildCharacter();
+const PICK = E.PICK === '1';
 const world = makeGym(), DEPTH = +(E.DEPTH || 3), R = +(E.R || 1.15);
-console.log(provLine(prov()), `· 깊이 ${DEPTH} · 둘레 ${R}m`);
+console.log(provLine(prov()), `· 깊이 ${DEPTH} · 둘레 ${R}m · 손 명령 ${PICK ? '손 조작 2의 떼어 보내기(pick)' : '눌러 보내기'}`);
 const IDS = (E.COURSES || world.courses.map(c => c.id).join(',')).split(',');
 const front = (b, n) => { const c = b.min.clone().add(b.max).multiplyScalar(0.5), half = Math.abs(n.x) * (b.max.x - b.min.x) / 2 + Math.abs(n.z) * (b.max.z - b.min.z) / 2; return c.addScaledVector(n, half).setY(b.max.y); };
 function state(C, d) { const sim = makeSim(rig, world, CLIPS), n = new THREE.Vector3(...C.frame.n), holds = world.boxes.filter(b => b.course === C.id && b.role !== 'foot').sort((a, b) => a.seq - b.seq);
@@ -36,7 +37,7 @@ function sample(C, d, id, limb, i, b) { const S = state(C, d), sim = S.sim, K = 
   S.setLook(p); S.step(30); const log0 = K.log.length, st0 = L.st, names = BONES[limb](s), other = [...BONES.hand(i ? 'L' : 'R'), ...BONES.foot('L'), ...BONES.foot('R'), ...BONES.hand(s)].filter(n => !names.includes(n));
   const prev = new Map(), lastD = new Map(); let wMax = 0, wBone = '', wAt = 0, jerk = 0, oMax = 0, oJerk = 0, blk = 0, pen = 0, left = false, moveN = 0, exMax = -99, exN = 0, endMax = 0, path = 0, turn = 0, midP = null, midV = null, tip0 = null, far = 0;
   rig.root.updateMatrixWorld(true); for (const n of [...names, ...other]) prev.set(n, B[n].getWorldQuaternion(new THREE.Quaternion()));
-  for (let k = 0; k < 240; k++) { S.step(1, k ? [] : [{ type: limb, i, p: p.toArray() }]); rig.root.updateMatrixWorld(true);
+  for (let k = 0; k < 240; k++) { S.step(1, k ? [] : [{ type: limb, i, p: p.toArray(), ...(PICK && limb === 'hand' ? { pick: true } : {}) }]); rig.root.updateMatrixWorld(true);
     const moving = limb === 'hand' ? (L.st === 'reach' || L.st === 'try') : L.st === 'move'; if (moving) { left = true; moveN++; }
     const J = joint(B, limb, s), root = wp(B.chest); if (!tip0) tip0 = J.tip.clone(); const away = J.tip.distanceTo(tip0) > 0.10; far = Math.max(far, J.tip.distanceTo(tip0));
     if (moving) { if (J.ex > exMax) exMax = J.ex; if (J.ex > 10) exN++; if (J.end > endMax) endMax = J.end;
