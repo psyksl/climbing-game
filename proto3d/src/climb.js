@@ -366,7 +366,7 @@ const viaOf = (from, goal, n, lift) => from.clone().add(goal).multiplyScalar(0.5
 //   몸이 해 주어야 알 수 있는 것(자동 몸 맞추기 · 고개가 비켜 주기 · 다른 팔이 자리를 내 주기)이 시작될 조건이면 '모름(unsure)'으로 끝낸다 — 모름은 거부하지 않는다(전처럼 보낸다).
 //   **거리가 모자란 것도 '모름'이다**: 손이 떠난 뒤 몸이 따라가(W · 자동 몸 맞추기 · 놓은 쪽으로 기우는 몸) 닿는 동작이 정상 경로에 있다 — 거리까지 거부하자 짧은 구간의 여유가 34/36 → 31/36 · 24/24 → 22/24로 깨졌다(초록 4 → 6이 "13cm 모자람"으로 떠나지 못함).
 //   돌려주는 값: { end: 'grab' | 'reject' | 'unsure' | 'time', why, steps, far … }. 상태는 바꾸지 않는다(손·팔꿈치의 상태를 떠 두었다가 되돌린다. 기록은 남기지 않는다). 여러 걸음에 나눠 돌릴 수 있다(dryOpen → dryRun)
-const DRY_MAX = 200;
+const DRY_MAX = 200; // 미리 돌려 보는 걸음의 한도(넘으면 'time' = 모름)
 const snapV = (v, d) => (v && (v.isVector3 || v.isQuaternion) ? v.clone() : Array.isArray(v) ? v.map(x => snapV(x, d + 1)) : v && typeof v === 'object' && v.constructor === Object && d < 3 ? snapO(v, d + 1) : v);
 function snapO(o, d = 0) { const r = {}; for (const k in o) r[k] = k === 'edge' || k === 'box' || k === 'leftBox' ? o[k] : snapV(o[k], d); return r; }
 const poleKeys = s => ['el' + s, 'el' + s + 'p', 'el' + s + 'w'];
@@ -386,7 +386,7 @@ function dryRun(S, c, n) { if (c.res) return c.res; const K = S.climb, H = K.han
   const put = (o, L) => { for (const k of Object.keys(H)) delete H[k]; Object.assign(H, o); for (const [k, v, had] of L) { if (had) PS[k] = v; else delete PS[k]; } };
   put(c.HD, c.PD); S.dry = D;
   try { const dt = PHY.DT, sx = c.i ? -1 : 1, yaw = S.body.yaw, qC = K.on && K.T ? K.T.qC : null, sh0 = joints(S).sh[c.i], o = outDir(S), end = (e, why, kind = '') => { D.end = e; D.why = why; D.kind = kind; H.st = 'dry'; };
-    for (; n > 0 && H.st === 'reach'; n--) { const u = Math.min(1, (c.k * dt) / 0.3); D.sh.copy(sh0).addScaledVector(c.shift, u * u * (3 - 2 * u)).addScaledVector(o, D.wout - c.wout0); limbsStep(S, dt, H); c.k++;
+    for (; n > 0 && H.st === 'reach'; n--) { const sm = x => x * x * (3 - 2 * x), u = Math.min(1, (c.k * dt) / 0.3), uR = c.live ? Math.min(1, ((K.tick - c.tick0) * dt) / 0.3) : 0; D.sh.copy(sh0).addScaledVector(c.shift, sm(u) - sm(uR)).addScaledVector(o, D.wout - c.wout0); limbsStep(S, dt, H); c.k++;
       if (H.st !== 'reach') break; if ((H.armBlock || (H.blockT || 0) > 0) && H.w.distanceTo(c.w0) > 0.10) c.blk++;
       // 몸을 빼고 다시 해 보기(handOutTry가 청한 거리 needOut): 실제 몸이 빠지는 빠르기(OUT_V)로 어깨를 벽에서 뺀다. 그동안은 묶임을 푼다(실제에서는 몸이 1.5cm 움직이면 풀린다)
       if (H.outTried && (H.needOut || 0) > D.wout + 1e-6) { if (D.room < 0.03) end('unsure', H.outWhy || '', 'head'); else { D.wout = Math.min(H.needOut, D.wout + CL.OUT_V * dt); H.lock = null; H.lockN = 0; H.lockBest = undefined; H.lockBlk = 0; } }
@@ -407,7 +407,7 @@ export function dryReach(S, i, pt) { const c = dryOpen(S, i, pt); return c ? dry
 //   다른 손이 버티고 있을 때만 한다(sn — 뻗기 전 검사와 같은 범위). 하나뿐인 손을 떼면 벽에서 내려서거나 매달림이 바뀌어 그 팔만 돌려 본 것과 달라진다.
 //   yield -1 = 뻗기 전 검사의 답이 나온 자리(기다리는 명령이면 planTick이 여기서 그 답이 지금 상태에도 맞는지 본다 — 전에는 작업의 끝이 그 자리였다)
 function* planJobG(S, i, goal, sn, pt) { const val = yield* planDecideG(S, i, goal, sn);
-  if (dryOn(S) && pt && val.act !== 'deny') { yield -1; const c = dryOpen(S, i, V(...pt)); if (c && c.goal.distanceToSquared(goal) < 1e-6) { while (!dryRun(S, c, 1)) yield 4; val.dry = c.res; } }
+  if (dryOn(S) && globalThis.DRYGATE && pt && val.act !== 'deny') { yield -1; const c = dryOpen(S, i, V(...pt)); if (c && c.goal.distanceToSquared(goal) < 1e-6) { while (!dryRun(S, c, 1)) yield 4; val.dry = c.res; } }
   return val; }
 // 두 선분의 가장 가까운 점들 { a(첫 선분 위), b(둘째 선분 위), t(둘째 선분의 몫 0~1) }
 function segPts(p1, q1, p2, q2) {
@@ -894,6 +894,7 @@ export function command(S, c) {
     if (c.hold) {
       // 누르는 동안 뻗기(손 조작 2번): 누르는 순간 그 손을 놓고 조작을 시작한다. 이것은 의도적인 놓기다(거부와 다르다)
       if (H.st === 'hold') releaseHand(S, c.i, '뻗으려고 놓음');
+      H.dryFail = null; if (K.dryJob) K.dryJob[c.i] = null;
       Object.assign(H, { st: 'reach', drag: true, t: 0, T: 9, wait: 0, best: undefined, lastFar: undefined, stall: 0, lock: null, lockN: 0, lockBest: undefined, selfTot: 0, armTot: 0, blockT: 0, sp: 0, shPrev: null, ov: 1, why: '' });
       H.from.copy(H.w); aimHand(S, H, pt);
       return;
@@ -940,11 +941,15 @@ export function command(S, c) {
     const leftBox = H.st === 'hold' && H.edge && !globalThis.OLDLEFTPAD ? H.edge.box : null;
     // 자동 이동 보호(p3d-0.15.6): 떠나는 자리를 적어 둔다 — 이 뻗기 때문에 버티는 팔이 걸리기 시작하면 뻗기를 그만두고 이 자리로 돌아간다(아래 limbsStep). 돌아가는 뻗기(c.back)는 다시 그만두지 않는다
     const prevGrip = H.st === 'hold' && !c.back ? H.grip.clone() : null;
+    // 손 미리 보내 보기(p3d-0.15.9, 옵션 handDry): 손은 전처럼 바로 보낸다. 같은 뻗기를 실제보다 앞서(한 걸음에 DRY_RATE번) 돌려 보는 작업을 떼기 전의 상태에서 연다 — 그 끝이 "막힘"이면 실제 손이 막히는 걸음에 일찍 거둔다(아래 limbsStep).
+    //   가만히 붙어 있고 다른 손이 버티고 있을 때만(뛰는 중·몸이 움직이는 중·하나뿐인 손·돌아가는 뻗기는 전과 같다). DRYGATE = 옛 시도(답이 나올 때까지 손을 떼지 않고 기다렸다가, 막힘이면 떼지 않음 — 0.05~0.3초 늦게 떠난다)
+    const dj = dryOn(S) && !globalThis.DRYGATE && K.on && !c.back && !jumping(S) && S.body.vel.length() < 0.3 && K.hands.some(h => h.i !== c.i && h.st === 'hold') ? dryOpen(S, c.i, pt) : null;
     if (H.st === 'hold') releaseHand(S, c.i, '옮기려고 놓음');
     H.leftBox = leftBox;
     H.prevGrip = prevGrip; H.noAbort = !!c.back;
     Object.assign(H, { st: 'reach', drag: false, edge: g.edge, t: 0, T: 2.5, wait: 0, best: undefined, lastFar: undefined, stall: 0, lock: null, lockN: 0, lockBest: undefined, selfTot: 0, armTot: 0, blockT: 0, sp: 0, shPrev: null, ov: 1, why: '', auto: false, autoT: 0, autoDone: false });
     H.from.copy(H.w); H.goal.copy(goal); H.grip.copy(g.p); H.n.copy(g.n);
+    H.dryFail = null; (K.dryJob || (K.dryJob = [null, null]))[c.i] = dj && dj.goal.distanceToSquared(goal) < 1e-6 ? Object.assign(dj, { live: true, tick0: K.tick }) : null;
   }
   // 누르던 단추를 뗌: 그때 겨눈 곳이 턱이면 잡으러 가고(짧게), 아니면 헛손질
   // 뻗던 손을 거둠(B2): 잡으러 가지 않고 그 손만 놓인 채로 돌아간다. 이미 붙은 다른 접촉은 건드리지 않는다
@@ -1001,6 +1006,9 @@ function liftFoot(S, i, why, type = 'lift') { const K = S.climb, F = K.feet[i]; 
 function limbsStep(S, dt, only = null) {
   const K = S.climb, J = joints(S);
   // 예약된 손(쉬운 조작 ②): 닿게 됐거나(probeHand = 누를 때와 같은 판정) 뛰기 시작한 걸음에 보낸다. ARM_T가 지나면 지금의 까닭으로 거부(접촉은 그대로)
+  // 손 미리 보내 보기(p3d-0.15.9): 뻗는 손마다 같은 뻗기를 실제보다 앞서 돌린다(한 걸음에 DRY_RATE번 — 실제의 세 배 빠르기). 끝이 "막힘"이면 그 까닭을 손에 적어 둔다(H.dryFail). 닿음·모름이면 아무것도 하지 않는다
+  if (!only && K.dryJob) for (const i of [0, 1]) { const J = K.dryJob[i], H = K.hands[i]; if (!J) continue; if (H.st !== 'reach' || H.drag || !dryOn(S) || H.goal.distanceToSquared(J.goal) > 1e-6) { K.dryJob[i] = null; continue; }
+    const r = dryRun(S, J, globalThis.DRY_RATE ?? 3); if (r) { K.dryJob[i] = null; K.dryLast = { tick: K.tick, i, end: r.end, why: r.why, steps: r.steps, after: K.tick - J.tick0 }; if (r.end === 'reject') H.dryFail = { why: r.why, steps: r.steps }; } }
   if (!only) for (const H of K.hands) if (H.arm) { const A = H.arm, jn = jumping(S), pr = probeHand(S, H.i, V(...A.p)); A.t += dt; if (pr.short !== undefined) A.short = pr.short; A.why = pr.why;
     if ((jn && !A.jump) || (A.tried ? pr.ok && S.body.pos.distanceTo(A.pos0) > 0.05 : pr.ok || (pr.short !== undefined && pr.short <= CL.ARM_TRY - 0.05))) { H.arm = null; command(S, { type: 'hand', i: H.i, p: A.p, armed: true }); }
     else if (A.t > CL.ARM_T) { H.arm = null; deny(S, H, 'hand', pr.why || '닿지 않음'); }
@@ -1151,6 +1159,9 @@ function limbsStep(S, dt, only = null) {
       if (!H.lock) { if (H.lockBest === undefined || gd < H.lockBest - 0.003 || swv) { H.lockN = 0; H.lockBest = gd; H.lockBlk = 0; } else { H.lockN = (H.lockN || 0) + 1; if (blockedNow) H.lockBlk = (H.lockBlk || 0) + 1; }
         if (H.lockN >= 12 && H.lockBlk >= 6 && S.poleS && S.poleS['el' + H.s]) { H.lock = { rel: H.w.clone().sub(sh), pole: S.poleS['el' + H.s].clone(), goal: H.goal.clone(), body: S.body.pos.clone(), yaw: S.body.yaw, sig, oEl, oWr, kind: { terr: H.blockT > 0, self: H.selfBlock > 0, arm: H.armCross > 0 } }; H.poleWant = H.lock.pole.clone(); } } }
     H.swivel = !H.lock && H.armBlock && ((S.poleS && S.poleS['el' + H.s + 'w']) || 0) > 0.5;
+    // 손 미리 보내 보기(p3d-0.15.9): 앞서 돌려 본 끝이 "막힘"이었고(H.dryFail) 실제 손도 막혔으면(막힌 채 0.1초 — 묶이거나 그만큼 이어짐), 거부까지 기다리는 시간(TRY_T)과 "몸을 빼고 다시 해 보기"(1초까지)를 건너뛰고 지금 거부한다.
+    //   앞서 돌려 본 것이 그 둘을 이미 해 보고 막힘으로 끝난 것이다. 거부의 까닭·잡던 자리로 돌아가기는 아래의 같은 길을 탄다(판정을 바꾸지 않는다 — 막힌 채 버티는 시간만 줄인다. 그 시간에 팔꿈치가 오락가락하고 관절이 범위를 넘었다)
+    if (H.dryFail && !S.dry && !H.drag && (H.lock || H.blockT > 0.10 || (H.selfBlock || 0) > 0.10)) { note(S, 'dry', 'hand', H.i, `미리 돌려 본 대로 막힘(${H.dryFail.why}) → 일찍 거둠`, { t: H.t, steps: H.dryFail.steps }); H.dryFail = null; H.wait = CL.TRY_T + 1; H.outTried = true; H.outT0 = CL.OUT_WAIT; if (H.blockT > 0) H.blockT = Math.max(H.blockT, 0.13); else H.selfBlock = Math.max(H.selfBlock || 0, 0.13); }
     if (H.drag) continue;
     const miss = H.w.distanceTo(H.goal), far = sh.distanceTo(H.goal) - CL.ARM;
     // 이번 걸음에 갈 수 있는 거리의 반(1.3cm) 안이면 닿은 것이다(몸이 움직이는 중에도 놓치지 않게)
