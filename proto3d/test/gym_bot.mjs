@@ -54,7 +54,7 @@ function climbCourse(courseId, seed) {
       const p = aimAt(q, true); res.moves++; say(`${i ? '오른손' : '왼손'} → ${h.name}${jump ? ' (뛰며)' : ''} 겨눈 자리 ${p.toArray().map(f2).join(',')}`);
       let z; if (jump) { inp = { jump: true }; z = step(1); if (!z) z = step(1, [{ type: 'hand', i, p: p.toArray() }]); if (!z) z = step(40); inp = {}; if (z) return z; }
       else { z = step(1, [{ type: 'hand', i, p: p.toArray(), ...(PICK && sim.climb.hands[i].st === 'hold' ? { pick: true } : {}) }]); if (z) return z; }
-      for (let k = 0; k < 40; k++) { z = step(10); if (z) return z; const x = L().hands[i]; if (x.st === 'hold' && x.box === h.name) { z = step(40); return z || (L().hands[i].box === h.name ? 'ok' : '잡은 뒤 놓침'); } if (x.st === 'free' && !x.arm && k > 2) break; }
+      for (let k = 0; k < 40; k++) { z = step(10); if (z) return z; const x = L().hands[i]; if (x.st === 'hold' && x.box === h.name) { z = step(40); if (!z) z = pause(); return z || (L().hands[i].box === h.name ? 'ok' : '잡은 뒤 놓침'); } if (x.st === 'free' && !x.arm && k > 2) break; }
       say(`  ${h.name}: 잡지 못함(${L().hands[i].why || '-'})`); }
     return `${h.name}을(를) 잡지 못함: ${L().hands[i].why || '-'}`; };
   // 다가가기(사람이 미리보기를 보며 하는 것): 닿지 않으면 → 발 올리기 → 옆으로 멀면 A·D → W. 닿더라도 잡기 보정으로 겨우 닿는 거리(3cm 넘게)면 W를 조금 더(0.6초까지).
@@ -66,6 +66,8 @@ function climbCourse(courseId, seed) {
   const WBUD = +(E.WBUD || 12);
   // PICK=1 = 붙어 있는 손을 옮길 때 손 조작 2의 "떼어 보낸 명령"(c.pick)으로 넣는다(사용자가 쓰는 조작). 뛰어 잡는 손·빈손은 전과 같다
   const PICK = E.PICK === '1';
+  // REST = 손을 잡거나 발을 디딘 뒤 가만히 있는 걸음 수(기본 0 = 쉬지 않고 이어서). p3d-0.16.4: 봇은 쉬지 않고 손발을 옮겨서, "가만히 있을 때의 자세"(무릎 자리 등)가 표본에 거의 들어가지 않는다 — 사람은 한 홀드에 4~5초 머문다(실제 등반 영상의 가운데값)
+  const REST = +(E.REST || 0), pause = () => (REST ? step(REST) : '');
   const approach = (i, q, h, jump) => { let z;
     for (let r = 0; r < 2 && (jump || !okNow(i, q)); r++) { if (stepUp(h) === 'fell') return 'fell';
       const lat = uOf(q) - bodyU(); if (Math.abs(lat) > 0.18) { inp = { cx: Math.sign(lat) }; for (let k = 0; k < 10 && !okNow(i, q) && !z; k++) z = step(10); inp = {}; if (z) return z; z = step(20); if (z) return z; }
@@ -79,7 +81,7 @@ function climbCourse(courseId, seed) {
       if (TRACE && !cand.length) say(`  ${i ? '오른발' : '왼발'}(지금 ${Lf[i].box || '-'}) 올릴 발판 없음: ${C.footholds.filter(f => f.max.y > cur + 0.05 && f.max.y < h.max.y - 0.95 && f.name !== other).map(f => `${f.name} ${probeFoot(sim, i, footPt(f)).why}`).join(' / ')} · 몸 y ${f2(sim.body.pos.y)}`);
       if (!cand.length) continue; const f = cand[0].f, p = aimAt(footPt(f), false); say(`${i ? '오른발' : '왼발'} → ${f.name}`);
       let z = step(1, [{ type: 'foot', i, p: p.toArray() }]); if (z) return z; for (let k = 0; k < 15; k++) { z = step(10); if (z) return z; const x = L().feet[i]; if (x.st === 'plant' && x.box === f.name) break; if (x.st === 'free' && k > 3) break; }
-      return 'step'; }
+      { const zz = pause(); if (zz) return zz; } return 'step'; }
     return ''; };
   // 시작: 시작 홀드에 두 손(홀드가 하나면 둘 다 그 홀드에 — 옆으로 6cm씩)
   const starts = C.holds.filter(h => h.role === 'start'), rest = C.holds.filter(h => h.role !== 'start');
