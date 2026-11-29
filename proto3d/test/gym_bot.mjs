@@ -18,7 +18,7 @@ const ladder = (s, k) => { const hands = [[-0.18, 1.50, 0.32, 'start'], [0.18, 1
   const feet = []; for (let fy = 0.30, j = 0; fy < y - 1.0; fy += s, j++) feet.push([j % 2 ? 0.38 : -0.38, +fy.toFixed(3), 0.24]); return { id: 'lad' + Math.round(s * 100), name: `사다리${Math.round(s * 100)}`, grade: '재기', color: '#3fa34d', wall: 'main', at: -6.6 + 0 * k, hands, feet }; };
 const GYMOPT = LAD ? { courses: LAD.map(ladder) } : E.FILLER ? { filler: +E.FILLER } : {};
 const mulberry = a => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-console.log(provLine(prov()), `· 쉬운 조작 ${EASY ? '켬' : '끔'} · 누르기 ${E.PRESS === '1' ? '켬' : '끔'} · 자동 몸 맞추기 ${E.AUTOBODY !== '0' ? '켬' : '끔'} · 보조가 잡은 손을 놓지 않음 ${E.KEEP === '1' ? '켬' : '끔'} · 흔들기 ${NOISE * 100}cm${E.WBUD ? ' · W 길이 ' + E.WBUD : ''}${E.JIT ? ' · 시작 자리 옮김 ' + E.JIT + 'm' : ''}`);
+console.log(provLine(prov()), `· 쉬운 조작 ${EASY ? '켬' : '끔'} · 누르기 ${E.PRESS === '1' ? '켬' : '끔'} · 자동 몸 맞추기 ${E.AUTOBODY !== '0' ? '켬' : '끔'} · 보조가 잡은 손을 놓지 않음 ${E.KEEP === '1' ? '켬' : '끔'} · 흔들기 ${NOISE * 100}cm${E.WBUD ? ' · W 길이 ' + E.WBUD : ''}${E.JIT ? ' · 시작 자리 옮김 ' + E.JIT + 'm' : ''}${E.PICK === '1' ? ' · 손 명령 = 손 조작 2의 떼어 보내기' : ''}`);
 
 function climbCourse(courseId, seed) {
   const world = makeGym(LAD ? { courses: GYMOPT.courses.filter(c => c.id === courseId), free: false } : { ...GYMOPT, free: E.FREE !== '0' }), C = world.courses.find(c => c.id === courseId), sim = makeSim(rig, world, CLIPS), rnd = mulberry(seed * 7919 + courseId.length);
@@ -53,7 +53,7 @@ function climbCourse(courseId, seed) {
       if (sim.climb.on) { const z0 = approach(i, q, h, jump); if (z0) return z0; }
       const p = aimAt(q, true); res.moves++; say(`${i ? '오른손' : '왼손'} → ${h.name}${jump ? ' (뛰며)' : ''} 겨눈 자리 ${p.toArray().map(f2).join(',')}`);
       let z; if (jump) { inp = { jump: true }; z = step(1); if (!z) z = step(1, [{ type: 'hand', i, p: p.toArray() }]); if (!z) z = step(40); inp = {}; if (z) return z; }
-      else { z = step(1, [{ type: 'hand', i, p: p.toArray() }]); if (z) return z; }
+      else { z = step(1, [{ type: 'hand', i, p: p.toArray(), ...(PICK && sim.climb.hands[i].st === 'hold' ? { pick: true } : {}) }]); if (z) return z; }
       for (let k = 0; k < 40; k++) { z = step(10); if (z) return z; const x = L().hands[i]; if (x.st === 'hold' && x.box === h.name) { z = step(40); return z || (L().hands[i].box === h.name ? 'ok' : '잡은 뒤 놓침'); } if (x.st === 'free' && !x.arm && k > 2) break; }
       say(`  ${h.name}: 잡지 못함(${L().hands[i].why || '-'})`); }
     return `${h.name}을(를) 잡지 못함: ${L().hands[i].why || '-'}`; };
@@ -64,6 +64,8 @@ function climbCourse(courseId, seed) {
   const okNow = (i, q) => { const pr = probeHand(sim, i, q); return pr.ok || /머리|몸통|손목|어깨가/.test(pr.why || '') || q.y < sim.body.pos.y + 1.45 + 0.10; }, bodyU = () => uOf(sim.body.pos);
   // WBUD = 다가갈 때 W를 누르는 길이(10걸음 단위, 기본 12 = 1초). p3d-0.16.2: 옆 높은 발(sideStep)은 디딘 뒤 물리가 몸을 곧바로 올려 주지 않아 같은 높이까지 0.5초쯤 더 걸린다 — 1초로는 모자라 손이 닿지 않았다(봇이 서툰 것. 바꾸면 켬·끔을 같은 값으로 함께 다시 잰다)
   const WBUD = +(E.WBUD || 12);
+  // PICK=1 = 붙어 있는 손을 옮길 때 손 조작 2의 "떼어 보낸 명령"(c.pick)으로 넣는다(사용자가 쓰는 조작). 뛰어 잡는 손·빈손은 전과 같다
+  const PICK = E.PICK === '1';
   const approach = (i, q, h, jump) => { let z;
     for (let r = 0; r < 2 && (jump || !okNow(i, q)); r++) { if (stepUp(h) === 'fell') return 'fell';
       const lat = uOf(q) - bodyU(); if (Math.abs(lat) > 0.18) { inp = { cx: Math.sign(lat) }; for (let k = 0; k < 10 && !okNow(i, q) && !z; k++) z = step(10); inp = {}; if (z) return z; z = step(20); if (z) return z; }

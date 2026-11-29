@@ -466,7 +466,9 @@ export const optEffect = opt => { const o = opt || {}, poseAssist = (!!o.poseAss
   //   사용자가 보낸 실제 등반 영상(CC BY 4.0, 출처 표시는 받은 뒤): 골반 높이의 옆 홀드에 발을 올린 채 3초쯤 그대로 있다가 다리로 일어선다 — 발이 옆에 있으면 고관절과 발의 높이가 거의 같아도 디딘다.
   //   세로 규칙에서는 그런 발이 거부되거나(일반), 디디는 순간 몸이 곧바로 올라갔다(0.16.0의 몸 쓰기 — 사용자 녹화의 튀어 오름)
   const side = (!!o.sideStep || !!globalThis.SIDESTEP) && !globalThis.NOSIDESTEP;
-  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys, side }; };
+  // back = 손 조작 2에서 떼어 보낸 손이 못 닿으면 잡던 자리로 돌아온다(p3d-0.16.3, 옵션 pickBack — PICKBACK·NOPICKBACK). 아래 pickReturn
+  const back = (!!o.pickBack || !!globalThis.PICKBACK) && !globalThis.NOPICKBACK;
+  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys, side, back }; };
 // 높은 발의 범위를 관절 모듈에 적는다(판정·IK·전신 풀이가 같은 범위를 읽는다). 걸음·명령·미리보기의 들머리에서 부른다
 const syncHS = S => { const on = optEffect(S.opt).high, G = globalThis; HS.hip = on ? (G.HS_HIP ?? CL.HS_HIP) * deg : 0; HS.tw = on ? (G.HS_TW ?? CL.HS_TW) * deg : 0; HS.line = on ? (G.HS_LINE ?? CL.HS_LINE) * deg : 0; };
 const planOn = S => optEffect(S.opt).plan && fbOn(S.climb), dryOn = S => optEffect(S.opt).dry && fbOn(S.climb) && DIM.boxCollide;
@@ -1017,7 +1019,7 @@ export function command(S, c) {
     //     찾으면 같은 명령을 그 몸 쓰기와 함께 다시 넣는다(c.useAdj — 손이 떠나는 걸음에 청하고, 풀이는 그 손이 목표에 있다고 보고 푼다: 시험과 같은 조건). 없으면 원래 까닭으로 거부하고 몸의 자리를 알린다(hintStart).
     //     0.16.0~0.16.2의 몸 쓰기는 "뻗던 손이 거부되기 직전"에만 나섰는데, 이 길은 닿지 않으면 손을 떼지 않으므로 손 쪽 몸 쓰기가 한 번도 돌지 않았다. 뻗기 전 검사의 거부(pr.plan)·거리에는 나서지 않는다. OLDUSEPICK = 전처럼
     if (c.pick && H.st === 'hold' && !jumping(S) && !globalThis.OLDPICKTRY && !c.useAdj) { const pr = probeHand(S, c.i, pt);
-      if (!pr.ok) { if (armOn(S) && pr.short !== undefined && pr.short <= CL.ARM_MAX) { H.arm = { p: c.p.slice(), t: 0, short: pr.short, jump: false, tried: false, why: pr.why }; H.why = ''; H.armP = null; note(S, 'arm', 'hand', c.i, `닿으면 잡음(${short(pr.short)} 모자람)`); }
+      if (!pr.ok) { if (armOn(S) && pr.short !== undefined && pr.short <= CL.ARM_MAX) { H.arm = { p: c.p.slice(), t: 0, short: pr.short, jump: false, tried: false, why: pr.why, pick: true }; H.why = ''; H.armP = null; note(S, 'arm', 'hand', c.i, `닿으면 잡음(${short(pr.short)} 모자람)`); }
         else if (pr.short === undefined && !pr.plan && pr.grip && useOn(S) && K.on && !globalThis.OLDUSEPICK) { const c0 = { ...c, p: c.p.slice() }, why0 = pr.why || '닿지 않음', tok = H.pickTok = (H.pickTok || 0) + 1;
           useStart(S, 'hand', c.i, pt, a => { const h = S.climb.hands[c0.i]; if (h.pickTok !== tok || h.st !== 'hold' || !S.climb.on) return; if (a) command(S, { ...c0, useAdj: a, useWhy: why0 }); else { deny(S, h, 'hand', why0); hintStart(S, 'hand', c0.i, V(...c0.p)); } }); H.why = ''; }
         else deny(S, H, 'hand', pr.why || '닿지 않음'); return; } }
@@ -1063,6 +1065,7 @@ export function command(S, c) {
     Object.assign(H, { st: 'reach', drag: false, edge: g.edge, t: 0, T: 2.5, wait: 0, best: undefined, lastFar: undefined, stall: 0, lock: null, lockN: 0, lockBest: undefined, selfTot: 0, armTot: 0, blockT: 0, sp: 0, shPrev: null, ov: 1, why: '', auto: false, autoT: 0, autoDone: false, use0: null, useDone: false, useNone: 0, usePl: false, useSaid: false });
     H.from.copy(H.w); H.goal.copy(goal); H.grip.copy(g.p); H.n.copy(g.n);
     // 손 조작 2의 몸 쓰기(위): 찾아 둔 자세를 손이 떠나는 이 걸음에 청한다(뻗기 전 검사가 몇 걸음 기다리게 했어도 여기서 — USE_PICK_T 안의 것만)
+    H.pickSrc = !!(c.pick || c.fromPick || H.pickAdj) && !c.back; H.pickP = H.pickSrc ? c.p.slice() : null;
     H.pickGo = false; if (H.pickAdj) { const pa = H.pickAdj; H.pickAdj = null; if (K.tick - pa.tick <= CL.USE_PICK_T && useOn(S) && K.on) { H.usePl = true; H.useSaid = true; H.pickGo = true; useAdopt(S, 'hand', c.i, pa.adj, pa.why); } }
     H.dryFail = null; (K.dryJob || (K.dryJob = [null, null]))[c.i] = dj && dj.goal.distanceToSquared(goal) < 1e-6 ? Object.assign(dj, { live: true, tick0: K.tick }) : null;
   }
@@ -1111,6 +1114,15 @@ function aimHand(S, H, pt) {
   else { H.edge = null; const sh = joints(S).sh[H.i]; H.goal.copy(pt).addScaledVector(sh.clone().sub(pt).normalize(), 0.07); }
 }
 // 거부: 새 명령을 받아들이지 않을 뿐, 지금의 접촉·움직임은 그대로 둔다
+// 손 조작 2의 약속(p3d-0.15.8 — "잘못 고른 자리로 붙은 손이 먼저 떨어지지 않게")을 뻗은 뒤에도 지킨다(p3d-0.16.3, 옵션 pickBack): 떼어 보낸 손(H.pickSrc)이 거부되면 잡던 자리로 돌려 놓는다.
+//   0.15.8은 떼는 순간의 미리보기로만 막았다 — 미리보기가 "됨"이라 떠났다가 거부된 손, 예약이 곧바로 보낸 손(35cm 안으로 모자라면 예약은 그 걸음에 뻗어 본다)은 빈손으로 남았다
+//   (쉬운 조작 켬의 손 표본 322 가운데 63 — 끝이 "닿지 않음(13~21cm 모자람)"). 거리가 모자란 것이면 쉬운 조작의 예약을 이어 간다(돌아가 잡은 채 — 몸이 5cm 넘게 옮겨 가 닿게 되면 보낸다).
+//   돌아가는 명령은 뻗기 전 검사 없이 보낸다(돌아가는 것은 늘 안전한 쪽이다). 몸 쓰기로 보낸 손(H.pickGo)은 옵션이 꺼져 있어도 돌려 놓는다 — 끝 자세의 시험만 믿고 뗀 손이다. 돌아가는 뻗기·끄는 손·뛰는 중에는 걸지 않는다
+function pickReturn(S, H, why, far = 0) { const K = S.climb; if (!((H.pickSrc && optEffect(S.opt).back) || (H.pickGo && !globalThis.OLDUSEPICKBACK)) || !K.on || jumping(S) || H.noAbort || H.drag || !H.prevGrip) return false;
+  const bk = H.prevGrip, dist = /^닿지 않음\(/.test(why), A = dist && armOn(S) && H.pickP && H.t < CL.ARM_T ? { p: H.pickP, t: H.t, short: Math.max(far, 0), jump: false, tried: true, why, pos0: S.body.pos.clone(), pick: true } : null;
+  H.arm = null; H.armP = null; H.back = null; note(S, 'guard', 'hand', H.i, dist ? '닿지 않아 잡던 자리로 돌아감' : '막혀서 잡던 자리로 돌아감');
+  command(S, { type: 'hand', i: H.i, p: bk.toArray(), armed: true, planned: true, back: true }); if (A) { H.arm = A; note(S, 'arm', 'hand', H.i, '잡던 자리로 돌아가 기다림'); }
+  return true; }
 function deny(S, L, limb, why) { L.why = why; note(S, 'reject', limb, L.i, why, { kept: L.st }); }
 // 실패: 옮기기 시작한 손발이 닿지 못했다(그 손발은 놓인 채 남는다. 전 자리로 되돌려 붙이지 않는다)
 function reject(S, L, limb, why) { if (S.dry) { const un = /^다른 팔에 막혀|^닿지 않음/.test(why); S.dry.end = un ? 'unsure' : 'reject'; S.dry.why = why; if (un) S.dry.kind = /^닿지/.test(why) ? 'far' : 'arm'; L.st = 'dry'; return; } const J = joints(S), K = S.climb; L.why = why; if (limb === 'hand') { L.rel.copy(L.w).sub(J.sh[L.i]); L.st = 'free'; L.drag = false; L.swivel = false; L.selfBlock = 0; L.armCross = 0; L.pass = 0; L.hn = null; L.ret = K.on ? { from: L.rel.clone(), t: 0 } : null; } else { L.rel.copy(L.a).sub(J.hj[L.i]); L.st = 'free'; L.cool = 0.3; if (L.byAssist) K.assistBad = { p: L.p.clone(), k: K.tick }; } note(S, 'reject', limb, L.i, why, L.byAssist && limb === 'foot' ? { auto: true } : {}); }
@@ -1128,7 +1140,7 @@ function limbsStep(S, dt, only = null) {
   if (!only && K.dryJob) for (const i of [0, 1]) { const J = K.dryJob[i], H = K.hands[i]; if (!J) continue; if (H.st !== 'reach' || H.drag || !dryOn(S) || H.goal.distanceToSquared(J.goal) > 1e-6) { K.dryJob[i] = null; continue; }
     const r = dryRun(S, J, globalThis.DRY_RATE ?? 3); if (r) { K.dryJob[i] = null; K.dryLast = { tick: K.tick, i, end: r.end, why: r.why, steps: r.steps, after: K.tick - J.tick0 }; if (r.end === 'reject') H.dryFail = { why: r.why, steps: r.steps }; } }
   if (!only) for (const H of K.hands) if (H.arm) { const A = H.arm, jn = jumping(S), pr = probeHand(S, H.i, V(...A.p)); A.t += dt; if (pr.short !== undefined) A.short = pr.short; A.why = pr.why;
-    if ((jn && !A.jump) || (A.tried ? pr.ok && S.body.pos.distanceTo(A.pos0) > 0.05 : pr.ok || (pr.short !== undefined && pr.short <= CL.ARM_TRY - 0.05))) { H.arm = null; command(S, { type: 'hand', i: H.i, p: A.p, armed: true }); }
+    if ((jn && !A.jump) || (A.tried ? pr.ok && S.body.pos.distanceTo(A.pos0) > 0.05 : pr.ok || (pr.short !== undefined && pr.short <= CL.ARM_TRY - 0.05))) { H.arm = null; command(S, { type: 'hand', i: H.i, p: A.p, armed: true, ...(A.pick ? { fromPick: true } : {}) }); }
     else if (A.t > CL.ARM_T) { H.arm = null; deny(S, H, 'hand', pr.why || '닿지 않음'); }
     else A.jump = jn; }
   for (const H of only ? [only] : K.hands) {
@@ -1284,7 +1296,7 @@ function limbsStep(S, dt, only = null) {
     const miss = H.w.distanceTo(H.goal), far = sh.distanceTo(H.goal) - CL.ARM;
     // 이번 걸음에 갈 수 있는 거리의 반(1.3cm) 안이면 닿은 것이다(몸이 움직이는 중에도 놓치지 않게)
     // p3d-0.8.8: 이 거리는 손의 지금 빠르기가 아니라 가장 빠른 빠르기(HAND_V)로 잰다 — 다가가며 느려지게 하자 이 거리가 4mm로 줄어, 턱에 막혀 마지막 몇 mm를 가지 못하는 손이 끝내 잡지 못했다(놓았던 손을 턱 A로 되돌리는 장면. 영상의 기록에서 찾음). 0.8.7까지와 같은 1.3cm다
-    if (H.edge && miss <= Math.max(CL.CATCH, (globalThis.OLDHAND ? H.sp : CL.HAND_V) * dt * 0.5) && far <= 0.002) { const c = armCheck(S, H.i, sh, H.goal, H.n) || (assistOn(S) ? '' : sidePull(S, H.i, sh, H.goal, H.n)); if (c && handOutTry(S, H, c, dt)) continue; if (c && handUseTry(S, H, c, dt)) continue; if (c) reject(S, H, 'hand', c); else { if (H.outTried) note(S, 'assist', 'hand', H.i, `자세 보조 · 엉덩이를 ${short(S.climb.wout || 0)} 뺌`); grab(S, H); } continue; } // 잡기 보정이 켜져 있으면 옆 당김으로 미리 거부하지 않는다(잡은 뒤 버티지 못하면 다른 손을 놓는다 — 아래 slip)
+    if (H.edge && miss <= Math.max(CL.CATCH, (globalThis.OLDHAND ? H.sp : CL.HAND_V) * dt * 0.5) && far <= 0.002) { const c = armCheck(S, H.i, sh, H.goal, H.n) || (assistOn(S) ? '' : sidePull(S, H.i, sh, H.goal, H.n)); if (c && handOutTry(S, H, c, dt)) continue; if (c && handUseTry(S, H, c, dt)) continue; if (c) { reject(S, H, 'hand', c); pickReturn(S, H, c, far); } else { if (H.outTried) note(S, 'assist', 'hand', H.i, `자세 보조 · 엉덩이를 ${short(S.climb.wout || 0)} 뺌`); grab(S, H); } continue; } // 잡기 보정이 켜져 있으면 옆 당김으로 미리 거부하지 않는다(잡은 뒤 버티지 못하면 다른 손을 놓는다 — 아래 slip)
     // 더 갈 수 없게 된 뒤(팔이 다 펴졌거나 멈춤)로 TRY_T만큼만 더 뻗고 있는다. 그사이 몸이 다가가면 잡는다
     // 팔꿈치가 아직 돌고 있는 동안(팔꿈치 먼저)은 "더 갈 수 없게 된 시간"으로 세지 않는다. 세면 팔꿈치가 다 돌기 전에 0.3초가 차서 닿을 수 있는 턱을 거부한다
     // p3d-0.8.6: 다른 팔에 막혀 서 있는 동안 그 팔이 자리를 내 주느라 팔꿈치를 돌리고 있으면 그것도 세지 않는다
@@ -1321,11 +1333,12 @@ function limbsStep(S, dt, only = null) {
     if (H.wait > CL.TRY_T || H.t > H.T) { const why = H.blockT > 0.12 ? '팔이 턱에 걸려 닿지 않음' : far > 0.02 ? `닿지 않음(${short(Math.max(far, miss))} 모자람)` : (H.selfBlock || 0) > 0.12 || ((H.selfTot || 0) > 0.3 && (H.selfTot || 0) >= (H.armTot || 0)) ? '몸에 막혀 닿지 않음' : (H.armCross || 0) > 0.12 || (H.armTot || 0) > 0.3 ? '다른 팔에 막혀 닿지 않음' : `닿지 않음(${short(Math.max(far, miss))} 모자람)`; if (handOutTry(S, H, why, dt)) continue; if (handUseTry(S, H, why, dt)) continue; if (H.blockT > 0.12) note(S, 'blk', 'hand', H.i, `팔뚝이 걸린 곳 ${H.armBlock ? H.blockAt || '-' : '손목'} · 손목 ${H.w.x.toFixed(2)},${H.w.y.toFixed(2)},${H.w.z.toFixed(2)} · 몸 ${S.body.pos.x.toFixed(2)},${S.body.pos.y.toFixed(2)},${S.body.pos.z.toFixed(2)}`); reject(S, H, 'hand', why);
       // p3d-0.15.7(자동 이동 보호 켬): 뻗던 팔이 턱·제 몸·다른 팔에 막혀 거부되면 손이 빈 채로 남아 한 손으로 매달렸다(자동 이벤트 입력의 실패 여덟 가운데 다섯이 이 뒤에 무너졌다). **거부는 놓기가 아니다** —
       //   잡고 있던 손을 보낸 것이면 잡던 자리로 돌려 놓는다(닿지 않음의 "돌아가 기다림"과 같은 방식이되 예약은 걸지 않는다. 돌아가는 뻗기는 다시 돌리지 않는다). OLDGUARDBACK = 전처럼
-      //   p3d-0.16.3: 손 조작 2에서 몸 쓰기로 보낸 손(H.pickGo)은 보호가 꺼져 있어도, 거리가 모자라 거부돼도 잡던 자리로 돌려 놓는다 — "닿지 않으면 손을 떼지 않는다"가 그 조작의 약속인데 몸 쓰기는 끝 자세의 시험만 믿고 손을 뗀다(절반쯤은 그래도 못 닿는다).
-      //     쉬운 조작의 "돌아가 기다림"이 도는 거리 거부는 그 길로 가되(아래), 돌아가는 명령이 뻗기 전 검사를 기다리다 취소되지 않게 검사 없이 보낸다(초록 시작1 → 초록 발4: 0.36초 기다린 뒤 "자세 확인이 끝나지 않아 취소됨"으로 빈손이 됐다). OLDUSEPICKBACK = 전처럼
-      //     뻗는 도중에 몸 쓰기가 나선 손(H.useSaid — 0.16.0의 길)도 돌아가는 명령은 검사 없이 보낸다: 몸 쓰기가 걸음마다 자세를 바꾸는 동안에는 검사가 끝나지 못해, 끔에서는 제자리로 돌아오던 손이 켬에서 빈손이 됐다(초록 3·시작2 → 초록 발7)
-      const pg = !!H.pickGo && !globalThis.OLDUSEPICKBACK, ug = (!!H.pickGo || !!H.useSaid) && !globalThis.OLDUSEPICKBACK, armBack = armOn(S) && H.armP && /^닿지 않음\(/.test(why) && H.t < CL.ARM_T;
-      if ((guardOn(S) || pg) && !globalThis.OLDGUARDBACK && K.on && !jumping(S) && !H.noAbort && !H.drag && H.prevGrip && (!/^닿지 않음\(/.test(why) || (pg && !armBack))) { const bk = H.prevGrip; H.arm = null; H.armP = null; H.back = null; note(S, 'guard', 'hand', H.i, /^닿지 않음\(/.test(why) ? '닿지 않아 잡던 자리로 돌아감' : '막혀서 잡던 자리로 돌아감'); command(S, { type: 'hand', i: H.i, p: bk.toArray(), armed: true, planned: true, back: true }); continue; }
+      //   p3d-0.16.3: 손 조작 2에서 떼어 보낸 손은 어떤 까닭으로 거부되든 잡던 자리로 돌려 놓는다(pickReturn — 옵션 pickBack, 몸 쓰기로 보낸 손은 옵션 없이도)
+      if (pickReturn(S, H, why, far)) continue;
+      //     뻗는 도중에 몸 쓰기가 나선 손(H.useSaid — 0.16.0의 길)의 "돌아가 기다림"은 돌아가는 명령을 뻗기 전 검사 없이 보낸다: 몸 쓰기가 걸음마다 자세를 바꾸는 동안에는 검사가 끝나지 못해("자세 확인이 끝나지 않아 취소됨"),
+      //     끔에서는 제자리로 돌아오던 손이 켬에서 빈손이 됐다(초록 3·시작2 → 초록 발7). OLDUSEPICKBACK = 전처럼
+      const ug = !!H.useSaid && !globalThis.OLDUSEPICKBACK;
+      if (guardOn(S) && !globalThis.OLDGUARDBACK && K.on && !jumping(S) && !H.noAbort && !H.drag && H.prevGrip && !/^닿지 않음\(/.test(why)) { const bk = H.prevGrip; H.arm = null; H.armP = null; H.back = null; note(S, 'guard', 'hand', H.i, '막혀서 잡던 자리로 돌아감'); command(S, { type: 'hand', i: H.i, p: bk.toArray(), armed: true, planned: true, back: true }); continue; }
       //   p3d-0.13.1: 손을 뗀 채 기다리면 한 손으로 버티는 자세가 되어 그 뒤의 점프가 낮아졌다(턱 C: 점프 1.5초 전에 누르면 실패, 1초 전은 성공). 사람처럼 잡던 자리로 손을 되돌려 놓고 기다린다.
       //   되돌아간 뒤의 예약은 뛰기 시작하거나, 몸이 5cm 넘게 옮겨 가 닿게 됐을 때만 보낸다(같은 자리에서 다시 뻗어 봐야 같은 거부다)
       if (armOn(S) && H.armP && /^닿지 않음\(/.test(why) && H.t < CL.ARM_T) { const A = { p: H.armP, t: H.t, short: Math.max(far, 0), jump: jumping(S), tried: true, why, pos0: S.body.pos.clone() }, bk = H.back; H.back = null;
