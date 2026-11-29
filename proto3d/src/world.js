@@ -153,9 +153,10 @@ export function makeFixtureWorld() {
 }
 
 // (x, z)에서 y 아래로 가장 높은 윗면(위로 stepUp까지 허용). 없으면 -Infinity
-export function groundAt(world, x, z, y, stepUp = 0.32, r = 0.12) {
+export function groundAt(world, x, z, y, stepUp = 0.32, r = 0.12, ok = null) {
   let best = -Infinity, hit = null;
   for (const b of world.boxes) {
+    if (ok && !ok(b)) continue;
     if (x < b.min.x - r || x > b.max.x + r || z < b.min.z - r || z > b.max.z + r) continue;
     if (b.max.y <= y + stepUp + 1e-6 && b.max.y > best) { best = b.max.y; hit = b; }
   }
