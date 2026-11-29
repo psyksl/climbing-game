@@ -812,9 +812,9 @@ const planClear = v => !globalThis.PLAN_NOFAST && v && v.act === 'go' && !v.afte
 //   작업은 **시작한 순간의 상태**로 끝까지 굴린다(그사이 몸·자세가 조금 움직여도 다시 시작하지 않는다 — 손발의 상태나 옵션이 바뀌면 다시 시작한다). 답을 쓸 때 그때의 상태와 맞는지 본다.
 //   (처음에는 겨눈 목표의 작업을 자세가 벗어날 때마다 버리고 다시 시작했다 — 겨눈 쪽으로 가슴이 따라가는 0.5초 동안 한 번도 끝나지 못했다)
 function planTick(S, inp) { const K = S.climb, G = globalThis;
-  if (!K.on || !planOn(S) || G.OLDPLANCACHE) { if (K.plan) K.plan.job = null; for (const H of K.hands) { const w = H.planWait; if (w) { H.planWait = null; command(S, { type: 'hand', i: H.i, p: w.p, armed: w.armed, planned: true }); } } return; }
+  if (!K.on || !planOn(S) || G.OLDPLANCACHE) { if (K.plan) K.plan.job = null; for (const H of K.hands) { const w = H.planWait; if (w) { H.planWait = null; command(S, { type: 'hand', i: H.i, p: w.p, armed: w.armed, planned: true, ...(w.src ? { fromPick: true } : {}) }); } } return; }
   const P = planBox(K); let want = null;
-  const send = (H, w, val) => { H.planWait = null; K.planWaited = w.t; command(S, { type: 'hand', i: H.i, p: w.p, armed: w.armed, planned: true, planVal: val }); K.planWaited = 0; };
+  const send = (H, w, val) => { H.planWait = null; K.planWaited = w.t; command(S, { type: 'hand', i: H.i, p: w.p, armed: w.armed, planned: true, planVal: val, ...(w.src ? { fromPick: true } : {}) }); K.planWaited = 0; };
   for (const H of K.hands) { const w = H.planWait; if (!w) continue; w.t++;
     if (H.st !== w.st) { H.planWait = null; continue; }
     // 몸이 움직이기 시작했다(검사의 범위 밖) → 검사 없이 보낸다
@@ -1038,7 +1038,7 @@ export function command(S, c) {
     if (planApplies(S, H) && !(c.planned && !c.planVal)) { let pl = c.planVal || planGet(S, c.i, goal, globalThis.OLDPLANCACHE ? 1 : (globalThis.PLAN_LOOSE ?? 4)); if (!c.planVal && !globalThis.OLDPLANCACHE && !planClear(pl)) pl = null;
       if (pl && !c.planVal && globalThis.PLAN_AUDIT) { const fr = planDecide(S, c.i, goal), A = K.planAudit || (K.planAudit = { n: 0, bad: 0 }); A.n++; if (fr.act !== pl.act) { A.bad++; note(S, 'plan', 'hand', c.i, `미리 계산한 답 ${pl.act} ≠ 새 답 ${fr.act}`); } }
       // 바로 쓸 답이 없다(아직 계산 중이거나, 미리 계산한 답이 문턱 근처다) → 손을 떼지 않은 채 기다린다(planTick이 누른 순간의 상태로 걸음마다 계산해 답이 나온 걸음에 이 명령을 다시 넣는다)
-      if (!pl) { H.planWait = { p: c.p.slice(), goal: goal.clone(), armed: !!c.armed, st: H.st, t: 0 }; H.why = ''; return; }
+      if (!pl) { H.planWait = { p: c.p.slice(), goal: goal.clone(), armed: !!c.armed, st: H.st, t: 0, src: !!(c.pick || c.fromPick) }; H.why = ''; return; }
       K.planLast = { tick: K.tick, i: c.i, act: pl.act, kind: pl.kind || '', units: (pl.a ? pl.a.units : 0) + (pl.g ? pl.g.units : 0), waited: K.planWaited || 0 };
       if (pl.act !== 'go' || pl.after) note(S, 'plan', 'hand', c.i, pl.act === 'deny' ? (pl.kind === 'far' ? '닿지 않고 뻗으면 버티는 손이 풀림 → 뻗지 않음' : '뻗는 동안 버티는 손이 풀림 → 뻗지 않음') : pl.act === 'guard' ? '버티는 팔을 지키며 뻗음' : '잡은 뒤 먼저 잡은 손이 풀릴 수 있음', { act: pl.act, lose: pl.a.lose, when: pl.a.when, at: pl.a.t, jamWhy: pl.a.why, far: pl.a.far });
       if (pl.act === 'deny' && pl.kind === 'far') { const pr = probeHand(S, c.i, pt); if (!pr.ok && pr.short !== undefined && pr.why) pl.why = pr.why; }
