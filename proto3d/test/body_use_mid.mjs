@@ -10,6 +10,8 @@ const { buildCharacter } = await imp('rig.js'), { makeGym } = await imp('world.j
 const E = process.env, CLIPS = E.MODE === 'clip' ? JSON.parse(fs.readFileSync(path.join(HERE, '../assets_local/clips.json'), 'utf8')) : null, rig = buildCharacter(), world = makeGym();
 const R = JSON.parse(fs.readFileSync(E.REC, 'utf8')), I = R.inputs, MAXCP = +(E.MAXCP || 8);
 // LIMB=hand(p3d-0.16.3) = 발 대신 손: 그 자리에서 지금 판정이 거부하는 손 목표(40cm 넘게 모자란 것은 뺀다) × 두 손을 손 조작 2의 떼어 보내기(pick)로 넣는다. 벽의 앞 모서리 자리는 코스의 면 방향으로 잡는다
+// WIN = 명령 뒤에 지켜보는 걸음 수(기본 300 = 2.5초). 몸 쓰기로 보낸 손은 못 닿으면 2.2~2.6초 뒤에 거부되고 0.4초쯤 걸려 돌아온다 — 2.5초로는 돌아오는 중인 손을 빈손으로 세고, 돌아온 뒤에 떨어지는 발을 못 센다(손은 WIN=600으로 잰다)
+const WIN = +(E.WIN || 300);
 const HAND = E.LIMB === 'hand', CN = (() => { const C = world.courses.find(c => c.id === R.course); return new THREE.Vector3(...C.frame.n); })();
 const frontPt = b => { const c = b.min.clone().add(b.max).multiplyScalar(0.5), half = Math.abs(CN.x) * (b.max.x - b.min.x) / 2 + Math.abs(CN.z) * (b.max.z - b.min.z) / 2; return c.addScaledVector(CN, half).setY(b.max.y); };
 console.log(provLine(prov()), `· 코스 ${R.course} · 입력 ${I.length}걸음 · 스크립트 입력(사람 손 아님)`);
@@ -23,7 +25,7 @@ const key = K => [...K.hands.map(h => (h.st === 'hold' && h.edge ? h.edge.box.na
 const at = (T, use) => { const sim = mk(); for (let t = 0; t < T; t++) sim.step(I[t]); sim.opt.bodyUse = use; sim.opt.footAssist = false; if (use && !globalThis.__optLine) console.log(globalThis.__optLine = provOptLine(sim)); return sim; };
 function run(T, i, b, use) { const sim = at(T, use), K = sim.climb, p = HAND ? frontPt(b) : b.min.clone().add(b.max).multiplyScalar(0.5).setY(b.max.y), k0 = key(K), n0 = K.log.length, y0 = sim.body.pos.y; let ymax = y0;
   const step = (k, cmd = []) => { for (let j = 0; j < k; j++) { sim.step({ mx: 0, mz: 0, cxSign: 1, look: p.toArray(), cmd: j ? [] : cmd }); ymax = Math.max(ymax, sim.body.pos.y); } };
-  step(24); step(1, [HAND ? { type: 'hand', i, p: p.toArray(), pick: true } : { type: 'foot', i, p: p.toArray() }]); step(300);
+  step(24); step(1, [HAND ? { type: 'hand', i, p: p.toArray(), pick: true } : { type: 'foot', i, p: p.toArray() }]); step(WIN);
   const F = HAND ? K.hands[i] : K.feet[i], got = HAND ? (F.st === 'hold' && !!F.edge && F.edge.box === b) : (F.st === 'plant' && F.box === b), k1 = key(K), me = HAND ? i : 2 + i, lostL = k0.map((v, j) => (j !== me && v !== '-' && k1[j] !== v ? ['왼손', '오른손', '왼발', '오른발'][j] + ':' + v : null)).filter(Boolean), ev = K.log.slice(n0);
   return { got, lostL, lost: lostL.filter(x => !/:바닥$/.test(x)).length, fell: !K.on, rise: +(ymax - y0).toFixed(3), self0: k0[me], self1: k1[me], stay: k1[me] === k0[me], why: (ev.filter(e => e.type === 'reject' && e.limb === (HAND ? 'hand' : 'foot')).pop() || {}).why || '', used: (ev.find(e => e.type === 'use') || {}).why || '', lw: ev.filter(e => (e.type === 'lift' || e.type === 'slip') && !(e.limb === (HAND ? 'hand' : 'foot') && e.i === i)).map(e => `${e.name || ''} ${e.why || ''}`) }; }
 const rows = [];
