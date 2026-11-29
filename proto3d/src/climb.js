@@ -502,6 +502,9 @@ function outRoom(S, max = CL.OUT_MAX) { const K = S.climb, T = K.T || joints(S),
 const kneeRoomOn = S => optEffect(S.opt).knee && fbOn(S.climb) && poseAssistOn(S);
 function kneeRoomTick(S, held, planted, dt) { const K = S.climb, b = S.body;
   if (!kneeRoomOn(S) || !held.length) { K.kneeOut = 0; return; }
+  // 손이 닿으려는 것이 먼저다: 닿으면 잡으려고 기다리는 손(예약)이 있거나 뻗는 손의 목표가 지금 어깨에서 팔 길이 밖이면, 무릎 자리로 뺀 몫을 거둔다(몸이 벽 쪽으로 돌아가 닿는다. 사람도 멀리 뻗을 때는 골반을 벽에 붙인다).
+  //   없을 때: 오르는 중간 상태에서 끔으로는 닿던 손이 켬에서 8cm 모자랐다(초록 2199걸음 · 오른손 → 홀드 5). OLDKNEEYIELD = 거두지 않음
+  if (!globalThis.OLDKNEEYIELD && K.hands.some(h => (h.arm && !h.arm.jump) || (h.st === 'reach' && h.edge && K.T && K.T.sh && K.T.sh[h.i].distanceTo(h.goal) > CL.ARM - 0.02))) { K.kneeOut = Math.max(0, (K.kneeOut || 0) - CL.OUT_V * dt); K.kneeNeed = 0; return; }
   const legs = planted.filter(f => f.box && f.box.kind !== 'floor' && f.ank); if (!legs.length) { K.kneeOut = Math.max(0, (K.kneeOut || 0) - CL.KNEE_OUT_DN * dt); return; }
   if (K.tick % 6) return;
   if (!K.T || !K.T.hj) return; const o = outDir(S), py = b.yaw + K.po.yaw, w = K.wout || 0, wl = K.woutL || 0, pel = x => Math.min(0.16, Math.max(0, x) * CL.OUT_PELVIS);
