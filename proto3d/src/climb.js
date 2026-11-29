@@ -462,7 +462,11 @@ export const optEffect = opt => { const o = opt || {}, poseAssist = (!!o.poseAss
   const use = (!!o.bodyUse || !!globalThis.BODYUSE) && !globalThis.NOBODYUSE && poseAssist;
   // keys = 수동 몸 쓰기 키(옵션 bodyKeys — 사용자 지시의 둘째 안 "엉덩이 뒤로 빼기 · 상체 뒤로 빼기 · 몸 왼쪽/오른쪽으로 틀기". 입력이 넘긴 inp.bu를 듣는다. 키 배치는 임시)
   const keys = (!!o.bodyKeys || !!globalThis.BODYKEYS) && poseAssist;
-  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys }; };
+  // side = 옆으로 올린 높은 발(p3d-0.16.2, 옵션 sideStep — SIDESTEP·NOSIDESTEP): "디딘 다리는 끝까지 접힌 것보다 더 접히지 않는다"를 세로 높이(고관절이 발 위 30cm)가 아니라 **고관절에서 디딘 자리까지의 거리**로 본다.
+  //   사용자가 보낸 실제 등반 영상(CC BY 4.0, 출처 표시는 받은 뒤): 골반 높이의 옆 홀드에 발을 올린 채 3초쯤 그대로 있다가 다리로 일어선다 — 발이 옆에 있으면 고관절과 발의 높이가 거의 같아도 디딘다.
+  //   세로 규칙에서는 그런 발이 거부되거나(일반), 디디는 순간 몸이 곧바로 올라갔다(0.16.0의 몸 쓰기 — 사용자 녹화의 튀어 오름)
+  const side = (!!o.sideStep || !!globalThis.SIDESTEP) && !globalThis.NOSIDESTEP;
+  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys, side }; };
 // 높은 발의 범위를 관절 모듈에 적는다(판정·IK·전신 풀이가 같은 범위를 읽는다). 걸음·명령·미리보기의 들머리에서 부른다
 const syncHS = S => { const on = optEffect(S.opt).high, G = globalThis; HS.hip = on ? (G.HS_HIP ?? CL.HS_HIP) * deg : 0; HS.tw = on ? (G.HS_TW ?? CL.HS_TW) * deg : 0; HS.line = on ? (G.HS_LINE ?? CL.HS_LINE) * deg : 0; };
 const planOn = S => optEffect(S.opt).plan && fbOn(S.climb), dryOn = S => optEffect(S.opt).dry && fbOn(S.climb) && DIM.boxCollide;
@@ -470,6 +474,8 @@ const guardOn = S => optEffect(S.opt).guard && fbOn(S.climb);
 const poseAssistOn = S => optEffect(S.opt).poseAssist && fbOn(S.climb), useOn = S => optEffect(S.opt).use && fbOn(S.climb) && DIM.boxCollide;
 // W 막힘 풀기(p3d-0.15.8): wcBit = 하위 스위치(WCM의 비트 — 1 풀이가 머리·가슴을 그 홀드 밑에서 뺌 · 2 몸 빼기의 당김각 제한을 품 · 4 걸린 팔에서 빨리 물러남 · 8 잡은 손이 제 쪽에 남는 규칙을 일찍). wcEp = 머리·몸통이 눌린 채 시작된 그 W 누름 동안
 const wclearOn = S => optEffect(S.opt).wclear && fbOn(S.climb), wcBit = k => ((globalThis.WCM ?? 15) & k) !== 0, wcEp = S => wclearOn(S) && !!S.climb.wcHold;
+// 디딘 발 위로 고관절이 있어야 하는 세로 높이: 전에는 늘 LEG_MIN_H. 옆으로 올린 높은 발(sideStep)에서는 고관절과 디딘 자리의 수평 거리 h만큼 줄어든다(√(L² − h²). h ≥ L이면 0 — 고관절이 발 높이까지 내려와도 된다)
+const footNeedH = (S, hj, p) => { const L = CL.LEG_MIN_H; if (!optEffect(S.opt).side) return L; const h = Math.hypot(hj.x - p.x, hj.z - p.z); return h >= L ? 0 : Math.sqrt(L * L - h * h); };
 const outDir = S => V(-Math.sin(S.body.yaw), 0, -Math.cos(S.body.yaw)); // 벽에서 멀어지는 쪽(몸이 보는 쪽의 반대)
 // 지금보다 더 뺄 수 있는 거리: OUT_MAX까지, 그리고 잡은 손마다 당기는 방향(어깨 → 손의 반대)이 아래에서 OUT_GRIP 안에 남고 팔이 다 펴지지 않는 만큼. 잡은 손이 없으면 0(기댈 데가 없다)
 // 벽에서 떨어진 정도는 두 어깨의 가운데로 잰다: 가슴이 틀어져 한 어깨만 물러나 있으면(발을 옆 발판에 디딘 뒤의 자세) 그 어깨로 재면 여유가 0이 되어, 몸을 빼야 풀리는 자세에서 몸을 뺄 수 없었다
@@ -880,7 +886,7 @@ export function bodyTry(S, limb, i, pt, adj = {}, place = true, mg = 0) {
   const Wd = S.worldAll || S.world, yaw = b.yaw, left = V(Math.cos(yaw), 0, -Math.sin(yaw)), o = outDir(S), a3 = v => [v.x, v.y, v.z];
   let goal = null, gn = null, ank = null, ftop = null;
   if (limb === 'hand') { const g = resolveGrip(Wd, pt); if (!g) return { ok: false, why: '잡을 수 있는 턱이 아님', others: [] }; goal = anchorOf(g); gn = g.n; }
-  else if (limb === 'foot') { const g = resolveFoot(Wd, pt, yaw); if (!g) return { ok: false, why: '디딜 수 있는 면이 아님', others: [] }; ank = footGeom(g.p, g.n, g.q).ank; ftop = g.kind === 'top' ? g.p.y : null; }
+  else if (limb === 'foot') { const g = resolveFoot(Wd, pt, yaw); if (!g) return { ok: false, why: '디딜 수 있는 면이 아님', others: [] }; ank = footGeom(g.p, g.n, g.q).ank; ftop = g.kind === 'top' ? g.p : null; }
   // 몸 전체를 빼는 것은 받치는 발(이 발 말고 디딘 발)이 있을 때만 할 수 있다 — 손에만 매달린 몸은 깊이를 고를 수 없다(골반·상체·틀기는 된다)
   if ((adj.out || 0) > 0 && !K.feet.some(f => f.st === 'plant' && !(limb === 'foot' && f.i === i))) return { ok: false, why: '받치는 발이 없어 몸을 뺄 수 없음', far: 0, others: [] };
   const p2 = V(c.pos[0], c.pos[1], c.pos[2]).addScaledVector(o, adj.out || 0).addScaledVector(left, adj.side || 0); p2.y += adj.up || 0;
@@ -896,7 +902,7 @@ export function bodyTry(S, limb, i, pt, adj = {}, place = true, mg = 0) {
     else if (limb === 'foot') { const hj = K.T.hj[i], d = hj.distanceTo(ank) - DIM.leg * 0.995; R.far = d; R.why = d > 0 ? `발이 닿지 않음(${short(d)} 모자람)` : (legCheck(S, i, hj, ank, CL.HIP_TOL_CMD) || '');
       // p3d-0.16.1(사용자 녹화: 발을 디디자 몸이 27cm 튀어 오르고 깊게 접힌 자세가 됨): 윗면을 디딘 발 위로 고관절이 LEG_MIN_H(30cm)보다 낮으면 물리가 몸을 그만큼 **곧바로 올린다**(stepClimb — 다리를 그보다 접을 수 없다).
       //   일반에서는 그런 발이 거부되어 이 규칙이 크게 걸릴 일이 없었는데, 몸 쓰기가 "디뎌질 수 있는가"만 보고 보냈다. 디딘 뒤의 몸까지 본다 — 올라서야만 되는 발은 몸 쓰기로 보내지 않는다(W로 몸을 올린 뒤의 일이다). OLDUSEPOP = 보지 않음
-      if (!R.why && ftop !== null && !globalThis.OLDUSEPOP && hj.y - ftop < CL.LEG_MIN_H + CL.USE_POP) R.why = '그 발 위로 올라서기에는 몸이 낮음'; }
+      if (!R.why && ftop !== null && !globalThis.OLDUSEPOP && hj.y - ftop.y < footNeedH(S, hj, ftop) + CL.USE_POP) R.why = '그 발 위로 올라서기에는 몸이 낮음'; }
     // 버티던 손·발: 팔다리 길이 안이고, 손은 물리의 걸림 판정(armCheck), 발은 디딘 발의 범위(HIP_TOL_HOLD)
     for (const h of K.hands) if (h.st === 'hold' && !(limb === 'hand' && h.i === i)) { const sh = K.T.sh[h.i], over = sh.distanceTo(h.goal) - CL.ARM, w = over > 0.005 ? `손이 닿지 않게 됨(${short(over)})` : armCheck(S, h.i, sh, h.goal); if (w) R.others.push(`${h.i ? '오른손' : '왼손'}: ${w}`); }
     for (const f of K.feet) if (f.st === 'plant' && !(limb === 'foot' && f.i === i) && f.ank) { const hj = K.T.hj[f.i], over = hj.distanceTo(f.ank) - CL.LEG + (mg > 0 ? CL.USE_LEGM : 0), w = over > 0.005 ? `발이 닿지 않게 됨(${short(over)})` : (anatOn() && hipHold(S, f.i, hj, f.ank) > CL.HIP_TOL_HOLD - mg ? '다리가 꺾이는 한계' : ''); if (w) R.others.push(`${f.i ? '오른발' : '왼발'}: ${w}`); }
@@ -1968,7 +1974,7 @@ export function stepClimb(S, inp, dt) {
       if (!lim.includes(h)) lim.push(h);
     }
     // 디딘 다리는 끝까지 접힌 것보다 더 접히지 않는다
-    for (const f of planted) if (f.kind === 'top') { const hy = T.hj[f.i].y + b.pos.y - p0.y; if (hy - f.p.y < CL.LEG_MIN_H) { b.pos.y += CL.LEG_MIN_H - (hy - f.p.y); if (b.vel.y < 0) b.vel.y = 0; } }
+    for (const f of planted) if (f.kind === 'top') { const hy = T.hj[f.i].y + b.pos.y - p0.y, need = footNeedH(S, T.hj[f.i], f.p); if (hy - f.p.y < need) { b.pos.y += need - (hy - f.p.y); if (b.vel.y < 0) b.vel.y = 0; } }
     collide(S, torso(b, K));
   }
   for (let it = 0; it < 4; it++) for (const h of held) { const d = h.goal.clone().sub(T.sh[h.i].clone().add(b.pos).sub(p0)), L = d.length(), AL = CL.ARM + (h.slack || 0); if (L > AL) b.pos.addScaledVector(d.multiplyScalar(1 / L), L - AL); }
