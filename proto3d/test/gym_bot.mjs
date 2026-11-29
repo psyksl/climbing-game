@@ -18,11 +18,12 @@ const ladder = (s, k) => { const hands = [[-0.18, 1.50, 0.32, 'start'], [0.18, 1
   const feet = []; for (let fy = 0.30, j = 0; fy < y - 1.0; fy += s, j++) feet.push([j % 2 ? 0.38 : -0.38, +fy.toFixed(3), 0.24]); return { id: 'lad' + Math.round(s * 100), name: `사다리${Math.round(s * 100)}`, grade: '재기', color: '#3fa34d', wall: 'main', at: -6.6 + 0 * k, hands, feet }; };
 const GYMOPT = LAD ? { courses: LAD.map(ladder) } : E.FILLER ? { filler: +E.FILLER } : {};
 const mulberry = a => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-console.log(provLine(prov()), `· 쉬운 조작 ${EASY ? '켬' : '끔'} · 누르기 ${E.PRESS === '1' ? '켬' : '끔'} · 자동 몸 맞추기 ${E.AUTOBODY !== '0' ? '켬' : '끔'} · 보조가 잡은 손을 놓지 않음 ${E.KEEP === '1' ? '켬' : '끔'} · 흔들기 ${NOISE * 100}cm`);
+console.log(provLine(prov()), `· 쉬운 조작 ${EASY ? '켬' : '끔'} · 누르기 ${E.PRESS === '1' ? '켬' : '끔'} · 자동 몸 맞추기 ${E.AUTOBODY !== '0' ? '켬' : '끔'} · 보조가 잡은 손을 놓지 않음 ${E.KEEP === '1' ? '켬' : '끔'} · 흔들기 ${NOISE * 100}cm${E.WBUD ? ' · W 길이 ' + E.WBUD : ''}${E.JIT ? ' · 시작 자리 옮김 ' + E.JIT + 'm' : ''}`);
 
 function climbCourse(courseId, seed) {
   const world = makeGym(LAD ? { courses: GYMOPT.courses.filter(c => c.id === courseId), free: false } : { ...GYMOPT, free: E.FREE !== '0' }), C = world.courses.find(c => c.id === courseId), sim = makeSim(rig, world, CLIPS), rnd = mulberry(seed * 7919 + courseId.length);
-  sim.reset({ pos: C.startPos, yaw: C.startYaw }); Object.assign(sim.opt, { wallRest: false, footAssist: true, grabAssist: true, poseAssist: true, posture: 'fb', easy: EASY, press: E.PRESS === '1', autoBody: E.AUTOBODY !== '0', keepHold: E.KEEP === '1', linkPose: E.LINK === '1' }); if (!globalThis.__optLine) console.log(globalThis.__optLine = provOptLine(sim));
+  // JIT = 시작 자리를 벽을 따라 그만큼(m) 옮긴다 — 뜻 없는 변화(대조)의 흔들림을 재는 데 쓴다(0.0001 = 0.1mm)
+  sim.reset({ pos: E.JIT ? [C.startPos[0] + +E.JIT * C.frame.t[0], C.startPos[1], C.startPos[2] + +E.JIT * C.frame.t[2]] : C.startPos, yaw: C.startYaw }); Object.assign(sim.opt, { wallRest: false, footAssist: true, grabAssist: true, poseAssist: true, posture: 'fb', easy: EASY, press: E.PRESS === '1', autoBody: E.AUTOBODY !== '0', keepHold: E.KEEP === '1', linkPose: E.LINK === '1' }); if (!globalThis.__optLine) console.log(globalThis.__optLine = provOptLine(sim));
   const W = C.frame, t = V3(...W.t), n = V3(...W.n), o = V3(...W.o), uOf = p => p.clone().sub(o).dot(t);
   const log = [], ev = [], res = { course: courseId, seed, ok: false, t: 0, moves: 0, rejects: 0, slips: 0, why: '', at: '' };
   // 화면과 같은 코스 상태 모듈(p3d-0.15.1)을 걸음마다 불러, 봇의 완등 판정과 화면의 완등·색 지킴이 같은지 본다
@@ -61,10 +62,12 @@ function climbCourse(courseId, seed) {
   // 닿지 않아서(거리) 안 되는 동안만 다가간다 — 몸·팔에 막혀 안 되는 것은 더 올라가면 나빠진다(누르기를 켜면 몸이 손 위로도 올라간다)
   //   (처음에는 "거리가 아닌 까닭이면 모두 멈춤"으로 했는데, 미리보기는 길이 막힌 것을 거리보다 먼저 알려서 먼 홀드에도 다가가지 않았다 → 제 몸에 걸리는 까닭과 홀드가 이미 어깨 높이 아래인 때만 멈춘다)
   const okNow = (i, q) => { const pr = probeHand(sim, i, q); return pr.ok || /머리|몸통|손목|어깨가/.test(pr.why || '') || q.y < sim.body.pos.y + 1.45 + 0.10; }, bodyU = () => uOf(sim.body.pos);
+  // WBUD = 다가갈 때 W를 누르는 길이(10걸음 단위, 기본 12 = 1초). p3d-0.16.2: 옆 높은 발(sideStep)은 디딘 뒤 물리가 몸을 곧바로 올려 주지 않아 같은 높이까지 0.5초쯤 더 걸린다 — 1초로는 모자라 손이 닿지 않았다(봇이 서툰 것. 바꾸면 켬·끔을 같은 값으로 함께 다시 잰다)
+  const WBUD = +(E.WBUD || 12);
   const approach = (i, q, h, jump) => { let z;
     for (let r = 0; r < 2 && (jump || !okNow(i, q)); r++) { if (stepUp(h) === 'fell') return 'fell';
       const lat = uOf(q) - bodyU(); if (Math.abs(lat) > 0.18) { inp = { cx: Math.sign(lat) }; for (let k = 0; k < 10 && !okNow(i, q) && !z; k++) z = step(10); inp = {}; if (z) return z; z = step(20); if (z) return z; }
-      { const y0 = sim.body.pos.y; let why = ''; inp = { cy: 1 }; for (let k = 0; k < 12 && (jump || !okNow(i, q)) && !z; k++) { z = step(10); why = sim.climb.upWhy || why; } inp = {}; if (E.TRACEW) say(`  W: 몸 ${f2(y0)} → ${f2(sim.body.pos.y)}m · 벽에서 ${f2(sim.body.pos.clone().sub(V3(...C.frame.o)).dot(V3(...C.frame.n)))}m${why ? ' · 멈춘 까닭 ' + why : ''} · 미리보기 ${(probeHand(sim, i, q).why || '됨')}`); if (z) return z; z = step(30); if (z) return z; } }
+      { const y0 = sim.body.pos.y; let why = ''; inp = { cy: 1 }; for (let k = 0; k < WBUD && (jump || !okNow(i, q)) && !z; k++) { z = step(10); why = sim.climb.upWhy || why; } inp = {}; if (E.TRACEW) say(`  W: 몸 ${f2(y0)} → ${f2(sim.body.pos.y)}m · 벽에서 ${f2(sim.body.pos.clone().sub(V3(...C.frame.o)).dot(V3(...C.frame.n)))}m${why ? ' · 멈춘 까닭 ' + why : ''} · 미리보기 ${(probeHand(sim, i, q).why || '됨')}`); if (z) return z; z = step(30); if (z) return z; } }
     const pr = probeHand(sim, i, q); if (!jump && pr.ok && (pr.assist || 0) > 0.03) { inp = { cy: 1 }; for (let k = 0; k < 6 && (probeHand(sim, i, q).assist || 0) > 0.03 && !z; k++) z = step(10); inp = {}; if (z) return z; z = step(20); if (z) return z; }
     return ''; };
   // 발 올리기: 다음 손 홀드가 닿지 않을 때, 아래쪽 발부터 코스의 발판 가운데 디딜 수 있는(미리보기 = 같은 판정) 더 높은 곳으로. 다음 손 홀드보다 1m 넘게 낮은 것만
