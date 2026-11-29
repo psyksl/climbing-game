@@ -51,12 +51,12 @@ export const CL = {
   // p3d-0.12.0 자세 보조(사용자 2026-11-25: "불가능하다고 거부되는 동작이 엉덩이를 빼면 되는 경우면 보조해 달라. 진짜 안 되면 어쩔 수 없다"):
   //   OUT_MAX = 몸을 벽에서 더 뺄 수 있는 가장 큰 거리, OUT_V = 빼고 돌아오는 빠르기, OUT_STEP = 시험해 보는 간격, OUT_WAIT = 보조를 기다리는 가장 긴 시간(넘으면 원래 까닭으로 거부),
   //   OUT_GRIP = 뺀 뒤에도 잡은 손이 당기는 방향이 아래에서 이 각 안이어야 한다(물리의 놓침은 GRIP_ANG 50°), OUT_PELVIS = 그 가운데 골반이 무게중심보다 더 빠지는 몫(전신 자세 풀이의 골반 앞뒤 값). 실험값
-  // 무릎 자리(p3d-0.16.4, 옵션 kneeRoom): KNEE_OUT_MAX = 무릎 자리 때문에 몸을 뺄 수 있는 가장 큰 거리(OUT_MAX보다 크다 — 사람의 골반은 손발 접점보다 20cm 넘게 벽에서 멀다), KNEE_OUT_M = 바라는 여유(kneeClr)에서 봐주는 몫, KNEE_OUT_DN = 필요 없어지면 줄이는 빠르기. 실험값
+  // 무릎 자리(p3d-0.16.4, 옵션 kneeRoom): KNEE_OUT_MAX = 무릎 자리 때문에 몸을 뺄 수 있는 가장 큰 거리(OUT_MAX 24cm보다 조금 크다. 36cm로 두면 무릎은 사람에 더 가까워지지만 짧은 구간의 여유가 31/36 · 21/24로 준다 — 28cm는 33/36 · 23/24. 화면에서 `?kneemax=0.36`), KNEE_OUT_M = 바라는 여유(kneeClr)에서 봐주는 몫, KNEE_OUT_DN = 필요 없어지면 줄이는 빠르기. 실험값
   // W 막힘 풀기(p3d-0.15.8, 비교 후보 wClear): WC_HOLD = 머리·몸통이 홀드 밑에 눌린 채 이어진 걸음 수(이만큼 지나야 건다 — 스치는 접촉에는 걸지 않는다), WC_DOWN = 풀이가 그 홀드를 아래로 늘려 보는 길이,
   //   WC_VMAX·WC_VT = 풀려난 뒤 이 걸음 수 동안 오르는 빠르기의 위 끝, WC_BACK = 버티는 팔이 실제로 걸렸을 때 물러나는 목표(몸 아래), WC_LOWPRE = 잡은 손이 제 쪽에 남는 규칙을 어깨가 손보다 이만큼 낮을 때부터, WC_LOAD = 몸 빼기의 당김각 제한을 푸는 손의 하중 위 끝
   PASS_BOX: 0.30, PASS_V: 0.5, PASS_UP: 0.15, PASS_DOWN: 0.20, HS_HIP: 20, HS_TW: 20, HS_LINE: 0,
   WC_HOLD: 36, WC_DOWN: 0.15, WC_VMAX: 0.30, WC_VT: 90, WC_BACK: 0.03, WC_LOWPRE: 0.25, WC_LOAD: 0.25,
-  USE_VP: 0.35, USE_VA: 1.4, USE_WAIT: 0.7, USE_POP: 0.03, USE_COL: 0.03, USE_PICK_T: 90, KNEE_OUT_MAX: 0.36, KNEE_OUT_M: 0.01, KNEE_OUT_DN: 0.3, USE_LEGM: 0.02, USE_MG: 4 * Math.PI / 180, USE_GUARD_LEG: 0.985, USE_GUARD_T: 0.06, USE_BUD: 2, USE_RE: 30, USE_RELAX: 18, UM_HIP: 0.14, UM_OUT: 0.08, UM_LEAN: -0.45, UM_LEANOUT: 0.16, UM_TW: 0.75, USE_LEANW: 6, OUT_MAX: 0.24, OUT_V: 0.6, OUT_STEP: 0.04, OUT_WAIT: 1.0, OUT_GRIP: 40 * deg, OUT_PELVIS: 0.6, OUT_HAND: 0.14, ROCK_SPAN: 0.10, FOLD_GAP: 0.16, PRESS_F: 0.55, PRESS_TOP: 0.90, OVER_OUT: 0.12, FOLD_KEEP: 0.30, FOLD_FRONT: 0.09, LOW_SIDE: 0.08, LOW_ON: Math.cos(48 * deg), LOW_OFF: Math.cos(42 * deg), SH_Y0: 1.44, LOOK_UP: 0.35, LOOK_EL: 32 * deg, CLEAR_LAT: 0.06, AIM_SNAP: 0.26, AIM_SIDE: 0.20, ARM_T: 2.0, ARM_MAX: 1.0, ARM_TRY: 0.40, AUTO_MAX: 0.30, AUTO_T: 1.2, AIM_YAW: 0.12,
+  USE_VP: 0.35, USE_VA: 1.4, USE_WAIT: 0.7, USE_POP: 0.03, USE_COL: 0.03, USE_PICK_T: 90, KNEE_OUT_MAX: 0.28, KNEE_OUT_M: 0.01, KNEE_OUT_DN: 0.3, USE_LEGM: 0.02, USE_MG: 4 * Math.PI / 180, USE_GUARD_LEG: 0.985, USE_GUARD_T: 0.06, USE_BUD: 2, USE_RE: 30, USE_RELAX: 18, UM_HIP: 0.14, UM_OUT: 0.08, UM_LEAN: -0.45, UM_LEANOUT: 0.16, UM_TW: 0.75, USE_LEANW: 6, OUT_MAX: 0.24, OUT_V: 0.6, OUT_STEP: 0.04, OUT_WAIT: 1.0, OUT_GRIP: 40 * deg, OUT_PELVIS: 0.6, OUT_HAND: 0.14, ROCK_SPAN: 0.10, FOLD_GAP: 0.16, PRESS_F: 0.55, PRESS_TOP: 0.90, OVER_OUT: 0.12, FOLD_KEEP: 0.30, FOLD_FRONT: 0.09, LOW_SIDE: 0.08, LOW_ON: Math.cos(48 * deg), LOW_OFF: Math.cos(42 * deg), SH_Y0: 1.44, LOOK_UP: 0.35, LOOK_EL: 32 * deg, CLEAR_LAT: 0.06, AIM_SNAP: 0.26, AIM_SIDE: 0.20, ARM_T: 2.0, ARM_MAX: 1.0, ARM_TRY: 0.40, AUTO_MAX: 0.30, AUTO_T: 1.2, AIM_YAW: 0.12,
   // p3d-0.7.0 반동·벽에서 뛰기(임시값):
   //   SWING_A = 손으로만 매달렸을 때 A/D로 엉덩이를 흔드는 힘(가속, 벽과 나란한 쪽). 흔들리는 쪽과 같은 때에 넣으면 커지고 반대로 넣으면 줄어든다. HANG_DAMP = 매달려 흔들릴 때의 감쇠(초당)
   //   PUSH_A·PUSH_T = 벽에서 뛰기의 미는 가속과 시간(손발이 낼 수 있는 힘 안에서만 난다 — 디딘 발이 없으면 팔로 당기는 만큼만). 오르는 중에 떼면 밀기가 그때 끝난다
@@ -500,11 +500,13 @@ function outRoom(S, max = CL.OUT_MAX) { const K = S.climb, T = K.T || joints(S),
 //   발판이 몸을 받치고 있지 않으면(매달림) 몸의 깊이는 손 밑으로 정해져 몸 빼기가 듣지 않는다 → 그때는 골반 몫만 움직인다고 보고 잰다. 다리가 다 펴질 만큼은 빼지 않는다. 필요가 없어지면 천천히 줄인다(4cm 덜 빼도 여유가 남을 때 — 그 사이가 이력이다).
 //   잡은 손의 당김각·팔 길이의 한계(outRoom)는 그대로 지킨다. 손이 어깨 높이 아래에 있으면 뺄 수 없다(그때의 무릎은 전처럼 옆으로 간다)
 const kneeRoomOn = S => optEffect(S.opt).knee && fbOn(S.climb) && poseAssistOn(S);
-function kneeRoomTick(S, held, planted, dt) { const K = S.climb, b = S.body;
+function kneeRoomTick(S, held, planted, dt, inp = null) { const K = S.climb, b = S.body;
   if (!kneeRoomOn(S) || !held.length) { K.kneeOut = 0; return; }
-  // 손이 닿으려는 것이 먼저다: 닿으면 잡으려고 기다리는 손(예약)이 있거나 뻗는 손의 목표가 지금 어깨에서 팔 길이 밖이면, 무릎 자리로 뺀 몫을 거둔다(몸이 벽 쪽으로 돌아가 닿는다. 사람도 멀리 뻗을 때는 골반을 벽에 붙인다).
-  //   없을 때: 오르는 중간 상태에서 끔으로는 닿던 손이 켬에서 8cm 모자랐다(초록 2199걸음 · 오른손 → 홀드 5). OLDKNEEYIELD = 거두지 않음
-  if (!globalThis.OLDKNEEYIELD && K.hands.some(h => (h.arm && !h.arm.jump) || (h.st === 'reach' && h.edge && K.T && K.T.sh && K.T.sh[h.i].distanceTo(h.goal) > CL.ARM - 0.02))) { K.kneeOut = Math.max(0, (K.kneeOut || 0) - CL.OUT_V * dt); K.kneeNeed = 0; return; }
+  // 손을 옮기는 것이 먼저다: 뻗는 손 · 닿으면 잡으려고 기다리는 손(예약) · 뻗기 전 검사를 기다리는 손이 있거나, 손 조작 2에서 붙은 손의 옮길 곳을 고르는 중(inp.pickI — 버튼을 누르고 있는 동안)이면 무릎 자리로 뺀 몫을 거둔다
+  //   (몸이 벽 쪽으로 돌아간다. 사람도 손을 옮길 때는 골반을 벽에 붙이고, 옮긴 뒤에 다시 뺀다). OLDKNEEYIELD = 거두지 않음 · KNEE_YIELD=0 = 목표가 팔 길이 밖일 때만 거둠(처음 만든 규칙)
+  //   없을 때: 오르는 중간 상태에서 끔으로는 닿던 손이 켬에서 8cm 모자랐고(초록 2199걸음 · 오른손 → 홀드 5), 짧은 구간의 여유가 34/36 → 24/36으로 줄었다 — 몸이 빠진 채 손을 떼면 팔뚝이 방금 놓은 홀드에 걸렸다(길 a의 마지막 맞잡기: 초록 5에 3mm, 1초 뒤 거부).
+  //   목표가 멀 때만 거두는 규칙으로는 한계를 24cm로 줄여도 25/36이었다(한계의 크기가 아니라 "손을 옮길 때 몸이 빠져 있는 것"이 깨뜨린다)
+  { const ym = globalThis.KNEE_YIELD ?? 1; if (!globalThis.OLDKNEEYIELD && ((ym === 1 && inp && inp.pickI !== undefined && inp.pickI !== null) || K.hands.some(h => (h.arm && !h.arm.jump) || (h.st === 'reach' && (ym === 1 || (h.edge && K.T && K.T.sh && K.T.sh[h.i].distanceTo(h.goal) > CL.ARM - 0.02))) || (ym === 1 && h.planWait)))) { K.kneeOut = Math.max(0, (K.kneeOut || 0) - CL.OUT_V * dt); K.kneeNeed = 0; return; } }
   const legs = planted.filter(f => f.box && f.box.kind !== 'floor' && f.ank); if (!legs.length) { K.kneeOut = Math.max(0, (K.kneeOut || 0) - CL.KNEE_OUT_DN * dt); return; }
   if (K.tick % 6) return;
   if (!K.T || !K.T.hj) return; const o = outDir(S), py = b.yaw + K.po.yaw, w = K.wout || 0, wl = K.woutL || 0, pel = x => Math.min(0.16, Math.max(0, x) * CL.OUT_PELVIS);
@@ -512,7 +514,7 @@ function kneeRoomTick(S, held, planted, dt) { const K = S.climb, b = S.body;
   const hjN = f => K.T.hj[f.i].clone();
   const far = d => legs.some(f => hjN(f).addScaledVector(o, sh(d)).distanceTo(f.ank) > 0.95 * CL.LEG);
   const clr = d => { let m = 9; for (const f of legs) { const sx = f.i ? -1 : 1, hj = hjN(f).addScaledVector(o, sh(d)); m = Math.min(m, kneeEval(S, hj, f.ank, sx, py, kneeWant(S, sx, hj, f.ank, py), kneeBoxes(S, hj)).dist); } return m; };
-  const want = DIM.kneeClr - CL.KNEE_OUT_M, top = Math.max(0, CL.KNEE_OUT_MAX - w), c0 = clr(0);
+  const want = DIM.kneeClr - CL.KNEE_OUT_M, top = Math.max(0, (globalThis.KNEE_OUT_MAX ?? CL.KNEE_OUT_MAX) - w), c0 = clr(0);
   if (c0 >= want) { if (!far(-CL.OUT_STEP) && clr(-CL.OUT_STEP) >= want) K.kneeOut = Math.max(0, (K.kneeOut || 0) - CL.KNEE_OUT_DN * 6 * dt); return; }
   // 여유가 나는 가장 작은 d(2cm 간격으로 찾고 그 사이를 다섯 번 좁힌다). 끝까지 가도 안 나면 여유가 가장 큰 d(2cm 넘게 나아질 때만)
   let e = 0, bestD = 0, bestC = c0, hit = false;
@@ -1895,7 +1897,7 @@ export function stepClimb(S, inp, dt) {
     let TL = T; T = Math.max(T, K.clearNeed || 0);
     if (!poseAssistOn(S) || !held.length) T = 0; else T = Math.min(T, (K.wout || 0) + outRoom(S));
     // 무릎 자리(p3d-0.16.4, 옵션 kneeRoom): 디딘 무릎이 바라는 각으로 굽을 자리만큼 — 가장 큰 거리만 KNEE_OUT_MAX로 넓히고 잡은 손의 한계(outRoom)는 같다. 골반 몫(TL)에도 넣는다
-    kneeRoomTick(S, held, planted, dt); if (kneeRoomOn(S) && held.length && (K.kneeOut || 0) > T) { const tk = Math.min(K.kneeOut, (K.wout || 0) + outRoom(S, CL.KNEE_OUT_MAX)); if (tk > T) { T = tk; TL = Math.max(TL, tk); } }
+    kneeRoomTick(S, held, planted, dt, inp); if (kneeRoomOn(S) && held.length && (K.kneeOut || 0) > T) { const tk = Math.min(K.kneeOut, (K.wout || 0) + outRoom(S, globalThis.KNEE_OUT_MAX ?? CL.KNEE_OUT_MAX)); if (tk > T) { T = tk; TL = Math.max(TL, tk); } }
     if (held.length && ((K.use && K.use.out > 0) || (K.um && K.um.out))) T = Math.max(T, (K.use ? K.use.out || 0 : 0) + (K.um ? K.um.out : 0)); // 수동 키의 몫은 청한 값에 더한다(T에 더하면 턱을 비켜 가려는 몫 clearNeed = 지금 값 + 모자람과 맞물려 끝없이 커졌다 — 브라우저 키 시험에서 1.1m) // 몸 쓰기(p3d-0.16.0)가 청한 몸 빼기(절대값): 판정을 거쳐 청한 값이라 OUT_MAX로 묶지 않는다
     K.woutT = T; K.wout = (K.wout || 0) + clamp(T - (K.wout || 0), -CL.OUT_V * dt, CL.OUT_V * dt);
     K.woutL = Math.min(K.wout, (K.woutL || 0) + clamp(Math.min(TL, T) - (K.woutL || 0), -CL.OUT_V * dt, CL.OUT_V * dt)); }
