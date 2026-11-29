@@ -25,7 +25,7 @@ function run(C, d, limb, i, b, use) { const S = state(C, d, use), sim = S.sim, K
   return { got, lost, lostFloor, lostL, lw, why, used: usedE ? usedE.why : '', hint: hintE ? hintE.why : '', ms, fell: !K.on }; }
 const rows = [];
 for (const id of IDS) { const C = world.courses.find(c => c.id === id); if (!C) continue;
-  for (let d = 0; d <= DEPTH; d++) { const S0 = state(C, d, false); if (!S0) break; const K = S0.sim.climb, b0 = S0.sim.body.pos, chest = b0.clone().add(new THREE.Vector3(0, 1.3, 0)), hip = b0.clone().add(new THREE.Vector3(0, 0.9, 0));
+  for (let d = +(E.D0 || 0); d <= DEPTH; d++) { const S0 = state(C, d, false); if (!S0) break; const K = S0.sim.climb, b0 = S0.sim.body.pos, chest = b0.clone().add(new THREE.Vector3(0, 1.3, 0)), hip = b0.clone().add(new THREE.Vector3(0, 0.9, 0));
     const cand = world.boxes.filter(b => !b.stair && !b.hidden && b.kind !== 'floor' && b.kind !== 'wall' && b.max.y - b.min.y < 0.3), list = [];
     if (LIMBS.includes('hand')) for (const b of cand.filter(b => front(b, S0.n).distanceTo(chest) < R)) for (const i of [0, 1]) list.push(['hand', i, b]);
     if (LIMBS.includes('foot')) for (const b of cand.filter(b => front(b, S0.n).distanceTo(hip) < 1.05 && b.max.y < chest.y)) for (const i of [0, 1]) list.push(['foot', i, b]);

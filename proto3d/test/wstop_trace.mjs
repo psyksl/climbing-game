@@ -6,7 +6,7 @@ import { prov, provLine, provOptLine } from './provenance.mjs';
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href), E = process.env;
 globalThis.DBGUP = 1; for (const k of (E.SW || '').split(',').filter(Boolean)) { const [a, v] = k.split('='); globalThis[a] = v === undefined ? 1 : +v; }
-const { buildCharacter } = await imp('rig.js'), { makeGym } = await imp('world.js'), { makeSim } = await imp('sim.js'), THREE = await import('three');
+const { buildCharacter } = await imp('rig.js'), { makeGym } = await imp('world.js'), { makeSim } = await imp('sim.js'), { _dbg } = await imp('climb.js'), THREE = await import('three');
 const CLIPS = E.MODE === 'clip' ? JSON.parse(fs.readFileSync(path.join(HERE, '../assets_local/clips.json'), 'utf8')) : null, rig = buildCharacter(), world = makeGym();
 const on = (k, d) => (E[k] !== undefined ? E[k] === '1' : d);
 const SCN = { r1: { course: '빨강', steps: [['hand', 0, '빨강 2'], ['foot', 1, '빨강 발2'], ['W']] },
@@ -18,6 +18,8 @@ const SCN = { r1: { course: '빨강', steps: [['hand', 0, '빨강 2'], ['foot', 
   // g7p(p3d-0.15.9 사용자 녹화 33~48초): 왼손 초록 7 · 오른손 초록 8을 잡고 W — 몸통이 지나가야 할 초록 5·6(가운데 선에서 3cm 옆, 벽에서 14cm 튀어나옴)의 밑면에 걸려 30초 넘게 오르지 못했다("몸통: 초록 5 아래에 닿음"이 1초마다)
   g7p: { course: '초록', stand: ['초록 7', '초록 8'], plat: +(E.PLAT || 1.0), steps: [['hand', 0, '초록 7'], ['hand', 1, '초록 8'], ['unplat'], ['smear', 0, [+(E.SX || -0.22), +(E.SY || 1.55)]], ['W']] },
   // kx(p3d-0.15.9 사용자 녹화 2: 검정 코스): 서는 자리·발판 높이·단계를 환경 변수로 준다(STAND='["검정 7","검정 6"]' PLAT=2.0 STEPS='[…]')
+  // gx(p3d-0.16.0 사용자 녹화 — 몸 쓰기의 이상한 동작): 초록 코스에서 서는 자리·발판 높이·단계를 환경 변수로
+  gx: { course: '초록', stand: JSON.parse(E.STAND || '["초록 5","초록 6"]'), plat: +(E.PLAT || 0.5), steps: [] },
   kx: { course: '검정', stand: JSON.parse(E.STAND || '["검정 7","검정 6"]'), plat: +(E.PLAT || 2.0), steps: [] },
   r3: { course: '빨강', steps: [['hand', 0, '빨강 2'], ['hand', 1, '빨강 시작'], ['foot', 1, '빨강 발2'], ['W']] } }[E.SCN || 'r1']; if (E.STEPS) SCN.steps = JSON.parse(E.STEPS);
 const C = world.courses.find(c => c.name === SCN.course || c.id === SCN.course) || world.courses.find(c => world.boxes.some(b => b.course === c.id && b.name.startsWith(SCN.course)));
@@ -34,9 +36,13 @@ console.log(provLine(prov()), '· 장면', E.SCN || 'r1', '· 스크립트 입�
 step(20);
 for (const [kind, a, nm] of SCN.steps) {
   if (kind === 'hand') { const p = front(box(nm)); look = p.toArray(); step(24); step(1, {}, [{ type: 'hand', i: a, p: p.toArray() }]); for (let k = 0; k < 420; k++) { step(1); const h = K.hands[a]; if (h.st === 'hold' && h.edge && h.edge.box.name === nm) break; if (h.st === 'free' && !h.arm && k > 30) break; } step(36); console.log(`손${a} → ${nm}: ${hn()}  | ${logs().join(' ; ')}`); }
-  else if (kind === 'foot') { const p = top(box(nm)); look = p.toArray(); step(24); step(1, {}, [{ type: 'foot', i: a, p: p.toArray() }]); for (let k = 0; k < 300; k++) { step(1); const f = K.feet[a]; if (f.st === 'plant' && f.box && f.box.name === nm) break; if (f.st !== 'move' && k > 30) break; } step(24); console.log(`발${a} → ${nm}: ${fn()}  | ${logs().join(' ; ')}`); }
+  else if (kind === 'foot') { const p = top(box(nm)); look = p.toArray(); step(24); step(1, {}, [{ type: 'foot', i: a, p: p.toArray() }]); for (let k = 0; k < 300; k++) { step(1); const f = K.feet[a]; if (f.st === 'plant' && f.box && f.box.name === nm) break; if (f.st !== 'move' && k > 30) break; } step(E.FOOTWAIT ? +E.FOOTWAIT : 24); console.log(`발${a} → ${nm}: ${fn()}  | ${logs().join(' ; ')}`); if (E.POSE) { const x = K.fb ? K.fb.x : null, Dg = 180 / Math.PI; console.log(`    자세: 손 ${hn()} · 골반 돌림 ${x ? (x[3] * Dg).toFixed(0) : '-'}° 숙임 ${x ? (x[4] * Dg).toFixed(0) : '-'}° 옆 ${x ? (x[5] * Dg).toFixed(0) : '-'}° · 가슴 돌림 ${x ? (x[6] * Dg).toFixed(0) : '-'}° 숙임 ${x ? (x[7] * Dg).toFixed(0) : '-'}° · 다리 범위 넘침 ${K.feet.map(f => (f.st === 'plant' && f.ank ? _dbg.legParts(sim, f.i, f.ank).over.toFixed(0) + '°' : '-')).join(' / ')} · 몸 쓰기 ${JSON.stringify(K.use ? { out: +(K.use.out || 0).toFixed(2), hip: +K.use.hip.toFixed(2), lean: +(K.use.lean * Dg).toFixed(0), tw: +(K.use.tw * Dg).toFixed(0) } : null)} · 몸 높이 ${f2(b.pos.y)}`); } }
   // smear: 벽면에 발을 댄다(사용자 녹화의 "디딤 왼발 · 볼더링 벽 · 벽면"). nm = [몸 가운데에서 옆(m), 높이(m)]
   else if (kind === 'smear') { const o = new THREE.Vector3(...C.frame.o), t = new THREE.Vector3(...C.frame.t), lat = b.pos.clone().sub(o).dot(t) + nm[0], p = o.clone().addScaledVector(t, lat).setY(nm[1]); look = p.toArray(); step(24); step(1, {}, [{ type: 'foot', i: a, p: p.toArray() }]); for (let k = 0; k < 300; k++) { step(1); const f = K.feet[a]; if (f.st === 'plant') break; if (f.st !== 'move' && k > 30) break; } step(24); console.log(`발${a} → 벽면(${nm}): ${fn()}  | ${logs().join(' ; ')}`); }
+  // sw: 장면 도중에 비교 스위치를 바꾼다(같은 지지 상태에서 켬·끔으로 같은 명령을 넣어 보려고). ['sw', '이름', 값]
+  else if (kind === 'sw') { if (nm) globalThis[a] = nm; else delete globalThis[a]; console.log(`스위치 ${a} = ${nm}`); }
+  // mv: 몸 이동 키를 누른다. ['mv', [cx(오른쪽 +), cy(위 +)], 초]
+  else if (kind === 'mv') { step(Math.round(nm * 120), { cx: a[0], cy: a[1] }); step(36); console.log(`몸 이동 ${JSON.stringify(a)} ${nm}초: 몸 ${b.pos.x.toFixed(2)},${b.pos.y.toFixed(2)} · 손 ${hn()} · 발 ${fn()}  | ${logs().join(' ; ')}`); }
   else if (kind === 'unplat') { for (const w of [world, sim.world]) { const j = w.boxes.indexOf(PB); if (j >= 0) w.boxes.splice(j, 1); w.edges = null; w.edgesN = -1; } step(90); console.log(`발판을 치움(0.75초 뒤): 몸 높이 ${f2(b.pos.y)} · 손 ${hn()} · 발 ${fn()}  | ${logs().join(' ; ')}`); }
   else { const sec = a || +(E.WSEC || 3.5), N = Math.round(sec * 120); const y0 = b.pos.y; let stuckAt = -1, ymax = -9, nl2 = K.log.length; const why = {}, ev = [];
     console.log(`W ${sec}초 — 걸음  몸높이  빠르기  머리꼭대기  빼기(wout) 청함(clearNeed) 멈춘 까닭  손 / 발`);
