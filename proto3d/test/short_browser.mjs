@@ -14,6 +14,8 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 { const q = [E.SHADOW === '0' ? 'noshadow' : '', E.KEEP === '1' ? 'keep=1' : '', E.LINK === '1' ? 'link=1' : E.LINK === '0' ? 'link=0' : '', E.PLAN === '1' ? 'plan=1' : '', E.GUARD === '1' ? 'guard=1' : '', E.FOOT === '0' ? 'foot=0' : E.FOOT === '1' ? 'foot=1' : ''].filter(Boolean); await pg.goto('file://' + build + (q.length ? '?' + q.join('&') : '')); } await pg.waitForTimeout(2500);
 const P = (f, a) => pg.evaluate(f, a), tick = () => P(() => __p3.tick()), st = () => P(() => { const L = __p3.climb(); return { h: L.hands.map(h => ({ st: h.st, box: h.box || '', why: h.why || '', arm: !!h.arm })), f: L.feet.map(f => ({ st: f.st, box: f.box || '', why: f.why || '' })), y: __p3.body().pos[1], t: __p3.tick() }; });
 const untilTicks = async k => { const t0 = await tick(); for (let i = 0; i < 400; i++) { await pg.waitForTimeout(40); if (await tick() - t0 >= k) return; } };
+// HMODE=2 = 손 조작 2(사용자가 쓰는 조작 — 붙은 손은 누르는 동안 고르고 떼는 순간 옮긴다)로 같은 길을 돈다(p3d-0.16.3). 클릭 = 누르고 바로 뗌
+if (E.HMODE === '2') await P(() => __p3.opt({ handMode: 2 }));
 const opts = await P(() => __p3.opt()), ver = await P(() => __p3.VERSION);
 say(`빌드 ${path.basename(build)} · ${ver} · 동작 ${await P(() => __p3.mode())} · 그림자 ${E.SHADOW === '0' ? '끔(대조)' : '기본'} · 옵션 ${JSON.stringify(opts)}`);
 await pg.mouse.move(640, 380); await pg.keyboard.press('KeyT'); await pg.waitForTimeout(900);
