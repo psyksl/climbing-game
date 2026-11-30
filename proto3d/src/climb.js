@@ -63,7 +63,7 @@ export const CL = {
   //   SWING_A = 손으로만 매달렸을 때 A/D로 엉덩이를 흔드는 힘(가속, 벽과 나란한 쪽). 흔들리는 쪽과 같은 때에 넣으면 커지고 반대로 넣으면 줄어든다. HANG_DAMP = 매달려 흔들릴 때의 감쇠(초당)
   //   PUSH_A·PUSH_T = 벽에서 뛰기의 미는 가속과 시간(손발이 낼 수 있는 힘 안에서만 난다 — 디딘 발이 없으면 팔로 당기는 만큼만). 오르는 중에 떼면 밀기가 그때 끝난다
   //   FOLD = 팔이 다 접힌 거리(어깨~손목). 몸이 그보다 손에 가까워진 채 올라가면 그 손은 놓인다
-  SWIVEL_ACC: 300, SWING_A: 1.3, HANG_DAMP: 0.12, PUSH_A: 17, PUSH_T: 0.20, FOLD: 0.24, ARM_BURST: 0.85, // ARM_BURST = 뛰는 동안(0.2초) 한 팔이 순간적으로 낼 수 있는 당기는 힘(몸무게 배). 평소 버티는 힘은 ARM_F
+  SWIVEL_ACC: 300, SWING_A: 1.3, HANG_DAMP: 0.12, PUSH_A: 17, PUSH_T: 0.20, RJ_WIN: 0.15, OVER_LEG: 0.96, RJ_V: 2.6, RJ_ONE: 0.8, RJ_OUT: 0.5, RJ_SIDE: 1.0, RJ_BACK: [1.8, 1.4], FOLD: 0.24, ARM_BURST: 0.85, // ARM_BURST = 뛰는 동안(0.2초) 한 팔이 순간적으로 낼 수 있는 당기는 힘(몸무게 배). 평소 버티는 힘은 ARM_F
 };
 
 // ── 지형: 잡을 수 있는 모서리(상자 윗면의 가장자리)와 디딜 수 있는 면 ──
@@ -486,7 +486,9 @@ export const optEffect = opt => { const o = opt || {}, poseAssist = (!!o.poseAss
   // fh = 발은 발판만(p3d-0.17.2, 옵션 footHolds — FOOTHOLDS·NOFOOTHOLDS, GPT의 훈련벽 재반송 2절): 발의 지지 대상에서 손 홀드와 벽·볼륨의 옆면을 뺀다(바닥·발판·볼륨 윗면·벽 꼭대기만). 직접 보낸 발·자동 발 모두
   // fsnap = 발 조준 맞춤(옵션 footSnap — FOOTSNAP·NOFOOTSNAP): 발을 보내는 순간, 시선 가까이에 보이고 닿는 지정 발판이 하나로 분명하면 그 윗면으로(aimFoot)
   const fh = (!!o.footHolds || !!globalThis.FOOTHOLDS) && !globalThis.NOFOOTHOLDS, fsnap = (!!o.footSnap || !!globalThis.FOOTSNAP) && !globalThis.NOFOOTSNAP;
-  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys, side, back, knee, over, top, topc, fh, fsnap }; };
+  // rjump = 두 손 놓고 발로 뛰기(p3d-0.17.3, 옵션 relJump — RELJUMP·NORELJUMP, GPT 통합 전달문 3절): 두 손 놓기와 Space가 RJ_WIN 안에 함께 오면(어느 쪽이 먼저든) 디딘 발판에서 한 번에 뛴다(relJumpTick)
+  const rjump = (!!o.relJump || !!globalThis.RELJUMP) && !globalThis.NORELJUMP;
+  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys, side, back, knee, over, top, topc, fh, fsnap, rjump }; };
 const footOnly = S => optEffect(S.opt).fh;
 // 높은 발의 범위를 관절 모듈에 적는다(판정·IK·전신 풀이가 같은 범위를 읽는다). 걸음·명령·미리보기의 들머리에서 부른다
 const syncHS = S => { const on = optEffect(S.opt).high, G = globalThis; HS.hip = on ? (G.HS_HIP ?? CL.HS_HIP) * deg : 0; HS.tw = on ? (G.HS_TW ?? CL.HS_TW) * deg : 0; HS.line = on ? (G.HS_LINE ?? CL.HS_LINE) * deg : 0; };
@@ -1187,7 +1189,7 @@ export function command(S, c) {
   // 직접 뗀 발(userOff)은 사용자가 그 발을 다시 보내거나 보조를 켜고 끌 때(= 보조 다시 시작)까지 보조·벽 딛기가 다시 보내지 않는다.
   // 시간이 지났거나 손을 옮겼다고 다시 붙이지 않는다(p3d-0.8.1, GPT 결정. 0.7.0은 1.5초 뒤, 0.8.0은 손을 새로 잡으면 다시 보냈다)
   if (c.type === 'assistResume') { for (const F of K.feet) { F.userOff = false; F.offBox = null; } return; }
-  if (c.type === 'release') { if (c.limb === 'hand') { K.hands[c.i].arm = null; K.hands[c.i].planWait = null; releaseHand(S, c.i, '놓음'); } else liftFoot(S, c.i, '뗌'); return; }
+  if (c.type === 'release') { if (c.limb === 'hand') { K.hands[c.i].arm = null; K.hands[c.i].planWait = null; const had = K.hands.some(h => h.st === 'hold'); releaseHand(S, c.i, '놓음'); if (had && K.on && !K.hands.some(h => h.st === 'hold')) relSnap(S); } else liftFoot(S, c.i, '뗌'); return; }
   if (c.type === 'hand') {
     const H = K.hands[c.i], g = resolveGrip(S.worldAll || S.world, pt);
     if (kneePendTry(S, c, 'hand', H.st === 'hold' && !!c.pick && !c.useAdj && !c.back && !c.armed && !c.planned)) return;
@@ -1670,6 +1672,24 @@ function exit(S, standing, g) {
   if (standing) { b.ground = g.y; b.pos.y = g.y; b.vel.y = 0; } else b.events.push({ type: 'walkoff', t: b.t });
   note(S, 'exit', null, 0, standing ? '손을 놓고 섬' : '손을 놓고 떨어짐', { vel: b.vel.toArray(), standing });
 }
+// 두 손 놓고 발로 뛰기(옵션 relJump, p3d-0.17.3 — GPT 통합 전달문 3절 "지지 스냅샷 · 추진 · 해제를 한 동작으로"). 실험값: RJ_WIN·RJ_V·RJ_ONE·RJ_OUT·RJ_SIDE·RJ_BACK.
+//   전에는 두 손을 놓은 뒤의 Space가 발만으로 벽 도약의 힘(PUSH_A)을 내려 해 거의 뜨지 않았고(위 속도 0.08m/s) 0.04초 뒤 "균형을 잃음"으로 떨어졌다(test/release_jump.mjs SUP=hf2).
+//   relSnap = 마지막 손을 놓는 명령의 순간에 디딘 발판(바닥 빼고)을 적는다. Space가 먼저 눌려 벽 도약 힘주기(K.push)가 RJ_WIN 안이면 pre = 참.
+//   relJumpTick = 걸음의 처음(명령 다음, 벽·지상 계산 전)에: 스냅샷이 RJ_WIN 안이고 몸이 그 자리에서 8cm 안이며 다시 잡은 손이 없을 때, Space를 새로 눌렀거나(pre면 곧바로) → 한 번 속도를 주고 발을 떼어 공중으로.
+//   그동안 벽에서 떨어졌어도(균형을 잃음) RJ_WIN 안이면 뛴다. 바닥에 선 발은 지상 점프가 맡는다. 벽 도약 힘주기는 거둔다(두 번 뛰지 않게)
+function relSnap(S) { const K = S.climb, b = S.body; if (!optEffect(S.opt).rjump) return; const pl = K.feet.filter(f => f.st === 'plant' && f.box && f.box.kind !== 'floor');
+  if (!pl.length) { K.rjSnap = null; return; } const fwd = V(Math.sin(b.yaw), 0, Math.cos(b.yaw));
+  K.rjSnap = { tick: K.tick, pos: b.pos.clone(), nF: pl.length, feet: pl.map(f => f.box.name), out: fwd.clone().negate(), left: V(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), pre: !!(K.push && K.push.t <= CL.RJ_WIN) }; note(S, 'rjSnap', null, 0, `두 손을 놓음 — 디딘 발 ${pl.length}개(${pl.map(f => f.box.name).join('·')})`); }
+export function relJumpTick(S, inp) { const K = S.climb, b = S.body, press = !!inp.jump && !K.rjHeld; K.rjHeld = !!inp.jump; const sn = K.rjSnap; if (!sn) return null;
+  if (!optEffect(S.opt).rjump || (K.tick - sn.tick) / 120 > CL.RJ_WIN || K.hands.some(h => h.st === 'hold') || b.pos.distanceTo(sn.pos) > 0.08 || K.act) { K.rjSnap = null; return null; }
+  if (!(press || sn.pre)) return null;
+  const side = -(inp.cx || 0) * (inp.cxSign || 1), back = (inp.cy || 0) < 0, k = sn.nF >= 2 ? 1 : CL.RJ_ONE;
+  const v = back ? sn.out.clone().multiplyScalar(CL.RJ_BACK[0]).add(V(0, CL.RJ_BACK[1], 0)) : V(0, CL.RJ_V, 0).addScaledVector(sn.out, CL.RJ_OUT).addScaledVector(sn.left, side * CL.RJ_SIDE);
+  v.multiplyScalar(k); K.rjSnap = null; K.push = null;
+  for (const F of K.feet) if (F.st === 'plant' || F.st === 'move') liftFoot(S, F.i, '뛰며 발을 뗌');
+  if (K.on) exit(S, false, null); b.vel.copy(v); b.onGround = false; b.jumpHeld = true; b.push = null;
+  note(S, 'rjump', null, 0, `두 손 놓고 발로 뛰기(${back ? '뒤로' : side ? (side > 0 ? '왼쪽 위로' : '오른쪽 위로') : '위로'} · 발 ${sn.nF}개${sn.pre ? ' · Space 먼저' : ''})`, { vel: v.toArray() });
+  return { vy: v.y }; }
 
 // 몸이 지형과 맞대는 부피(골반·가슴 원기둥, 어깨, 머리) — collide와 몸 쓰기 시험(bodyTry)이 같은 것을 쓴다
 function bodyParts(S, T) {
@@ -2107,7 +2127,13 @@ export function stepClimb(S, inp, dt) {
   //   위의 균형 잡기는 몸을 디딘 발판 위로 보내는데, 오버행에서는 발판이 손보다 벽 쪽 깊이 있어(15°·높이 1.5m면 40cm) 어깨가 홀드의 밑으로 들어가 팔이 그 홀드에 걸렸다("팔이 턱에 걸려").
   //   사람은 발은 안쪽에 두고 엉덩이·어깨를 손 아래로 뺀다. 곧은 벽의 홀드에는 걸지 않는다(전과 같다). OLDOVEROUT = 끔
   if (!globalThis.OLDOVEROUT) { let lim = null; for (const h of K.hands) if ((h.st === 'hold' || h.st === 'reach') && h.edge && h.edge.box.tilt > 0) { const d = h.goal.clone().sub(K.ref).dot(fwd); lim = lim === null ? d : Math.min(lim, d); }
-    if (lim !== null && lim < CL.OVER_OUT) K.ref.addScaledVector(fwd, -Math.min(CL.OVER_OUT - lim, 0.6 * dt)); }
+    // p3d-0.17.3(GPT 통합 전달문 3절 — 경사면에서 두 번째 손을 잡으면 한쪽 발이 떨어짐 · 사용자 영상 B 00:35.8 · D 01:59.6): 이 규칙이 몸을 뺄 때 디딘 발판의 다리가 다 펴지는 것을 보지 않아,
+    //   높은 오버행 홀드를 잡으면 몸이 밖으로 밀려 아래 발이 "다리가 닿는 범위를 벗어남"으로 떨어졌다(test/second_hand.mjs HI=3 FEET=5 HOLDS=5: 잡은 뒤 0.02~0.5초 · OLDOVEROUT면 유지).
+    //   발판(바닥 빼고)을 디딘 다리가 OVER_LEG(길이의 96%)를 넘게 펴질 만큼은 빼지 않고, 98%를 넘으면 그 발 쪽으로 천천히 되돌린다(발이 몸을 받칠 수 있는 자세면 발을 지킨다). OLDOVERFEET = 전처럼
+    if (lim !== null && lim < CL.OVER_OUT) { let sOut = Math.min(CL.OVER_OUT - lim, 0.6 * dt);
+      if (!globalThis.OLDOVERFEET && K.T) for (const f of planted) { if (!f.box || f.box.kind === 'floor' || !f.ank) continue; const hj = K.T.hj[f.i], d = hj.distanceTo(f.ank), away = hj.clone().sub(f.ank).dot(fwd) < 0;
+        if (!away) continue; const room = CL.OVER_LEG * DIM.leg - d; sOut = Math.min(sOut, Math.max(0, room)); if (d > 0.98 * DIM.leg) sOut = Math.min(sOut, -0.3 * dt); }
+      if (sOut) K.ref.addScaledVector(fwd, -sOut); } }
   // p3d-0.11.10: 남은 거리로 멈출 수 있는 빠르기를 넘지 않는다(제동 2.5m/s²: v ≤ √(2·a·d)) 기준 자리(ref)가 오르는 빠르기도 같은 한계(기준 자리가 몸보다 앞서 올라가 있으면 따라가는 힘이 다리를 지나치게 편다) — 발판(바닥 아님: 바닥에 선 다리는 이미 다 펴져 있어 팔로 당겨 오르지 못했다)에 디딘 다리가 다 펴지는 자리(97%)·잡은 팔이 다 접히는 자리(FOLD+3cm)까지 — 팔은 0으로 멈추지 않고 초속 0.28m("몸이 손을 지나 올라가 놓음"의 0.3 아래)까지만 줄인다(0으로 멈추면 매달려 당겨 오르는 높이가 21 → 12cm로 줄었다). 0.75m/s로 오르자 다리가 길이의 100.6%까지 지나쳐 발이 몸을 놓고 손에 걸린 몸이 옆으로 초속 1m로 휘청였다. OLDBRAKE = 옛 방식
   // p3d-0.12.2 자세 보조(사용자: 윗몸·고개가 과하게 젖혀진다): 발판을 디디고 오를 때는 잡은 손이 어깨에서 접힘 거리(FOLD_D 36cm) 안으로 들어오기 전에 오르기를 멈춘다(전에는 초속 0.28m로 계속 올랐다).
   //   계속 오르면 낮은 쪽 손이 어깨 높이에 오고, 전신 자세 풀이가 어깨를 손에서 36cm 떼려고 가슴을 한계(34°)까지 젖혀 머리가 골반보다 35cm 뒤로 갔다(캡처 동작의 p2: 몸 높이 0.48m).

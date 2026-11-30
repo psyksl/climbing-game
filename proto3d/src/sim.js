@@ -7,7 +7,7 @@ import { groundWalk as groundAt } from './world.js'; // 지상의 발·몸은 �
 import { makeBody, stepBody, PHY } from './controller.js';
 import { makeMotion, stepMotion, poseProc, measure } from './motion.js';
 import { makeClipSet, makeClipState, stepClip, poseClip } from './clipmotion.js';
-import { makeClimb, command, stepClimb, poseClimb, groundHands, outBlend, afterPose, torsoClear, optEffect } from './climb.js';
+import { makeClimb, command, stepClimb, poseClimb, groundHands, outBlend, afterPose, torsoClear, optEffect, relJumpTick } from './climb.js';
 import { DIM } from './rig.js';
 
 // clips = 캡처 동작 자료(없으면 null → 자작 모션만). S.useClip으로 두 모션을 바꾼다(자료가 있을 때만).
@@ -35,9 +35,11 @@ export function makeSim(rig, world, clips = null, acts = null) {
     for (const c of inp.cmd || []) command(S, c);
     // 받은 동작으로 꼭대기에 올라선 직후(clipact.js가 K.walkHold를 켠다): 누르고 있던 이동 키는 한 번 뗄 때까지 걷기로 읽지 않는다(점프는 그대로)
     if (K.walkHold) { if (K.on || !((inp.mx || 0) || (inp.mz || 0) || (inp.cx || 0) || (inp.cy || 0))) K.walkHold = false; else inp = { ...inp, mx: 0, mz: 0 }; }
+    // p3d-0.17.3 두 손 놓고 발로 뛰기(옵션 relJump): 명령 다음, 벽·지상 계산 전에. 뛰면 벽에서 나간 몸이 이 걸음부터 공중 계산을 탄다(뜬 속도는 공중 동작의 '뜸'으로 알린다)
+    const rj = relJumpTick(S, inp); if (rj && K.exited) ground();
     if (K.on) { stepClimb(S, inp, PHY.DT); if (K.exited) ground(); }
     // B3: 웅크린 채 점프도 0.08초에 뜬다. 자작 모션은 p3d-0.8.0, 캡처 모션은 p3d-0.8.2(엉덩이 오름을 늦추는 처리, clipmotion.js)에서 풀었다
-    else { stepBody(S.body, inp, view); stepMotion(S.motion, S.body, inp, view, groundAt, PHY.DT); if (S.clip) stepClip(S.clip, S.motion, S.body, inp, PHY.DT, S.useClip); }
+    else { stepBody(S.body, inp, view); if (rj) S.body.events.push({ type: 'takeoff', t: S.body.t, vy: rj.vy }); stepMotion(S.motion, S.body, inp, view, groundAt, PHY.DT); if (S.clip) stepClip(S.clip, S.motion, S.body, inp, PHY.DT, S.useClip); }
     pose(PHY.DT); fingStep(PHY.DT); S.tick++;
   };
   // 손가락의 굽힘(0 = 편 손, 0.3 = 쉬는 손, 1 = 잡은 손). 제어 뼈대에는 손가락이 없어 그림(human.js)이 이 값을 읽는다. 계산 걸음에서만 바뀐다(그리기 빈도와 무관)

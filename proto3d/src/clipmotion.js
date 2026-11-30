@@ -123,7 +123,10 @@ export function stepClip(C, M, body, input, dt, enabled) {
     const a = C.act, m = W.jump.marks, ev = t => body.events.find(e => e.type === t);
     if (ev('takeoff')) { a.v0 = ev('takeoff').vy; a.hs = gs; a.y0 = body.pos.y; a.apex = body.pos.y; } if (ev('walkoff')) { a.v0 = 0; a.hs = gs; }
     if (!body.onGround) a.apex = Math.max(a.apex ?? body.pos.y, body.pos.y);
-    const J = W.jump; if (ev('push')) { a.tt0 = C.cw > 0.15 ? J.timeFor(J.hipAt(m.G) - 0.30 * C.cw, 0, m.A) : 0; C.limOn = C.cw > 0.15; a.tuckW = C.limOn ? 0 : 1; }
+    const J = W.jump; if (ev('push')) { const landing = a.kind === 'land' && a.w > 0.02 && !globalThis.OLDLANDPUSH; a.tt0 = C.cw > 0.15 ? J.timeFor(J.hipAt(m.G) - 0.30 * C.cw, 0, m.A) : 0; C.limOn = C.cw > 0.15; a.tuckW = C.limOn ? 0 : 1;
+      // p3d-0.17.3: 착지 동작 중(웅크려 내려앉는 중)에 뛰면, 밀기를 선 자세(tt0 = 0)에서 시작해 한 걸음에 골반이 7~13cm 튀었다(착지 뒤 1~8걸음 — test/release_jump.mjs SUP=fall).
+      //   지금 착지 장면의 골반 높이와 같은 높이의 "내려가는 쪽" 장면에서 밀기를 시작한다(그 깊이에서 일어나며 뛴다). 웅크리고 있었으면 둘 가운데 낮은 쪽. OLDLANDPUSH = 전처럼
+      if (landing) { const hL = J.hipAt(Math.min(a.tt, J.dur)), tL = J.timeFor(Math.max(hL, J.hipAt(m.A)), 0, m.A); if (!(C.cw > 0.15) || J.hipAt(tL) < J.hipAt(a.tt0)) a.tt0 = tL; } }
     const pushD = k => (2.0 + 1.1 * k) * (0.14 + 0.10 * k) / 2; // 미는 동안 엉덩이가 올라가야 하는 거리 = 뛰는 속도 × 미는 시간 / 2(고르게 빨라질 때). controller.js의 JUMP_V0·V1, PUSH_T0·T1과 같은 값
     // p3d-0.11.4(사용자 영상 0.11.3: 벽에서 놓고 내려앉으면 한쪽 무릎이 가슴까지 올라감): 착지 동작은 무릎이 앞으로 나가는 깊은 웅크림이라 벽에 붙어(몸 중심이 벽에서 17cm) 내려앉으면 무릎이 벽에 막혀 한쪽 다리만 들렸다 → 무릎 높이에 막힌 것이 가까우면 그만큼 얕게 웅크린다(사람도 벽 앞에서는 엉덩이를 깊이 내리지 못한다)
     const frontK = () => { if (!C.world || globalThis.OLDWALLFALL) return 1; let g = Infinity; const p = body.pos; for (const b of C.world.boxes) { if (b.max.y <= p.y + 0.15 || b.min.y >= p.y + 0.7) continue; const dx = Math.max(b.min.x - p.x, 0, p.x - b.max.x), dz = Math.max(b.min.z - p.z, 0, p.z - b.max.z); g = Math.min(g, Math.hypot(dx, dz)); } return clamp((g - CLIP.LAND_GAP0) / (CLIP.LAND_GAP1 - CLIP.LAND_GAP0), 0.35, 1); };
