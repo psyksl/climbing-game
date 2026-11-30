@@ -245,10 +245,11 @@ export function buildWorldMeshes(world, scene, opt = {}) {
   for (const q of PAINT) if (FS[q.face] && !FS[q.face].tilt) paint(FS[q.face], q.pts, q.color);
   // 기운 면: 계단 조각의 가운데를 지나는 매끈한 면(앞면·두 옆면·윗면)과 그 위의 칠
   for (const F of Object.values(FS)) if (F.tilt) { const o = V3(...F.o), t = V3(...F.t), n = V3(...F.n), tn = Math.tan(Math.abs(F.tilt) * Math.PI / 180), dOf = y => (F.tilt > 0 ? y : F.h - y) * tn, P = (u, y, d) => o.clone().addScaledVector(t, u).addScaledVector(n, d).setY(y), [u0, u1] = F.u;
-    const quad = (a, b, c, d, color) => { const g = new THREE.BufferGeometry(), A = []; for (const q of [a, b, c, a, c, d]) A.push(q.x, q.y, q.z); g.setAttribute('position', new THREE.Float32BufferAttribute(A, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.95, side: THREE.DoubleSide })); m.receiveShadow = true; m.castShadow = true; scene.add(m); };
+    const quad = (a, b, c, d, color, cast = true) => { const g = new THREE.BufferGeometry(), A = []; for (const q of [a, b, c, a, c, d]) A.push(q.x, q.y, q.z); g.setAttribute('position', new THREE.Float32BufferAttribute(A, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.95, side: THREE.DoubleSide })); m.receiveShadow = true; m.castShadow = cast; scene.add(m); };
     quad(P(u0, 0, dOf(0)), P(u1, 0, dOf(0)), P(u1, F.h, dOf(F.h)), P(u0, F.h, dOf(F.h)), '#cfc8b8');
     for (const u of [u0, u1]) quad(P(u, 0, 0), P(u, 0, dOf(0)), P(u, F.h, dOf(F.h)), P(u, F.h, 0), '#b8b1a2');
-    quad(P(u0, F.h, 0), P(u1, F.h, 0), P(u1, F.h, dOf(F.h)), P(u0, F.h, dOf(F.h)), '#b8b1a2');
+    // 윗면은 그림자를 드리우지 않는다(p3d-0.17.2: 해 쪽을 보는 얇은 면이 제 그림자를 받아 점무늬가 생겼다 — 그림만)
+    quad(P(u0, F.h, 0), P(u1, F.h, 0), P(u1, F.h, dOf(F.h)), P(u0, F.h, dOf(F.h)), '#b8b1a2', false);
     // 칠(면 위 4mm): 면의 기울기를 따라
     const tri = (pts, color) => { const g = new THREE.BufferGeometry(), A = []; for (let k = 1; k + 1 < pts.length; k++) for (const [u, y] of [pts[0], pts[k], pts[k + 1]]) { const q = P(u, y, dOf(y) + 0.004); A.push(q.x, q.y, q.z); } g.setAttribute('position', new THREE.Float32BufferAttribute(A, 3)); g.computeVertexNormals(); scene.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 1, side: THREE.DoubleSide }))); };
     for (const q of PAINT) if (FS[q.face] === F) tri(q.pts, q.color); }

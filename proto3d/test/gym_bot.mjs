@@ -10,7 +10,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pat
 const { makeCourseState, courseSelect, courseStep, courseView } = await imp('course.js');
 const { buildCharacter } = await imp('rig.js'), { makeGym: makeGym0, makeGymData, rayHit } = await imp('world.js'), { makeSim } = await imp('sim.js'), { limbState, aimGrip, aimFoot, probeHand, probeFoot, optEffect } = await imp('climb.js'), THREE = await import('three');
 const E = process.env, CLIPS = E.MODE === 'clip' ? JSON.parse(fs.readFileSync(path.join(HERE, '../assets_local/clips.json'), 'utf8')) : null, rig = buildCharacter();
-// LIP=1(완등 뒤 벽 윗모서리로 두 손 → W로 올라서기 — 받은 동작 방식은 TOPCLIP=1과 동작 자료가 있어야 한다) · HANGAT=n(손 홀드 n번을 잡은 뒤 두 발을 떼고 매달렸다가 발을 다시 디딘다 — 기운 면의 재디딤)
+// FNOISE=n(발만 따로 흔드는 크기 — 손은 NOISE 그대로. 발 옵션 없이 "발이 발판을 디딘 상태"를 만들어 견줄 때) · LIP=1(완등 뒤 벽 윗모서리로 두 손 → W로 올라서기 — 받은 동작 방식은 TOPCLIP=1과 동작 자료가 있어야 한다) · HANGAT=n(손 홀드 n번을 잡은 뒤 두 발을 떼고 매달렸다가 발을 다시 디딘다 — 기운 면의 재디딤)
 const ACTS = E.MODE === 'clip' && E.LIP === '1' && fs.existsSync(path.join(HERE, '../assets_local/gallery.json')) ? JSON.parse(fs.readFileSync(path.join(HERE, '../assets_local/gallery.json'), 'utf8')) : null;
 const EASY = E.EASY !== '0', NOISE = +(E.NOISE || 0), SEEDS = (E.SEED || '1').split(',').map(Number), TRACE = !!E.TRACE, OUT = E.OUT;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), f2 = v => (+v).toFixed(2);
@@ -37,7 +37,7 @@ function climbCourse(courseId, seed) {
   // 카메라: 등 뒤 3.6m·0.25rad 비스듬히(main.js의 T). 화면처럼 벽·기둥에 막히면 그 앞까지 당긴다(옆면 코스는 비스듬한 쪽이 옆 벽 속이었다)
   const cam = () => { const tg = sim.body.pos.clone().add(V3(0, 1.3, 0)), c = tg.clone().addScaledVector(t, 0.88).addScaledVector(n, 3.46).add(V3(0, 0.43, 0)), k = rayHit(world, tg, c, true); return k < 1 ? tg.lerp(c, Math.max(0.2, k - 0.05)) : c; };
   // 화면에서 겨누기: q(세계 자리)를 옆(t)·위로 흔들어 시선을 쏘고 처음 닿은 곳(쉬운 조작이면 조준 맞춤). 겨눈 곳(look)은 맞추기 전의 닿은 점
-  const aimAt = (q, hand, fi = 0) => { const nx = (rnd() * 2 - 1) * NOISE, ny = (rnd() * 2 - 1) * NOISE, c0 = cam(), q2 = q.clone().addScaledVector(t, nx).add(V3(0, ny, 0)), d = q2.clone().sub(c0).normalize(), far = c0.clone().addScaledVector(d, 40), k = rayHit(world, c0, far), hit = k < 1 ? c0.clone().lerp(far, k) : null;
+  const aimAt = (q, hand, fi = 0) => { const NZ = !hand && E.FNOISE !== undefined ? +E.FNOISE : NOISE, nx = (rnd() * 2 - 1) * NZ, ny = (rnd() * 2 - 1) * NZ, c0 = cam(), q2 = q.clone().addScaledVector(t, nx).add(V3(0, ny, 0)), d = q2.clone().sub(c0).normalize(), far = c0.clone().addScaledVector(d, 40), k = rayHit(world, c0, far), hit = k < 1 ? c0.clone().lerp(far, k) : null;
     if (hit) look = hit.toArray(); const g = hand && EASY && hit ? aimGrip(world, c0, d, hit, sim.climb.hands.filter(h => h.st === 'hold').map(h => h.grip)) : null;
     // 발 조준 맞춤(옵션 footSnap): 화면(main.js의 footPoint)과 같은 함수 — 벽에 붙어 있을 때만, 겹쳐 보이면 겨눈 자리 그대로
     if (!hand && hit && sim.climb.on && optEffect(sim.opt).fsnap) { const fs = aimFoot(sim, fi, c0, d, hit), SN = res.footSnap || (res.footSnap = { 바로맞음: 0, 맞춤: 0, 맞춘거리합: 0, 여럿: 0, 없음: 0 }); if (!fs) SN.없음++; else if (fs.amb) { SN.여럿++; res.footAmb = (res.footAmb || 0) + 1; } else if (fs.exact) SN.바로맞음++; else { SN.맞춤++; SN.맞춘거리합 += fs.d; } if (fs && !fs.amb) return fs.p; }
