@@ -9,6 +9,7 @@ import { PHY } from './controller.js';
 import { aimBone, setWorldQuat, twoBone, worldPos } from './ik.js';
 import { featOf, lookup } from './refpose.js';
 import { fk as fbFK, makeFB, stepFB, solveStep as fbSolve, FBI, FBW, fbHeldPen, fbFollow, fbCom0 } from './fbik.js';
+import { actStart, stepAct, poseAct } from './clipact.js';
 import { legExcess, legParts, kneeExcess, clampKnee, legMin, armExcess, clampElbow, fitPole, fitPoleLow, HS } from './anat.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, UP = V(0, 1, 0), X = V(1, 0, 0), deg = Math.PI / 180;
@@ -476,7 +477,9 @@ export const optEffect = opt => { const o = opt || {}, poseAssist = (!!o.poseAss
   const over = (!!o.hipOver || !!globalThis.HIPOVER) && !globalThis.NOHIPOVER;
   // top = 꼭대기 올라서기(p3d-0.17.0, S.opt.topOut — 올라설 수 있는 윗면의 모서리를 두 손으로 잡고 W를 누르면 눌러 올라가 윗면에 선다. TOPOUT = 시험 전체 켬, NOTOPOUT = 끔). 새 자세 방식에서만
   const top = (!!o.topOut || !!globalThis.TOPOUT) && !globalThis.NOTOPOUT;
-  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys, side, back, knee, over, top }; };
+  // topc = 꼭대기 올라서기를 받은 동작의 재생으로(p3d-0.17.0, 옵션 topClip — TOPCLIP·NOTOPCLIP. 동작 자료가 있는 빌드·시험에서만 실제로 쓰인다: clipact.js)
+  const topc = (!!o.topClip || !!globalThis.TOPCLIP) && !globalThis.NOTOPCLIP;
+  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys, side, back, knee, over, top, topc }; };
 // 높은 발의 범위를 관절 모듈에 적는다(판정·IK·전신 풀이가 같은 범위를 읽는다). 걸음·명령·미리보기의 들머리에서 부른다
 const syncHS = S => { const on = optEffect(S.opt).high, G = globalThis; HS.hip = on ? (G.HS_HIP ?? CL.HS_HIP) * deg : 0; HS.tw = on ? (G.HS_TW ?? CL.HS_TW) * deg : 0; HS.line = on ? (G.HS_LINE ?? CL.HS_LINE) * deg : 0; };
 const planOn = S => optEffect(S.opt).plan && fbOn(S.climb), dryOn = S => optEffect(S.opt).dry && fbOn(S.climb) && DIM.boxCollide;
@@ -1040,6 +1043,9 @@ const pressOn = S => optEffect(S.opt).press && fbOn(S.climb);
 //   순서·수치의 재료 = 사용자가 준 동작(Freehang Climb · Climbing To Top — 그대로 틀지 않는다): 당김 0.4초 → 가슴 40~60° 숙임 · 골반이 손 높이 ±15cm → 한 발을 골반 옆 12~30cm 아래에 올림 → 일어섬, 모두 약 3초.
 //   하지 않는 것: 손바닥을 윗면에 올려놓는 손 모양(손목 자리는 잡을 때 그대로), 무릎으로 올라서기, 한 손으로 올라서기, 올라선 뒤 다시 내려와 매달리기
 const topOn = S => optEffect(S.opt).top && fbOn(S.climb) && DIM.boxCollide;
+// 받은 동작으로 올라서기(옵션 topClip): 동작 자료(S.acts)가 있을 때만. 없으면(저장소의 자작 빌드) 꺼진 것과 같다
+const topClipOn = S => optEffect(S.opt).topc && !!(S.acts && S.acts.clips) && fbOn(S.climb) && DIM.boxCollide;
+const ACT_API = { note: (...a) => note(...a), releaseHand: (...a) => releaseHand(...a), liftFoot: (...a) => liftFoot(...a), exit: (...a) => exit(...a) };
 // 올라설 수 있는 윗면의 모서리인가: 얇은 턱·발판·기운 면의 계단 조각이 아니고, 윗면이 모서리에서 안쪽으로 MT_DEPTH 넘게 이어지며, 잡은 자리 둘레의 윗면 위(MT_HEAD까지)에 다른 상자가 없다
 function standTop(S, e, p) { const x = e.box; if (!x || x.stair || x.kind === 'floor' || x.kind === 'ledge' || x.kind === 'foothold') return false;
   if ((Math.abs(e.n.z) > 0.5 ? x.max.z - x.min.z : x.max.x - x.min.x) < CL.MT_DEPTH) return false;
@@ -1061,7 +1067,7 @@ function mtPalm(S, dt) { const K = S.climb, M = K.mt, Tn = K.T;
     if (h.mtU <= 0) { h.goal.copy(h.goal0); h.w.copy(h.goal); h.goal0 = null; } } }
 // 걸음마다(stepClimb의 처음): 올라서기의 상태 K.mt = { box, n(모서리가 보는 쪽), lipY, ph('pull' 당김·누름 | 'foot' 발을 올리는 중 | 'stand' 윗면의 발로 일어서는 중), k(숙임 0~1), hipMax(골반이 모서리 위로 오를 한계 — 발이 거부되면 조금씩 올린다) }
 function mantleTick(S, inp, held, planted, left, fwd, dt) { const K = S.climb, b = S.body, Tn = K.T; let M = K.mt || null; K.mtInfo = ''; // K.mtInfo = 화면에 알릴 것(읽기만): 'ready' 올라설 수 있는 모서리를 두 손으로 잡고 있음 · 'stuck' 올라서다 멈춤
-  if (!topOn(S) || K.push || !Tn) { K.mt = null; return; }
+  if (!(topOn(S) || topClipOn(S)) || K.push || !Tn) { K.mt = null; return; }
   const h0 = K.hands[0], h1 = K.hands[1], up = (inp.cy || 0) > 0 && !inp.auto;
   // ④ 일어서기(윗면에 발을 디딘 뒤 — 손은 둘·하나·없음): 몸이 그 발 쪽으로 넘어가는 동안 손을 차례로 뗀다.
   //   먼 쪽 손 = 몸이 두 손의 가운데에서 발 쪽으로 MT_FAR 넘게 갔거나, 그 팔이 다 펴져 몸을 붙잡고 있을 때(기준 자리가 몸보다 2cm 넘게 앞섬 — 0.1초). 가까운 쪽 손 = 몸이 발 위(MT_REL_D 안)에 왔거나, 30cm 안에서 그 팔이 다 펴져 붙잡고 있을 때.
@@ -1103,6 +1109,8 @@ function mantleTick(S, inp, held, planted, left, fwd, dt) { const K = S.climb, b
   const box = h0.edge.box, lipY = box.max.y, shLo = Math.min(Tn.sh[0].y, Tn.sh[1].y);
   if (!M && !up) { K.mtInfo = 'ready'; return; }
   if (M && !up && M.ph === 'pull' && shLo < lipY - CL.MT_SH) { K.mt = null; K.mtInfo = 'ready'; return; }
+  // 받은 동작으로 올라서기(옵션 topClip): 동작이 지나갈 자리가 지형에 막히지 않으면 그 동작을 튼다(clipact.js — 이 걸음부터 물리 대신 동작이 몸을 옮긴다). 막히면 까닭을 적고 물리 방식(topOut이 켜져 있으면)으로
+  if (!M && topClipOn(S)) { const why = actStart(S, { box, n: h0.edge.n, lipY, hipY: Tn.hip.y }, ACT_API); if (!why) return; if (K.actWhy !== why) { K.actWhy = why; note(S, 'mantle', null, 0, `받은 동작을 쓰지 못함: ${why}`); } if (!topOn(S)) { K.mtInfo = 'blocked'; return; } }
   if (!M) { M = K.mt = { box, n: h0.edge.n.clone(), lipY, ph: 'pull', k: 0, footT: 0, footI: -1, tries: 0, hipMax: CL.MT_HIP, t0: K.tick, why: '' }; note(S, 'mantle', null, 0, '올라서기 시작', { box: box.name }); }
   const hip = Tn.hip ? Tn.hip.y : b.pos.y + DIM.hipY; M.up = up; M.k = clamp((b.pos.y + DIM.hipY - (lipY - CL.MT_K0)) / (CL.MT_K0 - 0.10), 0, 1); M.mid = h0.grip.clone().add(h1.grip).multiplyScalar(0.5);
   const onTop = K.feet.find(f => f.st === 'plant' && f.kind === 'top' && f.box === box), going = K.feet.find(f => f.st === 'move' && f.kind === 'top' && f.box === box);
@@ -1599,7 +1607,7 @@ function grab(S, H) {
 // 벽 문맥으로 들어간다(첫 손이 잡힌 순간). 몸의 속도는 그대로. 땅에 서 있었으면 두 발은 지금 디딘 자리의 접촉이 된다
 function enter(S, why) {
   const K = S.climb, b = S.body, B = S.rig.bones, hip = worldPos(B.hips);
-  K.shrug[0] = 0; K.shrug[1] = 0; K.pendFoot = null; K.push = null; K.jumpHeld = !!(S.inp && S.inp.jump); K.on = true; K.mt = null; K.blend = { t: 0, q: Object.fromEntries(TORSO.map(n => [n, B[n].quaternion.clone()])) };
+  K.shrug[0] = 0; K.shrug[1] = 0; K.pendFoot = null; K.push = null; K.jumpHeld = !!(S.inp && S.inp.jump); K.on = true; K.mt = null; K.act = null; K.actWhy = ''; K.blend = { t: 0, q: Object.fromEntries(TORSO.map(n => [n, B[n].quaternion.clone()])) };
   K.blend.q.hips = B.hips.getWorldQuaternion(Q());
   for (const s of SIDES) { seedBend(S, 'kn' + s, `upLeg.${s}`, `leg.${s}`, `foot.${s}`); if (K.hands[s === 'L' ? 0 : 1].st === 'free') seedBend(S, 'el' + s, `upperArm.${s}`, `foreArm.${s}`, `hand.${s}`); }
   const wasGround = b.onGround, gy = b.ground;
@@ -1618,7 +1626,7 @@ function enter(S, why) {
 }
 function exit(S, standing, g) {
   const K = S.climb, b = S.body, B = S.rig.bones;
-  K.on = false; K.exited = true; K.blend = null; K.mt = null;
+  K.on = false; K.exited = true; K.blend = null; K.mt = null; K.act = null;
   K.out = { t: 0, q: S.rig.list.map(x => x.quaternion.clone()), hipW: worldPos(B.hips), rel: null };
   for (const F of K.feet) { F.st = 'free'; F.load = 0; }
   for (const H of K.hands) if (H.st === 'free') H.ov = 0;
@@ -1862,6 +1870,8 @@ function fbUpdate(S, inp, dt, held, planted, left, fwd) {
 }
 export function stepClimb(S, inp, dt) {
   syncHS(S);
+  // 받은 동작의 재생 중(K.act — 꼭대기 올라서기): 물리 대신 동작이 몸을 옮긴다
+  if (S.climb.act) { S.body.events.length = 0; S.body.t += dt; stepAct(S, inp, dt, ACT_API); return; }
   const b = S.body, K = S.climb, W = S.world, m = CL.MASS, BW = m * PHY.G;
   b.events.length = 0; b.t += dt;
   // 자세 규칙(p3d-0.10.1, GPT의 0.10.0 검토 "㉮와 참고 자세 선택 + 접촉 IK를 대표 장면에서 비교"): 'rule' = 사람형 몸의 새 규칙(기본), 'base' = 0.10.0, 'ref' = 참고 자세 색인(캡처 빌드의 실험 설정)
@@ -2544,6 +2554,7 @@ function poseArm(S, s, sh, target, yaw, sx, grip, held = !!grip, anchor = null, 
   return ik;
 }
 export function poseClimb(S) {
+  if (S.climb.act) { poseAct(S); return; }
   const K = S.climb, b = S.body, B = S.rig.bones, T = K.T || torso(b, K), root = S.rig.root;
   root.position.set(b.pos.x, 0, b.pos.z); root.rotation.set(0, 0, 0); root.updateMatrixWorld(true);
   B.hips.position.set(T.hip.x - b.pos.x, T.hip.y, T.hip.z - b.pos.z); B.hips.quaternion.copy(T.tq.hips);

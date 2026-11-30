@@ -13,7 +13,7 @@ import { DIM } from './rig.js';
 // clips = 캡처 동작 자료(없으면 null → 자작 모션만). S.useClip으로 두 모션을 바꾼다(자료가 있을 때만).
 // 벽 문맥(W2): 손이 턱을 잡으면 S.climb.on. 그동안은 지상 이동 대신 climb.js의 물리·자세가 돈다. 손을 다 놓으면 속도를 그대로 가지고 지상 이동으로 돌아온다.
 // inp.cmd = 이 걸음에 한 번만 들어오는 명령 목록({ type: 'hand'|'foot'|'release', limb, i, p }). inp.cx·cy = 벽에서 몸 옮기기(좌우·위아래)
-export function makeSim(rig, world, clips = null) {
+export function makeSim(rig, world, clips = null, acts = null) {
   // opt.footAssist = 발 보조(간편 조작). 시험의 기본값은 끔(직접 보낸 발만) — 화면 쪽이 켠다
   // p3d-0.14.0: 상자가 많은 지형(클라이밍장)에서는 계산에 몸 둘레 3.4m(위 4.6m·아래 2m) 안의 상자만 넘긴다(S.world = 그 목록을 담은 같은 틀의 보기, S.worldAll = 모두).
   //   계산이 지형을 보는 곳(팔·몸의 겹침, 길 막힘, 발 디딜 곳, 머리 여유 …)은 모두 몸에서 2m 안이라 결과는 같다 — 홀드 300개를 더한 벽에서 같은 오름이 3.4배 느려졌다(1배속 아래).
@@ -21,7 +21,7 @@ export function makeSim(rig, world, clips = null) {
   const big = world.boxes.length > 60 && !globalThis.NOCULL, view = big ? { ...world, boxes: [], edges: null, edgesN: -1, full: world } : world; let viewAt = null;
   const cull = () => { if (!big) return; const p = S.body.pos; if (viewAt && viewAt.distanceTo(p) < 0.4) return; viewAt = p.clone(); const R2 = 3.4 * 3.4;
     view.boxes = world.boxes.filter(b => b.kind === 'floor' || (Math.max(b.min.x - p.x, 0, p.x - b.max.x) ** 2 + Math.max(b.min.z - p.z, 0, p.z - b.max.z) ** 2 < R2 && b.min.y < p.y + 4.6 && b.max.y > p.y - 2)); view.edges = null; view.edgesN = -1; };
-  const S = { rig, world: view, worldAll: world, opt: { footAssist: false, wallRest: false, rockOver: true }, inp: null, body: null, motion: null, clip: null, climb: null, clipSet: clips ? makeClipSet(clips) : null, useClip: !!clips, tick: 0 };
+  const S = { rig, world: view, worldAll: world, opt: { footAssist: false, wallRest: false, rockOver: true }, inp: null, body: null, motion: null, clip: null, climb: null, clipSet: clips ? makeClipSet(clips) : null, useClip: !!clips, tick: 0, acts: acts && acts.clips ? acts : null }; // acts = 받은 동작 전부(동작 보기용 자료) — 동작 재생 전환(clipact.js)이 쓴다. 캡처 빌드에만 있다
   const ground = () => { S.motion = makeMotion(rig, S.body); S.clip = S.clipSet ? makeClipState(S.clipSet, rig, S.body) : null; if (S.clip) S.clip.world = view; if (S.clip && S.useClip) { S.clip.w = 1; S.clip.on = true; S.clip.init = true; } };
   const pose = dt => {
     const K = S.climb;
