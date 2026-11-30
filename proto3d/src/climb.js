@@ -57,6 +57,7 @@ export const CL = {
   //   WC_VMAX·WC_VT = 풀려난 뒤 이 걸음 수 동안 오르는 빠르기의 위 끝, WC_BACK = 버티는 팔이 실제로 걸렸을 때 물러나는 목표(몸 아래), WC_LOWPRE = 잡은 손이 제 쪽에 남는 규칙을 어깨가 손보다 이만큼 낮을 때부터, WC_LOAD = 몸 빼기의 당김각 제한을 푸는 손의 하중 위 끝
   PASS_BOX: 0.30, PASS_V: 0.5, PASS_UP: 0.15, PASS_DOWN: 0.20, HS_HIP: 20, HS_TW: 20, HS_LINE: 0,
   WC_HOLD: 36, WC_DOWN: 0.15, WC_VMAX: 0.30, WC_VT: 90, WC_BACK: 0.03, WC_LOWPRE: 0.25, WC_LOAD: 0.25,
+  FOOT_SNAP: 0.14, FOOT_SNAP_GAP: 0.05, // 발 조준 맞춤: 시선에서 이 거리 안의 발판만 · 둘째 후보와 이만큼 차이 나야 고른다(실험값)
   USE_VP: 0.35, USE_VA: 1.4, USE_WAIT: 0.7, USE_POP: 0.03, USE_COL: 0.03, USE_PICK_T: 90, KNEE_OUT_MAX: 0.28, KNEE_OUT_M: 0.01, KNEE_OUT_DN: 0.3, KNEE_PEND_T: 0.7, KNEE_HOLD: 60, HIP_OVER_D: 0.12, HIP_OVER_V: 0.20, MT_DEPTH: 0.40, MT_HEAD: 1.5, MT_HIP: 0.13, MT_HIPMAX: 0.22, MT_PALM_UP: 0.045, MT_PALM_IN: 0.03, MT_PALM_V: 2.5, MT_PZ: 0.14, MT_LEAN: 0.90, MT_LEANH: 0, MT_SPINE: 0.90, MT_LVL: 8, MT_AX: 0.65, MT_HIP_HI: 1.0, MT_K0: 0.45, MT_SH: 0.20, MT_F: 0.70, MT_IN: 0.03, MT_OUT0: 0.30, MT_V: 0.35, MT_FOOT_AT: 0.30, MT_FAR: 0.10, MT_DROP_V: 0.25, MT_DOWN_V: 0.40, MT_SH_DN: 0.40, MT_OUT_DN: 0.20, MT_CRAWL: 0.12, MT_LEG: 0, MT_FOOT2: 3, MT_HEAD_UP: 0.45, MT_FOOT_DS: [0.26, 0.32, 0.38, 0.44, 0.50, 0.56, 0.62, 0.68], MT_FOOT_DI: [0.06, 0.10, 0.15, 0.22], MT_FOOT_T: 0.35, MT_FOOT_GAP: 0.25, MT_OVER: 0.12, MT_OVER_MIN: 0.03, MT_OVER_T: 0.4, MT_REL_D: 0.10, USE_LEGM: 0.02, USE_MG: 4 * Math.PI / 180, USE_GUARD_LEG: 0.985, USE_GUARD_T: 0.06, USE_BUD: 2, USE_RE: 30, USE_RELAX: 18, UM_HIP: 0.14, UM_OUT: 0.08, UM_LEAN: -0.45, UM_LEANOUT: 0.16, UM_TW: 0.75, USE_LEANW: 6, OUT_MAX: 0.24, OUT_V: 0.6, OUT_STEP: 0.04, OUT_WAIT: 1.0, OUT_GRIP: 40 * deg, OUT_PELVIS: 0.6, OUT_HAND: 0.14, ROCK_SPAN: 0.10, FOLD_GAP: 0.16, PRESS_F: 0.55, PRESS_TOP: 0.90, OVER_OUT: 0.12, FOLD_KEEP: 0.30, FOLD_FRONT: 0.09, LOW_SIDE: 0.08, LOW_ON: Math.cos(48 * deg), LOW_OFF: Math.cos(42 * deg), SH_Y0: 1.44, LOOK_UP: 0.35, LOOK_EL: 32 * deg, CLEAR_LAT: 0.06, AIM_SNAP: 0.26, AIM_SIDE: 0.20, ARM_T: 2.0, ARM_MAX: 1.0, ARM_TRY: 0.40, AUTO_MAX: 0.30, AUTO_T: 1.2, AIM_YAW: 0.12,
   // p3d-0.7.0 반동·벽에서 뛰기(임시값):
   //   SWING_A = 손으로만 매달렸을 때 A/D로 엉덩이를 흔드는 힘(가속, 벽과 나란한 쪽). 흔들리는 쪽과 같은 때에 넣으면 커지고 반대로 넣으면 줄어든다. HANG_DAMP = 매달려 흔들릴 때의 감쇠(초당)
@@ -127,10 +128,12 @@ const GRIP_OLD = { down: Math.sqrt(DIM.palm * DIM.palm - GRIP_OUT * GRIP_OUT), o
 export const gripD = () => (globalThis.GRIP_FRAME && !globalThis.OLDGRIP ? GRIP_NEW : GRIP_OLD), palmLen = () => Math.hypot(gripD().down, gripD().out); // palmLen = 제어 뼈대의 손목 → 잡는 점(모서리) 거리(손바닥 점을 잴 때)
 const anchorOf = g => { const D = gripD(); return g.p.clone().add(V(0, -D.down, 0)).addScaledVector(g.n, D.out); };
 // 발을 디딜 면: 윗면(올라서는 면) 또는 옆면(벽에 대고 누르는 면). 얇은 턱은 앞면을 겨눠도 윗면으로 본다
-export function resolveFoot(world, pt, yaw) {
+// only = 발은 발판만(옵션 footHolds): 손 홀드(kind 'ledge')는 고르지 않고 옆면(벽에 대는 발)도 고르지 않는다 — 윗면만(바닥·발판·볼륨·벽 꼭대기)
+export function resolveFoot(world, pt, yaw, only = false) {
   let best = null;
   for (const b of world.boxes) {
     const m = 0.06;
+    if (only && b.kind === 'ledge') continue;
     if (pt.x < b.min.x - m || pt.x > b.max.x + m || pt.y < b.min.y - m || pt.y > b.max.y + m || pt.z < b.min.z - m || pt.z > b.max.z + m) continue;
     const thin = b.max.y - b.min.y < 0.12, dTop = Math.abs(pt.y - b.max.y);
     // 기운 면의 계단 조각(b.stair, p3d-0.15.0)은 윗면을 디디지 않는다(2~4cm의 어긋남일 뿐이다) — 옆면(기운 면의 겉)에 대는 발로만 본다
@@ -142,6 +145,7 @@ export function resolveFoot(world, pt, yaw) {
       if (!insideAny(world, p.clone().add(V(0, 0.05, 0)), b) && (!best || d < best.d)) best = { d, p, n: UP.clone(), kind: 'top', box: b };
       continue;
     }
+    if (only) continue;
     const faces = [[V(0, 0, 1), b.max.z - pt.z], [V(0, 0, -1), pt.z - b.min.z], [V(1, 0, 0), b.max.x - pt.x], [V(-1, 0, 0), pt.x - b.min.x]].sort((a, c) => Math.abs(a[0]) - Math.abs(c[0]));
     const [n, dist] = faces.sort((a, c) => Math.abs(a[1]) - Math.abs(c[1]))[0];
     if (Math.abs(dist) > m) continue;
@@ -479,7 +483,11 @@ export const optEffect = opt => { const o = opt || {}, poseAssist = (!!o.poseAss
   const top = (!!o.topOut || !!globalThis.TOPOUT) && !globalThis.NOTOPOUT;
   // topc = 꼭대기 올라서기를 받은 동작의 재생으로(p3d-0.17.0, 옵션 topClip — TOPCLIP·NOTOPCLIP. 동작 자료가 있는 빌드·시험에서만 실제로 쓰인다: clipact.js)
   const topc = (!!o.topClip || !!globalThis.TOPCLIP) && !globalThis.NOTOPCLIP;
-  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys, side, back, knee, over, top, topc }; };
+  // fh = 발은 발판만(p3d-0.17.2, 옵션 footHolds — FOOTHOLDS·NOFOOTHOLDS, GPT의 훈련벽 재반송 2절): 발의 지지 대상에서 손 홀드와 벽·볼륨의 옆면을 뺀다(바닥·발판·볼륨 윗면·벽 꼭대기만). 직접 보낸 발·자동 발 모두
+  // fsnap = 발 조준 맞춤(옵션 footSnap — FOOTSNAP·NOFOOTSNAP): 발을 보내는 순간, 시선 가까이에 보이고 닿는 지정 발판이 하나로 분명하면 그 윗면으로(aimFoot)
+  const fh = (!!o.footHolds || !!globalThis.FOOTHOLDS) && !globalThis.NOFOOTHOLDS, fsnap = (!!o.footSnap || !!globalThis.FOOTSNAP) && !globalThis.NOFOOTSNAP;
+  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys, side, back, knee, over, top, topc, fh, fsnap }; };
+const footOnly = S => optEffect(S.opt).fh;
 // 높은 발의 범위를 관절 모듈에 적는다(판정·IK·전신 풀이가 같은 범위를 읽는다). 걸음·명령·미리보기의 들머리에서 부른다
 const syncHS = S => { const on = optEffect(S.opt).high, G = globalThis; HS.hip = on ? (G.HS_HIP ?? CL.HS_HIP) * deg : 0; HS.tw = on ? (G.HS_TW ?? CL.HS_TW) * deg : 0; HS.line = on ? (G.HS_LINE ?? CL.HS_LINE) * deg : 0; };
 const planOn = S => optEffect(S.opt).plan && fbOn(S.climb), dryOn = S => optEffect(S.opt).dry && fbOn(S.climb) && DIM.boxCollide;
@@ -935,7 +943,7 @@ function probeHand0(S, i, pt) {
 }
 export function probeFoot(S, i, pt) {
   syncHS(S);
-  const K = S.climb, g = resolveFoot(S.worldAll || S.world, pt, S.body.yaw);
+  const K = S.climb, g = resolveFoot(S.worldAll || S.world, pt, S.body.yaw, footOnly(S));
   if (!K.on && !S.body.onGround) return { ok: false, why: '공중에서는 발을 보낼 수 없음', sure: true };
   if (!g) return { ok: false, why: '디딜 수 있는 면이 아님', sure: true };
   const G = footGeom(g.p, g.n, g.q), hj = joints(S).hj[i], d = hj.distanceTo(G.ank), sure = S.body.vel.length() < 0.3, base = { grip: g.p.toArray(), name: g.box.name, kind: g.kind, sure };
@@ -943,6 +951,20 @@ export function probeFoot(S, i, pt) {
   const c = legCheck(S, i, hj, G.ank, CL.HIP_TOL_CMD);
   return c ? { ...base, ok: false, why: c } : { ...base, ok: true, why: '' };
 }
+
+// 발 조준 맞춤(p3d-0.17.2, 옵션 footSnap — GPT의 훈련벽 재반송 2절 "발을 보낸 순간에만 작은 조준 보정"): 시선(o → d, 지형에 닿은 점 hit)이 발판 윗면을 조금 빗나갔을 때
+//   시선에서 FOOT_SNAP 안에 **보이고**(가려지지 않음) 그 발로 **디딜 수 있는**(probeFoot — 실제 명령과 같은 판정) 지정 발판(kind 'foothold')·볼륨의 윗면이 **하나로 분명하면** 그 윗면의 가장 가까운 자리를 돌려준다.
+//   둘째 후보가 FOOT_SNAP_GAP 안으로 가까우면 고르지 않고 { amb: true }(겹쳐 보임)를 돌려준다. 후보가 없으면 null — 그때는 겨눈 자리 그대로 보낸다. 상태를 바꾸지 않는다(미리보기와 명령이 같이 쓴다).
+export function aimFoot(S, i, o, d, hit) { const W = S.worldAll || S.world, yaw = S.body.yaw;
+  if (hit) { const g0 = resolveFoot(W, hit, yaw, true); if (g0 && g0.box.kind !== 'floor') return { p: g0.p, box: g0.box, d: 0, exact: true }; }
+  const sHit = hit ? hit.clone().sub(o).dot(d) : Infinity, C = [];
+  for (const b of W.boxes) { if (b.kind !== 'foothold' && !b.volume) continue; const c = b.min.clone().add(b.max).multiplyScalar(0.5).setY(b.max.y), s0 = Math.max(0, c.clone().sub(o).dot(d)); if (s0 > sHit + 0.40) continue;
+    const q = o.clone().addScaledVector(d, s0), p = V(clamp(q.x, b.min.x + 0.02, b.max.x - 0.02), b.max.y, clamp(q.z, b.min.z + 0.01, b.max.z - 0.01)), s = Math.max(0, p.clone().sub(o).dot(d)), dist = p.distanceTo(o.clone().addScaledVector(d, s)); if (dist > CL.FOOT_SNAP) continue;
+    const up = p.clone().add(V(0, 0.03, 0)); if (rayHit(W, o, up) < 0.999) continue; // 다른 지형에 가려진 발판은 고르지 않는다
+    C.push({ p, box: b, d: dist }); }
+  C.sort((a, b) => a.d - b.d); const ok = C.filter(c => probeFoot(S, i, c.p).ok); if (!ok.length) return null;
+  if (ok.length > 1 && ok[1].d - ok[0].d < CL.FOOT_SNAP_GAP) return { amb: true, n: ok.length };
+  return ok[0]; }
 
 // ── 몸 쓰기 시험(p3d-0.16.0, 사용자 지시 2026-11-28: "팔이나 다리를 옮길 때 현재 몸이 어떤 상황인지 보고 상체·하체를 뒤로 빼면 갈 수 있는지, 몸을 틀면 갈 수 있는지 계산해서 보조가 동작해야 한다. 막혀서 못 간다로 끝낼 게 아니다") ──
 // 손·발 i를 pt로 보낸다고 치고, 몸을 adj만큼 쓴 자세를 전신 자세 풀이로 끝까지 풀어 **실제 판정과 같은 함수**(armCheck·legCheck·닿는 거리)로 본다. 상태를 바꾸지 않는다(굴려 본 자세를 잠깐 입혔다 벗는다 — 뻗기 전 검사의 check와 같은 방식).
@@ -955,7 +977,7 @@ export function bodyTry(S, limb, i, pt, adj = {}, place = true, mg = 0) {
   const Wd = S.worldAll || S.world, yaw = b.yaw, left = V(Math.cos(yaw), 0, -Math.sin(yaw)), o = outDir(S), a3 = v => [v.x, v.y, v.z];
   let goal = null, gn = null, ank = null, ftop = null;
   if (limb === 'hand') { const g = resolveGrip(Wd, pt); if (!g) return { ok: false, why: '잡을 수 있는 턱이 아님', others: [] }; goal = anchorOf(g); gn = g.n; }
-  else if (limb === 'foot') { const g = resolveFoot(Wd, pt, yaw); if (!g) return { ok: false, why: '디딜 수 있는 면이 아님', others: [] }; ank = footGeom(g.p, g.n, g.q).ank; ftop = g.kind === 'top' ? g.p : null; }
+  else if (limb === 'foot') { const g = resolveFoot(Wd, pt, yaw, footOnly(S)); if (!g) return { ok: false, why: '디딜 수 있는 면이 아님', others: [] }; ank = footGeom(g.p, g.n, g.q).ank; ftop = g.kind === 'top' ? g.p : null; }
   // 몸 전체를 빼는 것은 받치는 발(이 발 말고 디딘 발)이 있을 때만 할 수 있다 — 손에만 매달린 몸은 깊이를 고를 수 없다(골반·상체·틀기는 된다)
   if ((adj.out || 0) > 0 && !K.feet.some(f => f.st === 'plant' && !(limb === 'foot' && f.i === i))) return { ok: false, why: '받치는 발이 없어 몸을 뺄 수 없음', far: 0, others: [] };
   const p2 = V(c.pos[0], c.pos[1], c.pos[2]).addScaledVector(o, adj.out || 0).addScaledVector(left, adj.side || 0); p2.y += adj.up || 0;
@@ -1249,7 +1271,7 @@ export function command(S, c) {
     if (kneePendTry(S, c, 'foot', !c.auto && !c.shifted)) return;
     F.kneeT = 0;
     if (!c.auto) { if (!c.shifted) note(S, 'try', 'foot', c.i, '', { p: c.p }); F.userOff = false; F.offBox = null; } // shifted = 체중을 옮긴 뒤 같은 명령을 이어서 하는 것(기록은 한 번만)
-    const g = resolveFoot(S.worldAll || S.world, pt, S.body.yaw);
+    const g = resolveFoot(S.worldAll || S.world, pt, S.body.yaw, footOnly(S));
     if (!g) { deny(S, F, 'foot', '디딜 수 있는 면이 아님'); return; }
     if (!K.on && !S.body.onGround) { deny(S, F, 'foot', '공중에서는 발을 보낼 수 없음'); return; }
     const G = footGeom(g.p, g.n, g.q), far = joints(S).hj[c.i].distanceTo(G.ank) - DIM.leg * 0.995;
@@ -2367,13 +2389,15 @@ function assistFeet(S, dt) {
   const K = S.climb, b = S.body, held = K.hands.filter(h => h.st === 'hold');
   K.assistT = Math.max(0, (K.assistT || 0) - dt);
   if (!held.length || K.assistT > 0 || K.feet.some(f => f.st === 'move') || b.vel.length() > 0.8) return;
-  const fwd = V(Math.sin(b.yaw), 0, Math.cos(b.yaw)), left = V(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), gather = poseAssistOn(S) && !globalThis.OLDFEETGATHER;
+  const fwd = V(Math.sin(b.yaw), 0, Math.cos(b.yaw)), left = V(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), gather = poseAssistOn(S) && !globalThis.OLDFEETGATHER, only = footOnly(S);
   for (const F of K.feet) {
     if (F.st !== 'free' || F.cool > 0 || F.userOff) continue;
     const hj = K.T.hj[F.i], other = K.feet[1 - F.i]; let best = null;
     for (const x of S.world.boxes) {
       // 손으로 잡은 턱에는 발을 올리지 않는다(2D에서 정한 원칙). 고관절에서 38~82cm 아래의 윗면만 본다
       if (x.kind === 'floor' || held.some(h => h.edge && h.edge.box === x)) continue;
+      // 발은 발판만(옵션): 잡고 있지 않은 손 홀드와 기운 면의 계단 조각도 자동 발의 후보에서 뺀다
+      if (only && (x.kind === 'ledge' || x.stair)) continue;
       const drop = hj.y - x.max.y; if (drop < 0.38 || drop > 0.82) continue;
       const p = V(clamp(hj.x + fwd.x * 0.10, x.min.x + 0.04, x.max.x - 0.04), x.max.y, clamp(hj.z + fwd.z * 0.10, x.min.z + 0.02, x.max.z - 0.03)), h = Math.hypot(p.x - hj.x, p.z - hj.z);
       if (h > 0.40 || (other.st !== 'free' && p.distanceTo(other.p) < 0.14)) continue;

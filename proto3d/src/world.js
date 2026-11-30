@@ -208,12 +208,27 @@ export function pushOut(world, pos, r, y0, y1, stepUp = 0.32) {
   return hitAny;
 }
 
-export function buildWorldMeshes(world, scene) {
+// 홀드 모양 시안(p3d-0.17.2, GPT의 훈련벽 재반송 4절 — 그림만, 옵션 `?shape=1`·기본 끔): 손 홀드 = 앞이 둥근 막대, 발판 = 윗면이 밝은 낮은 쐐기.
+// 상자(판정·충돌)는 그대로이고 그림은 그 상자 안에만 그린다. 윗면과 앞 윗모서리(손이 걸리는 선·발이 디디는 면)는 상자와 같은 자리다(둥근 막대의 앞 윗모서리만 1cm 안쪽)
+function holdShape(b, mats) { const n = b.face, t = new THREE.Vector3(n.z, 0, -n.x), s = new THREE.Vector3().subVectors(b.max, b.min), c = new THREE.Vector3().addVectors(b.max, b.min).multiplyScalar(0.5);
+  const sn = Math.abs(n.x) * s.x + Math.abs(n.z) * s.z, st = Math.abs(t.x) * s.x + Math.abs(t.z) * s.z, sy = s.y, pts = [];
+  // 단면(벽에서 바깥으로 d, 아래에서 위로 y) — 볼록 다각형, 시계 반대 방향. top = 윗면인 변의 번호
+  let top = -1;
+  if (b.kind === 'ledge') { const rx = Math.min(sy / 2, sn * 0.45); pts.push([0, 0], [sn - rx, 0]); for (let k = 1; k < 8; k++) { const a = -Math.PI / 2 + Math.PI * k / 8; pts.push([sn - rx + rx * Math.cos(a), sy / 2 + sy / 2 * Math.sin(a)]); } pts.push([sn - rx, sy]); top = pts.length - 1; pts.push([0, sy]); }
+  else { pts.push([0, 0], [sn, Math.max(0, sy - 0.014)], [sn, sy]); top = pts.length - 1; pts.push([0, sy]); }
+  const P = [], G = [[], []], at = (d, y, e) => c.clone().addScaledVector(n, d - sn / 2).addScaledVector(t, e * st / 2).setY(b.min.y + y), tri = (g, a, b2, c2) => { for (const q of [a, b2, c2]) G[g].push(q.x, q.y, q.z); };
+  for (let k = 0; k < pts.length; k++) { const [d0, y0] = pts[k], [d1, y1] = pts[(k + 1) % pts.length], g = k === top ? 1 : 0, a = at(d0, y0, -1), b2 = at(d1, y1, -1), c2 = at(d1, y1, 1), d2 = at(d0, y0, 1); tri(g, a, c2, b2); tri(g, a, d2, c2); }
+  for (const e of [-1, 1]) for (let k = 1; k + 1 < pts.length; k++) { const a = at(...pts[0], e), b2 = at(...pts[k], e), c2 = at(...pts[k + 1], e); if (e < 0) tri(0, a, b2, c2); else tri(0, a, c2, b2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...G[0], ...G[1]], 3)); g.addGroup(0, G[0].length / 3, 0); g.addGroup(G[0].length / 3, G[1].length / 3, 1); g.computeVertexNormals();
+  return new THREE.Mesh(g, mats); }
+
+export function buildWorldMeshes(world, scene, opt = {}) {
   const col = world.gym ? { floor: '#8d8a84', block: '#b9b2a2', wall: '#d8d2c4', ledge: '#c98a4a', foothold: '#c9a04a' } : { floor: '#9aa28f', block: '#b9b2a2', wall: '#a39a8a', ledge: '#c98a4a', foothold: '#c9a04a' };
   for (const b of world.boxes) { if (b.hidden) continue;
     const s = new THREE.Vector3().subVectors(b.max, b.min), c = new THREE.Vector3().addVectors(b.max, b.min).multiplyScalar(0.5);
     // colorTop = 윗면만 다른 색(면 재질 여섯 가운데 +y), edgeTop = 윗면 둘레의 선 — 둘 다 그림만 한다(상자의 치수·충돌은 그대로)
     const mat = color => new THREE.MeshStandardMaterial({ color, roughness: b.course ? 0.7 : 0.95 }), side = mat(b.color || col[b.kind] || '#bbb'), m = new THREE.Mesh(new THREE.BoxGeometry(s.x, s.y, s.z), b.colorTop ? [side, side, mat(b.colorTop), side, side, side] : side);
+    if (opt.shape && b.face && (b.kind === 'ledge' || b.kind === 'foothold')) { const base = new THREE.Color(b.color || col[b.kind] || '#bbb'), lite = b.colorTop ? new THREE.Color(b.colorTop) : base.clone().lerp(new THREE.Color('#ffffff'), b.kind === 'foothold' ? 0.45 : 0.12), h = holdShape(b, [new THREE.MeshStandardMaterial({ color: base, roughness: 0.7 }), new THREE.MeshStandardMaterial({ color: lite, roughness: 0.7 })]); h.receiveShadow = true; h.castShadow = true; scene.add(h); continue; }
     m.position.copy(c); m.receiveShadow = true; m.castShadow = b.kind !== 'floor'; scene.add(m);
     if (b.edgeTop) { const y = b.max.y + 0.001, P = [[b.min.x, b.min.z], [b.max.x, b.min.z], [b.max.x, b.max.z], [b.min.x, b.max.z], [b.min.x, b.min.z]].map(([x, z]) => new THREE.Vector3(x, y, z)); scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(P), new THREE.LineBasicMaterial({ color: b.edgeTop }))); }
   }

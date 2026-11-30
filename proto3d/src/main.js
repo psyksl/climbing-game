@@ -7,7 +7,7 @@ import { makeWorld, makeFixtureWorld, makeGym, makeGymData, buildWorldMeshes, ra
 import { PHY } from './controller.js';
 import { makeSim } from './sim.js';
 import { BIND, conflicts, keyName, makeInput, setKeys, resetKeys, loadKeys, TAP } from './input.js';
-import { probeHand, probeFoot, limbState, CL, aimGrip } from './climb.js';
+import { probeHand, probeFoot, limbState, CL, aimGrip, aimFoot } from './climb.js';
 import { makeCourseState, courseSelect, courseReset, courseStep, courseView } from './course.js';
 import CLIPS from 'clip-data';
 import REFIDX from 'ref-data'; // 참고 자세 색인(캡처 빌드에만. 자작 빌드는 null)
@@ -16,7 +16,7 @@ import GALLERY from 'gallery-data'; // 동작 보기용 자료(받은 동작 전
 import { poseRaw } from './clipmotion.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.17.1';
+export const VERSION = 'p3d-0.17.2';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 const params = new URLSearchParams(globalThis.P3D_PROFILE || ''); for (const [k, v] of new URLSearchParams(location.search)) params.set(k, v);
@@ -32,7 +32,9 @@ const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(4, 8, 5)
 const WNAME = params.get('world') || (params.has('test') || params.has('manual') ? 'old' : 'gym');
 // 벽 자료를 적어 넣은 빌드(tools/wall_build.mjs — P3D_WALL)는 그 벽을 연다(p3d-0.17.1). ?world=gym이면 원래의 클라이밍장
 const WALLDATA = globalThis.P3D_WALL && params.get('world') !== 'gym' ? globalThis.P3D_WALL : null;
-const world = WNAME === 'corner' ? makeFixtureWorld() : WNAME === 'old' ? makeWorld() : WALLDATA ? makeGymData(WALLDATA) : makeGym(); buildWorldMeshes(world, scene);
+// 홀드 모양 시안(그림만 — 손 홀드 둥근 막대 · 발판 쐐기, GPT 시안): 열 때 한 번 정한다
+const HOLD_SHAPE = params.get('shape') === '1';
+const world = WNAME === 'corner' ? makeFixtureWorld() : WNAME === 'old' ? makeWorld() : WALLDATA ? makeGymData(WALLDATA) : makeGym(); buildWorldMeshes(world, scene, { shape: HOLD_SHAPE });
 if (world.gym) { Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 13, bottom: -3 }); sun.shadow.mapSize.set(2048, 2048); sun.position.set(2, 14, 8); scene.fog = new THREE.Fog('#cfd6dc', 40, 90); } // 클라이밍장은 12m 벽을 멀리서도 보게 안개를 멀리
 const rig = buildCharacter(); scene.add(rig.root);
 const skel = new THREE.SkeletonHelper(rig.mesh); skel.visible = false; scene.add(skel);
@@ -56,13 +58,13 @@ loadKeys();
 const input = makeInput(renderer.domElement);
 const pending = []; // 다음 계산 걸음에 한 번만 들어갈 명령(손발 보내기·놓기)
 // 고를 수 있는 조작 설정(저장됨). handMode 1 = 눌러 보내기, 2 = 누르는 동안 뻗기(떼면 잡기). footAssist = 발 보조(간편 조작). diag = 진단 정보. helpAll = 조작표 모두 보기
-const OPT = { handMode: 1, grabAssist: true, poseAssist: true, easy: true, autoBody: true, keepHold: false, press: true, linkPose: true, planReach: true, autoGuard: true, wClear: false, handDry: false, bodyPass: false, highStep: false, softGrip: false, bodyUse: false, bodyKeys: false, sideStep: false, pickBack: false, kneeRoom: false, hipOver: false, topOut: false, topClip: false, footAssist: false, wallRest: false, diag: false, helpAll: false, helpFold: true, dev: false, oldPose: false };
+const OPT = { handMode: 1, grabAssist: true, poseAssist: true, easy: true, autoBody: true, keepHold: false, press: true, linkPose: true, planReach: true, autoGuard: true, wClear: false, handDry: false, bodyPass: false, highStep: false, softGrip: false, bodyUse: false, bodyKeys: false, sideStep: false, pickBack: false, kneeRoom: false, hipOver: false, topOut: false, topClip: false, footHolds: false, footSnap: false, footAssist: false, wallRest: false, diag: false, helpAll: false, helpFold: true, dev: false, oldPose: false };
 // 조작표 접힘(p3d-0.15.5: 새 프로필의 기본 = 접힘). 저장된 값은 사용자가 K로 직접 고른 것(helpFoldSet)일 때만 따른다 — 0.15.3·0.15.4는 고르지 않아도 기본값(펼침)을 저장했다
 // 발 보조(p3d-0.15.7, 사용자 결정 2026-11-28: **기본 끔** — 직접 디디는 것이 기본. F = 켬(초보자용 자동 발, 옵션으로 남긴다)). 저장된 값은 사용자가 F로 직접 고른 것(footAssistSet)일 때만 따른다 —
 //   0.15.6까지는 고르지 않아도 옛 기본값(켬)을 저장했으므로, 그 값이 새 기본을 덮어쓰지 않게 한다. 주소의 ?foot=1|0 이 저장된 값보다 먼저다(시험·비교 진입 파일이 켬·끔을 분명히 적는다)
 // 전신 연결·뻗기 전 검사·자동 이동 보호(p3d-0.15.8, 사용자 결정 2026-11-28: **게임의 기본으로 켠다**). 0.15.3~0.15.7은 고르지 않아도 옛 기본값(끔)을 저장했으므로 그 값이 새 기본을 덮지 않게 한다:
 //   전신 연결은 개발 모드의 9 키로 직접 고른 표시(linkPoseSet)가 있을 때만 저장된 값을 따르고, 키가 없는 둘(검사·보호)과 비교 후보(W 막힘 풀기)는 저장된 값을 따르지 않는다(주소의 ?plan=0·?guard=0·?wclear=1로만 바꾼다)
-let SAVED0 = {}; try { const sv = JSON.parse(localStorage.getItem('p3dOpt_v1') || '{}'); if (!sv.helpFoldSet) delete sv.helpFold; if (!sv.footAssistSet) delete sv.footAssist; if (!sv.linkPoseSet) delete sv.linkPose; delete sv.planReach; delete sv.autoGuard; delete sv.wClear; delete sv.handDry; delete sv.bodyPass; delete sv.highStep; delete sv.softGrip; delete sv.bodyUse; delete sv.bodyKeys; delete sv.sideStep; delete sv.pickBack; delete sv.kneeRoom; delete sv.hipOver; delete sv.topOut; delete sv.topClip; SAVED0 = { ...sv }; Object.assign(OPT, sv); } catch (e) { OPT.handMode = 1; }
+let SAVED0 = {}; try { const sv = JSON.parse(localStorage.getItem('p3dOpt_v1') || '{}'); if (!sv.helpFoldSet) delete sv.helpFold; if (!sv.footAssistSet) delete sv.footAssist; if (!sv.linkPoseSet) delete sv.linkPose; delete sv.planReach; delete sv.autoGuard; delete sv.wClear; delete sv.handDry; delete sv.bodyPass; delete sv.highStep; delete sv.softGrip; delete sv.bodyUse; delete sv.bodyKeys; delete sv.sideStep; delete sv.pickBack; delete sv.kneeRoom; delete sv.hipOver; delete sv.topOut; delete sv.topClip; delete sv.footHolds; delete sv.footSnap; SAVED0 = { ...sv }; Object.assign(OPT, sv); } catch (e) { OPT.handMode = 1; }
 // 주소·파일 안의 설정으로 정한 값(URLK)은 저장하지 않는다(그 실행에만 쓴다) — 사용자가 그 뒤에 키로 직접 바꾸면 그때부터 저장한다(userSet)
 const URLK = new Set(), urlOpt = (p, k) => { if (params.has(p)) { OPT[k] = params.get(p) !== '0'; URLK.add(k); } }, userSet = k => URLK.delete(k);
 urlOpt('foot', 'footAssist');
@@ -85,7 +87,7 @@ urlOpt('soft', 'softGrip');
 urlOpt('use', 'bodyUse');
 urlOpt('keys', 'bodyKeys');
 urlOpt('side', 'sideStep');
-urlOpt('back', 'pickBack'); urlOpt('knee', 'kneeRoom'); urlOpt('hip', 'hipOver'); urlOpt('top', 'topOut'); urlOpt('topclip', 'topClip'); { const v = +(params.get('kneemax') || 0); if (v > 0) globalThis.KNEE_OUT_MAX = Math.min(0.5, Math.max(0.1, v)); }
+urlOpt('back', 'pickBack'); urlOpt('knee', 'kneeRoom'); urlOpt('hip', 'hipOver'); urlOpt('top', 'topOut'); urlOpt('topclip', 'topClip'); urlOpt('footholds', 'footHolds'); urlOpt('footsnap', 'footSnap'); { const v = +(params.get('kneemax') || 0); if (v > 0) globalThis.KNEE_OUT_MAX = Math.min(0.5, Math.max(0.1, v)); }
 // 비교 스위치(p3d-0.15.4, 견주는 영상·시험용): ?sw=NOHELDCLR,FOLD_KEEP=0.3 → 계산의 전역 비교 스위치를 켠다(시험의 환경 변수와 같은 이름). 화면 위쪽에 켠 스위치를 적는다
 const SW_URL = (params.get('sw') || '').split(',').filter(Boolean); for (const k of SW_URL) { const [a, v] = k.split('='); if (/^[A-Z][A-Z0-9_]*$/.test(a)) globalThis[a] = v === undefined ? 1 : +v; }
 // 개발 모드(p3d-0.15.3): F2 또는 ?dev — 개발 키(잡기 보정 U·자세 보조 Y·누르기 P·전신 연결 9·벽 딛기 J·몸 자세 O·진단 I·뼈대 B·느리게 N·모션 M·동작 보기 G)는 이때만 듣는다. 진단 정보도 이때만 보인다
@@ -99,7 +101,7 @@ const OLDRISE_URL = /[?&]oldrise\b/.test(location.search); if (OLDRISE_URL) glob
 const FOOTX = /[?&]footx\b/.test(location.search); if (FOOTX) setKeys('footMod', ['KeyX'], false);
 const saveOpt = () => { if (MANUAL) return; const o = { ...OPT }; for (const k of URLK) { if (k in SAVED0) o[k] = SAVED0[k]; else delete o[k]; } try { localStorage.setItem('p3dOpt_v1', JSON.stringify(o)); } catch (e) { return; } };
 // 계산이 읽는 설정은 이 한곳에서만 옮긴다(p3d-0.15.3: 다섯 군데에 흩어져 있어 새 설정을 빠뜨리기 쉬웠다)
-function syncOpt() { for (const k of ['footAssist', 'grabAssist', 'poseAssist', 'easy', 'autoBody', 'keepHold', 'press', 'linkPose', 'planReach', 'autoGuard', 'wClear', 'handDry', 'bodyPass', 'highStep', 'softGrip', 'bodyUse', 'bodyKeys', 'sideStep', 'pickBack', 'kneeRoom', 'hipOver', 'topOut', 'topClip', 'wallRest']) sim.opt[k] = OPT[k]; sim.climb.oldPose = OPT.oldPose; DIAG = !!(OPT.dev && DIAG); input.setDev(OPT.dev); }
+function syncOpt() { for (const k of ['footAssist', 'grabAssist', 'poseAssist', 'easy', 'autoBody', 'keepHold', 'press', 'linkPose', 'planReach', 'autoGuard', 'wClear', 'handDry', 'bodyPass', 'highStep', 'softGrip', 'bodyUse', 'bodyKeys', 'sideStep', 'pickBack', 'kneeRoom', 'hipOver', 'topOut', 'topClip', 'footHolds', 'footSnap', 'wallRest']) sim.opt[k] = OPT[k]; sim.climb.oldPose = OPT.oldPose; DIAG = !!(OPT.dev && DIAG); input.setDev(OPT.dev); }
 syncOpt();
 // 열 때 실제로 적용된 설정을 한 번 적는다(p3d-0.15.8, GPT: 예전 저장값에 새 기본이 묻히지 않는지 확인할 수 있게). 계산이 읽는 값(sim.effect) 그대로
 try { console.info('[p3d 설정] ' + VERSION + ' ' + JSON.stringify({ ...sim.effect(), 발_보조: !!OPT.footAssist, 손_조작: OPT.handMode, 저장값을_따른_항목: Object.keys(SAVED0).filter(k => !/Set$/.test(k)), 주소로_정한_항목: [...URLK] })); } catch (e) { /* 기록만 */ }
@@ -150,6 +152,9 @@ function rayPoint() {
 // 쉬운 조작 ① 조준 맞춤: 손을 보낼 자리는 누른 자리의 시선에서 가장 가까운 잡을 수 있는 턱 모서리(aim.grip). 겨눈 점(aim.world)과 함께, 마우스를 움직였을 때만 새로 정한다. 발과 볼 곳에는 겨눈 점을 그대로 쓴다
 function updateAim() { if (input.st.moved || !aim.world || aim.resync) { aim.world = rayPoint(); const g = OPT.easy && input.st.has && !globalThis.NOAIMSNAP ? aimGrip(world, ray.ray.origin, ray.ray.direction, aim.world, sim.climb.hands.filter(h => h.st === 'hold').map(h => h.grip)) : null; aim.grip = g ? g.p.clone() : null; aim.resync = false; } }
 function handPoint() { return aim.grip || aim.world; }
+// 발을 보낼 자리(p3d-0.17.2): 발 조준 맞춤(옵션 footSnap)이 켜져 있으면 겨눈 자리 가까이의 분명한 발판 윗면으로. 미리보기와 명령이 같은 함수를 쓴다. 겹쳐 보이면(amb) 겨눈 자리 그대로
+function footSnapAt(i) { return OPT.footSnap && aim.world && sim.climb.on ? aimFoot(sim, i, ray.ray.origin, ray.ray.direction, aim.world) : null; }
+function footPoint(i) { const g = footSnapAt(i); return g && !g.amb ? g.p : aim.world; }
 function aimPoint() { return aim.world; }
 function screenOf(p) { const v = (p.isVector3 ? p.clone() : new THREE.Vector3(...p)).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, front: v.z < 1 }; }
 // 손발 명령: 겨눈 점과 함께 다음 계산 걸음으로 보낸다. 시점 보기 모드에서는 문맥이 view라 wasPressed가 거짓이어서 새지 않는다
@@ -159,7 +164,7 @@ function wantsFoot() { return input.isDown(input.st.mode === 'ground' ? 'footGro
 function readCommands() {
   // 손인가 발인가(B1, p3d-0.8.1): wantsFoot() 한곳에서 정하고 명령·미리보기가 함께 쓴다. 달리기 키는 관여하지 않는다(달리며 뛰어 클릭하면 언제나 손).
   // 대상은 누르는 순간에 정해 두고(aim.foot), 짧게 눌렀다 떼는 입력(지상의 오른쪽 단추)이 떼는 순간에 다른 대상으로 바뀌지 않게 한다
-  const ground = input.st.mode === 'ground', p = foot => { const q = foot ? aim.world : handPoint(); return q ? q.toArray() : [0, -99, 0]; };
+  const ground = input.st.mode === 'ground', p = (foot, i) => { const q = foot ? footPoint(i) : handPoint(); return q ? q.toArray() : [0, -99, 0]; };
   for (const [id, i] of [['limbL', 0], ['limbR', 1]]) {
     // 누르는 순간에 정해 두는 것 둘(p3d-0.8.2): 대상(손·발 = 그 순간 발 지정 키가 눌려 있었는가, 이벤트 시각 기준)과 보내는 방식(짧게 눌렀다 떼기 = 땅에 서서 누른 오른쪽 단추).
     // 방식을 떼는 순간의 상태로 다시 정하면 ① 땅에서 누르고 뜬 뒤에 떼면 명령이 사라지고 ② 공중에서 눌러 이미 보낸 뒤 내려서서 떼면 한 번 더 나간다(둘 다 실제 이벤트로 재현됨)
@@ -172,7 +177,7 @@ function readCommands() {
     //   붙어 있지 않은 손은 전처럼 누르는 동안 뻗고 떼면 잡는다. 붙은 손인지는 누르는 순간에 정한다. 취소(시점 보기·창을 벗어남·포커스)는 아무 명령도 내지 않는다. 일부러 놓기는 Q·E 그대로. OLDHOLD2 = 전처럼(누르는 순간 놓음)
     const pickNow = hold && !tapOnly && input.wasPressed(id) && sim.climb.hands[i].st === 'hold' && !globalThis.OLDHOLD2;
     if (pickNow) { aim.pick[i] = true; if (gest.open[i]) gest.open[i].pick = true; }
-    else if (tapOnly ? input.tapped(id) : input.wasPressed(id)) { pending.push({ type: foot ? 'foot' : 'hand', i, p: p(foot), hold }); aim.held[i] = hold; if (gest.open[i]) gest.open[i].issued++; }
+    else if (tapOnly ? input.tapped(id) : input.wasPressed(id)) { pending.push({ type: foot ? 'foot' : 'hand', i, p: p(foot, i), hold }); aim.held[i] = hold; if (gest.open[i]) gest.open[i].issued++; }
     if (aim.held[i] && (input.wasReleased(id) || !input.isDown(id))) { aim.held[i] = null; pending.push({ type: 'handUp', i }); }
     if (aim.pick[i] && !pickNow && (input.wasReleased(id) || !input.isDown(id))) { aim.pick[i] = false; pending.push({ type: 'hand', i, p: p(false), pick: true }); if (gest.open[i]) gest.open[i].issued++; }
   }
@@ -302,7 +307,7 @@ function drawTags() {
     if (ov(hud) || ov(help)) { d.style.top = `${Math.min(y + 22, innerHeight - h - 6)}px`; if (ov(hud)) { const b = hud.getBoundingClientRect(); if (b.right + 10 + w < innerWidth - 6) d.style.left = `${b.right + 10}px`; else d.style.top = `${Math.min(b.bottom + 10, innerHeight - h - 6)}px`; } if (ov(help)) { const b = help.getBoundingClientRect(); d.style.top = `${Math.min(b.bottom + 10, innerHeight - h - 6)}px`; } } };
   if (viewMode) { if (input.st.has) tip('시점 보기 모드 · 조작 멈춤', input.st.mx, input.st.my); return; }
   const foot = wantsFoot(), a = foot ? aimPoint() : handPoint(); if (!a) return;
-  const sa = screenOf(a), P = [0, 1].map(i => (foot ? probeFoot : probeHand)(sim, i, a)), g = P.find(x => x.grip);
+  const sa = screenOf(a), P = [0, 1].map(i => { if (!foot) return probeHand(sim, i, a); const fs = footSnapAt(i); if (!fs || !fs.amb) return probeFoot(sim, i, fs ? fs.p : a); const raw = probeFoot(sim, i, a); return raw.ok ? raw : { ok: false, why: '가까운 발판이 여럿이에요 — 조금 더 정확히 겨눠 주세요', sure: true }; }), g = P.find(x => x.grip);
   if (!g && !foot) return; // 턱이 아닌 곳을 겨눌 때는 손 미리보기를 띄우지 않는다(눌렀을 때의 거부 까닭은 기록에 남는다)
   if (g) { mark.position.set(...g.grip); mark.visible = true; mark.material.color.set(P.some(x => x.ok) ? (foot ? '#7be08a' : '#e4ebf1') : '#ffb35c'); }
   // 단추 이름표(임시 모양, GPT 답): 발 선택을 누르고 있으면 같은 단추의 이름이 왼손·오른손 → 왼발·오른발로 바뀐다. 키 설정에서 읽는다(이름을 코드에 고정해 쓰지 않는다)
@@ -326,7 +331,7 @@ function stateName() {
 }
 // 개발 항목의 설정(잡기 보정·자세 보조·누르기·전신 연결): 개발 모드에서는 모두 보인다. 그 밖에는 기본값(앞의 셋 켬·전신 연결 끔)과 다른 것만 굵게 보인다 — 키가 숨어 있어도 기본이 아닌 상태로 하고 있다는 것은 알 수 있게(p3d-0.15.3, 임시)
 // p3d-0.15.4(GPT의 0.15.3 검토 M4·UI 시안 — 사용자 확정 아님): 저장한 설정이 아니라 **실제로 적용되는 것**을 보인다(sim.effect = 계산과 같은 식). 전신 연결은 누르기를 포함하므로 누르기 설정이 꺼져 있어도 "누르기 끔"이라고 쓰지 않는다
-const DEV_OPT = [['grabAssist', '잡기 보정', true], ['poseAssist', '자세 보조', true], ['press', '누르기', true], ['linkPose', '전신 연결', true], ['planReach', '뻗기 전 검사', true], ['autoGuard', '자동 이동 보호', true], ['wClear', 'W 막힘 풀기(시험)', false], ['handDry', '손 미리 보내 보기(시험)', false], ['bodyPass', '홀드 비켜 지나가기(시험)', false], ['highStep', '높은 발(시험)', false], ['softGrip', '버티지 못하는 손 힘 빼기(시험)', false], ['bodyUse', '몸 쓰기 보조(시험)', false], ['bodyKeys', '몸 쓰기 키(시험)', false], ['sideStep', '옆 높은 발(시험)', false]];
+const DEV_OPT = [['grabAssist', '잡기 보정', true], ['poseAssist', '자세 보조', true], ['press', '누르기', true], ['linkPose', '전신 연결', true], ['planReach', '뻗기 전 검사', true], ['autoGuard', '자동 이동 보호', true], ['wClear', 'W 막힘 풀기(시험)', false], ['handDry', '손 미리 보내 보기(시험)', false], ['bodyPass', '홀드 비켜 지나가기(시험)', false], ['highStep', '높은 발(시험)', false], ['softGrip', '버티지 못하는 손 힘 빼기(시험)', false], ['bodyUse', '몸 쓰기 보조(시험)', false], ['bodyKeys', '몸 쓰기 키(시험)', false], ['sideStep', '옆 높은 발(시험)', false], ['footHolds', '발은 발판만(시험)', false], ['footSnap', '발 조준 맞춤(시험)', false]];
 const devState = k => { const e = sim.effect(); return k === 'linkPose' ? (e.link ? '켬 · 누르기 포함' : OPT.linkPose ? '끔(자세 보조가 꺼져 있어 적용되지 않음)' : '끔') : k === 'press' ? (e.pressByLink ? '· 전신 연결에 포함' : e.press ? '켬' : '끔') : OPT[k] ? '켬' : '끔'; };
 const devDiff = ([k, , d]) => (k === 'press' ? sim.effect().press !== d : k === 'linkPose' ? !!OPT.linkPose !== d : !!OPT[k] !== d);
 const devLine = () => (OPT.dev ? DEV_OPT.map(([k, n]) => ` &nbsp; ${n} ${devState(k)}`).join('') + ' &nbsp; <span class=badge>개발 모드</span>' : DEV_OPT.filter(devDiff).map(([k, n]) => ` &nbsp; <b>${n} ${devState(k)}</b>`).join(''));

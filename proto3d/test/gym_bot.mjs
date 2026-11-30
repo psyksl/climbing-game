@@ -8,7 +8,7 @@ import { prov, provLine, provOptLine } from './provenance.mjs';
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href);
 const { makeCourseState, courseSelect, courseStep, courseView } = await imp('course.js');
-const { buildCharacter } = await imp('rig.js'), { makeGym: makeGym0, makeGymData, rayHit } = await imp('world.js'), { makeSim } = await imp('sim.js'), { limbState, aimGrip, probeHand, probeFoot } = await imp('climb.js'), THREE = await import('three');
+const { buildCharacter } = await imp('rig.js'), { makeGym: makeGym0, makeGymData, rayHit } = await imp('world.js'), { makeSim } = await imp('sim.js'), { limbState, aimGrip, aimFoot, probeHand, probeFoot, optEffect } = await imp('climb.js'), THREE = await import('three');
 const E = process.env, CLIPS = E.MODE === 'clip' ? JSON.parse(fs.readFileSync(path.join(HERE, '../assets_local/clips.json'), 'utf8')) : null, rig = buildCharacter();
 // LIP=1(완등 뒤 벽 윗모서리로 두 손 → W로 올라서기 — 받은 동작 방식은 TOPCLIP=1과 동작 자료가 있어야 한다) · HANGAT=n(손 홀드 n번을 잡은 뒤 두 발을 떼고 매달렸다가 발을 다시 디딘다 — 기운 면의 재디딤)
 const ACTS = E.MODE === 'clip' && E.LIP === '1' && fs.existsSync(path.join(HERE, '../assets_local/gallery.json')) ? JSON.parse(fs.readFileSync(path.join(HERE, '../assets_local/gallery.json'), 'utf8')) : null;
@@ -37,10 +37,16 @@ function climbCourse(courseId, seed) {
   // 카메라: 등 뒤 3.6m·0.25rad 비스듬히(main.js의 T). 화면처럼 벽·기둥에 막히면 그 앞까지 당긴다(옆면 코스는 비스듬한 쪽이 옆 벽 속이었다)
   const cam = () => { const tg = sim.body.pos.clone().add(V3(0, 1.3, 0)), c = tg.clone().addScaledVector(t, 0.88).addScaledVector(n, 3.46).add(V3(0, 0.43, 0)), k = rayHit(world, tg, c, true); return k < 1 ? tg.lerp(c, Math.max(0.2, k - 0.05)) : c; };
   // 화면에서 겨누기: q(세계 자리)를 옆(t)·위로 흔들어 시선을 쏘고 처음 닿은 곳(쉬운 조작이면 조준 맞춤). 겨눈 곳(look)은 맞추기 전의 닿은 점
-  const aimAt = (q, hand) => { const nx = (rnd() * 2 - 1) * NOISE, ny = (rnd() * 2 - 1) * NOISE, c0 = cam(), q2 = q.clone().addScaledVector(t, nx).add(V3(0, ny, 0)), d = q2.clone().sub(c0).normalize(), far = c0.clone().addScaledVector(d, 40), k = rayHit(world, c0, far), hit = k < 1 ? c0.clone().lerp(far, k) : null;
-    if (hit) look = hit.toArray(); const g = hand && EASY && hit ? aimGrip(world, c0, d, hit, sim.climb.hands.filter(h => h.st === 'hold').map(h => h.grip)) : null; return (g ? g.p : hit) || q; };
+  const aimAt = (q, hand, fi = 0) => { const nx = (rnd() * 2 - 1) * NOISE, ny = (rnd() * 2 - 1) * NOISE, c0 = cam(), q2 = q.clone().addScaledVector(t, nx).add(V3(0, ny, 0)), d = q2.clone().sub(c0).normalize(), far = c0.clone().addScaledVector(d, 40), k = rayHit(world, c0, far), hit = k < 1 ? c0.clone().lerp(far, k) : null;
+    if (hit) look = hit.toArray(); const g = hand && EASY && hit ? aimGrip(world, c0, d, hit, sim.climb.hands.filter(h => h.st === 'hold').map(h => h.grip)) : null;
+    // 발 조준 맞춤(옵션 footSnap): 화면(main.js의 footPoint)과 같은 함수 — 벽에 붙어 있을 때만, 겹쳐 보이면 겨눈 자리 그대로
+    if (!hand && hit && sim.climb.on && optEffect(sim.opt).fsnap) { const fs = aimFoot(sim, fi, c0, d, hit), SN = res.footSnap || (res.footSnap = { 바로맞음: 0, 맞춤: 0, 맞춘거리합: 0, 여럿: 0, 없음: 0 }); if (!fs) SN.없음++; else if (fs.amb) { SN.여럿++; res.footAmb = (res.footAmb || 0) + 1; } else if (fs.exact) SN.바로맞음++; else { SN.맞춤++; SN.맞춘거리합 += fs.d; } if (fs && !fs.amb) return fs.p; }
+    return (g ? g.p : hit) || q; };
   const rec = E.REC ? [] : null;
-  const step = (k, cmd = []) => { for (let i = 0; i < k; i++) { const x = { mx: 0, mz: 0, cxSign: 1, ...(look ? { look } : {}), ...inp, cmd: i ? [] : cmd }; if (rec) rec.push(JSON.parse(JSON.stringify(x))); sim.step(x);
+  // 발이 새로 디딘 곳의 종류(직접 보낸 발·자동 발 모두 — 걸음마다 본다): 발판 · 손홀드 · 벽면(옆면에 댐) · 바닥 · 그밖(볼륨·벽 윗면)
+  const onPrev = ['', ''];
+  const footOn = () => { const F = sim.climb.on ? sim.climb.feet : null; for (let i = 0; i < 2; i++) { const f = F && F[i], k = f && f.st === 'plant' && f.box ? `${f.box.name}|${f.kind}` : ''; if (k && k !== onPrev[i]) { const b = f.box, nm = f.auto ? 'footOnAuto' : 'footOn', T = res[nm] || (res[nm] = { 발판: 0, 손홀드: 0, 벽면: 0, 바닥: 0, 그밖: 0 }); T[b.kind === 'floor' ? '바닥' : f.kind === 'smear' || b.kind === 'wall' && f.kind !== 'top' ? '벽면' : b.kind === 'foothold' ? '발판' : b.kind === 'ledge' ? '손홀드' : '그밖']++; } onPrev[i] = k; } };
+  const step = (k, cmd = []) => { for (let i = 0; i < k; i++) { const x = { mx: 0, mz: 0, cxSign: 1, ...(look ? { look } : {}), ...inp, cmd: i ? [] : cmd }; if (rec) rec.push(JSON.parse(JSON.stringify(x))); sim.step(x); footOn();
       courseStep(CG, { tick: sim.tick, on: sim.climb.on, onGround: !!sim.body.onGround, pos: sim.body.pos.toArray(), hands: sim.climb.hands.map(h => ({ st: h.st, box: h.st === 'hold' && h.edge ? h.edge.box : null })) }, 1 / 120);
       for (const e of sim.climb.events) { ev.push(e); if (e.type === 'reject') res.rejects++; if (e.type === 'slip') res.slips++; if (TRACE && !/^(try|bump|lift)$/.test(e.type)) say(`${e.type} ${e.name || ''} ${e.why || ''}`); if (e.type === 'exit') { fell = onWall && sim.body.pos.y > 0.25; } }
       if (sim.climb.on) onWall = true; const L = limbState(sim.climb), top = L.hands.every(h => h.st === 'hold' && /완등/.test(h.box) && h.box.startsWith(C.name)); topT = top ? topT + 1 / 120 : 0; if (topT > 0.5 && !after) return 'top'; if (fell && !sim.climb.on) return 'fell'; }
@@ -78,13 +84,17 @@ function climbCourse(courseId, seed) {
       { const y0 = sim.body.pos.y; let why = ''; inp = { cy: 1 }; for (let k = 0; k < WBUD && (jump || !okNow(i, q)) && !z; k++) { z = step(10); why = sim.climb.upWhy || why; } inp = {}; if (E.TRACEW) say(`  W: 몸 ${f2(y0)} → ${f2(sim.body.pos.y)}m · 벽에서 ${f2(sim.body.pos.clone().sub(V3(...C.frame.o)).dot(V3(...C.frame.n)))}m${why ? ' · 멈춘 까닭 ' + why : ''} · 미리보기 ${(probeHand(sim, i, q).why || '됨')}`); if (z) return z; z = step(30); if (z) return z; } }
     const pr = probeHand(sim, i, q); if (!jump && pr.ok && (pr.assist || 0) > 0.03) { inp = { cy: 1 }; for (let k = 0; k < 6 && (probeHand(sim, i, q).assist || 0) > 0.03 && !z; k++) z = step(10); inp = {}; if (z) return z; z = step(20); if (z) return z; }
     return ''; };
+  // 직접 보낸 발의 결과를 센다(p3d-0.17.2, GPT의 재반송 2절): 겨눈 발판 / 다른 발판 / 벽면 / 손 홀드 / 못 디딤(그때 디디고 있던 발이 남았는가)
+  const footCount = (i, f, before) => { const x = L().feet[i], FS = res.footStat || (res.footStat = { 보냄: 0, 겨눈발판: 0, 다른발판: 0, 벽면: 0, 손홀드: 0, 그밖: 0, 못디딤: 0, 못디딤_있던발유지: 0, 못디딤_있던발잃음: 0 }), bx = x.st === 'plant' ? world.boxes.find(b => b.name === x.box) : null; FS.보냄++;
+    if (x.st !== 'plant') { FS.못디딤++; if (before) FS.못디딤_있던발잃음++; } else if (x.box === f.name) FS.겨눈발판++; else if (before && x.box === before && !(bx && bx.kind === 'wall')) { FS.못디딤++; FS.못디딤_있던발유지++; } else if (bx && bx.kind === 'foothold') FS.다른발판++; else if (bx && (bx.kind === 'wall' || x.kind === 'smear')) FS.벽면++; else if (bx && bx.kind === 'ledge') FS.손홀드++; else FS.그밖++; };
   // 발 올리기: 다음 손 홀드가 닿지 않을 때, 아래쪽 발부터 코스의 발판 가운데 디딜 수 있는(미리보기 = 같은 판정) 더 높은 곳으로. 다음 손 홀드보다 1m 넘게 낮은 것만
   const stepUp = h => { const Lf = L().feet, order = [0, 1].sort((a, b) => ((Lf[a].p || [0, -9])[1]) - ((Lf[b].p || [0, -9])[1]));
     for (const i of order) { const cur = Lf[i].st === 'plant' ? Lf[i].p[1] : -1, other = Lf[1 - i].st === 'plant' ? Lf[1 - i].box : '';
       const cand = C.footholds.filter(f => f.max.y > cur + 0.05 && f.max.y < h.max.y - 0.95 && f.name !== other).map(f => ({ f, du: 0 })).filter(c => probeFoot(sim, i, footPt(c.f)).ok).sort((a, b) => b.f.max.y - a.f.max.y);
       if (TRACE && !cand.length) say(`  ${i ? '오른발' : '왼발'}(지금 ${Lf[i].box || '-'}) 올릴 발판 없음: ${C.footholds.filter(f => f.max.y > cur + 0.05 && f.max.y < h.max.y - 0.95 && f.name !== other).map(f => `${f.name} ${probeFoot(sim, i, footPt(f)).why}`).join(' / ')} · 몸 y ${f2(sim.body.pos.y)}`);
-      if (!cand.length) continue; const f = cand[0].f, p = aimAt(footPt(f), false); say(`${i ? '오른발' : '왼발'} → ${f.name}`);
+      if (!cand.length) continue; const f = cand[0].f, before = Lf[i].st === 'plant' ? Lf[i].box : '', p = aimAt(footPt(f), false, i); say(`${i ? '오른발' : '왼발'} → ${f.name}`);
       let z = step(1, [{ type: 'foot', i, p: p.toArray() }]); if (z) return z; for (let k = 0; k < 15; k++) { z = step(10); if (z) return z; const x = L().feet[i]; if (x.st === 'plant' && x.box === f.name) break; if (x.st === 'free' && k > 3) break; }
+      footCount(i, f, before);
       { const zz = pause(); if (zz) return zz; } return 'step'; }
     return ''; };
   // 시작: 시작 홀드에 두 손(홀드가 하나면 둘 다 그 홀드에 — 옆으로 6cm씩)
@@ -105,11 +115,11 @@ function climbCourse(courseId, seed) {
   if (res.ok && E.LIP === '1') lipTest();
   return fin();
   // 재디딤(p3d-0.17.1, GPT의 첫 훈련벽 "다시 디디기"): 두 손으로 잡은 채 두 발을 떼고 → 1.5초 매달림 → W·S를 0.6초씩 눌러 몸이 앞뒤로 얼마나 움직이는지 → 발판을 직접 골라 다시 디딘다(같은 판정)
-  function hangTest() { const st = () => { const x = L(), b = sim.body.pos; return { 손: x.hands.map(h => (h.st === 'hold' ? h.box : h.st)).join('/'), 발: x.feet.map(f => (f.st === 'plant' ? f.box : f.st)).join('/'), 몸높이: +b.y.toFixed(2), 벽에서: +b.clone().sub(o).dot(n).toFixed(2) }; }, H = res.hang = { 전: st() };
+  function hangTest() { const toeY = () => Math.min(...['toe.L', 'toe.R', 'foot.L', 'foot.R'].map(k => sim.rig.bones[k].getWorldPosition(V3(0, 0, 0)).y)), st = () => { const x = L(), b = sim.body.pos; return { 손: x.hands.map(h => (h.st === 'hold' ? h.box : h.st)).join('/'), 발: x.feet.map(f => (f.st === 'plant' ? f.box : f.st)).join('/'), 몸높이: +b.y.toFixed(2), 벽에서: +b.clone().sub(o).dot(n).toFixed(2), 가장낮은발끝: +toeY().toFixed(2) }; }, H = res.hang = { 전: st() };
     say(`[재디딤] 두 발을 뗌 · 전 ${JSON.stringify(H.전)}`); let zz = step(1, [{ type: 'release', limb: 'foot', i: 0 }, { type: 'release', limb: 'foot', i: 1 }]); if (!zz) zz = step(180); H.매달림 = st(); say(`  1.5초 매달림 ${JSON.stringify(H.매달림)}`); if (zz === 'fell' || !sim.climb.on) return '두 발을 떼자 떨어짐';
     for (const [nm, cy] of [['W', 1], ['S', -1]]) { let lo = 9, hi = -9, y0 = sim.body.pos.y; inp = { cy }; for (let k = 0; k < 72 && !zz; k++) { zz = step(1); const d = sim.body.pos.clone().sub(o).dot(n); lo = Math.min(lo, d); hi = Math.max(hi, d); } inp = {}; if (!zz) zz = step(60); H[nm] = { 앞뒤폭: +(hi - lo).toFixed(3), 높이변화: +(sim.body.pos.y - y0).toFixed(3), ...st() }; say(`  ${nm} 0.6초: 벽에서의 거리 폭 ${f2(hi - lo)}m · 높이 ${f2(sim.body.pos.y - y0)}m · ${JSON.stringify(st())}`); if (zz === 'fell' || !sim.climb.on) return `${nm}를 누르자 떨어짐`; }
     H.발 = []; for (const i of [0, 1]) { const cand = C.footholds.filter(f => (uOf(f.min.clone().add(f.max).multiplyScalar(0.5)) < bodyU()) === (i === 0)).sort((a, b) => b.max.y - a.max.y), tried = []; let got = '';
-      for (const f of cand) { const pr = probeFoot(sim, i, footPt(f)); if (!pr.ok) { tried.push(`${f.name} ${pr.why}`); continue; } const p = aimAt(footPt(f), false); zz = step(1, [{ type: 'foot', i, p: p.toArray() }]); for (let k = 0; k < 20 && !zz; k++) { zz = step(10); const x = L().feet[i]; if (x.st === 'plant') break; if (x.st === 'free' && k > 3) break; } const x = L().feet[i]; if (x.st === 'plant') { got = x.box; break; } tried.push(`${f.name} 보냈으나 ${x.why || '못 디딤'}`); if (zz) break; }
+      for (const f of cand) { const pr = probeFoot(sim, i, footPt(f)); if (!pr.ok) { tried.push(`${f.name} ${pr.why}`); continue; } const p = aimAt(footPt(f), false, i); zz = step(1, [{ type: 'foot', i, p: p.toArray() }]); for (let k = 0; k < 20 && !zz; k++) { zz = step(10); const x = L().feet[i]; if (x.st === 'plant') break; if (x.st === 'free' && k > 3) break; } footCount(i, f, ''); const x = L().feet[i]; if (x.st === 'plant') { got = x.box; break; } tried.push(`${f.name} 보냈으나 ${x.why || '못 디딤'}`); if (zz) break; }
       H.발.push({ 발: i ? '오른' : '왼', 디딤: got, 안된것: tried.slice(0, 5) }); say(`  ${i ? '오른발' : '왼발'} 다시 디딤: ${got || '못 디딤'}${tried.length ? ' · 안 된 것 ' + tried.slice(0, 4).join(' / ') : ''}`); if (zz === 'fell' || !sim.climb.on) return '발을 다시 디디다 떨어짐'; }
     H.후 = st(); zz = step(60); return ''; }
   // 완등 뒤 윗모서리(p3d-0.17.1, GPT의 요청 "완등 → 윗모서리 → 매달림 → W → 정상 도달 → W 재입력과 첫걸음"): 완등 홀드의 두 손을 하나씩 벽 윗모서리로(40cm 사이) 옮기고 W
