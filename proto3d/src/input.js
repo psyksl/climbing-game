@@ -50,6 +50,7 @@ const DEFAULT = [
   { id: 'reset', ctx: ['any'], keys: ['KeyR'], label: '처음 자리로' },
   // p3d-0.15.3(GPT의 0.15.2 검토 "숨긴 개발 키가 일반 플레이에서 계속 동작하는 것은 정리한다. 도움말 접힘·펼침은 접근 가능하게 남긴다" — 임시 배치): K = 조작표 접기·펼치기, F2 = 개발 모드.
   //   dev 표시가 붙은 동작(잡기 보정·자세 보조·누르기·전신 연결·벽 딛기·몸 자세·진단·뼈대·느리게·모션·동작 보기)은 개발 모드에서만 듣는다(makeInput의 active). 조작표도 개발 모드에서만 그 줄을 보인다 — 보이는 것과 듣는 것이 같다
+  { id: 'saveRec', ctx: ['any'], keys: ['Enter'], label: '기록 저장(방금 한 입력을 파일로 — 이상한 동작이 나온 직후에)' },
   { id: 'helpAll', ctx: ['any'], keys: ['KeyK'], label: '조작표 접기·펼치기' },
   { id: 'devMode', ctx: ['any'], keys: ['F2'], label: '개발 모드 켬·끔(개발 키·진단 정보)' },
   { id: 'linkPose', ctx: ['any'], keys: ['Digit9'], dev: true, label: '비교 후보: 전신 연결 켬·끔(몸의 깊이·팔 힘을 손발 접촉에서 함께 정함) · 기본 끔' },

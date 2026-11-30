@@ -191,6 +191,12 @@ export function groundAt(world, x, z, y, stepUp = 0.32, r = 0.12, ok = null) {
 }
 
 // 원기둥 몸(반지름 r, 발 y0 ~ 머리 y1)이 상자 옆면에 들어가 있으면 바깥으로 민다. 디딜 수 있는 낮은 상자(stepUp 이하)는 막지 않는다
+// 지상에서 디디고 설 수 있는 윗면(p3d-0.17.3): 벽에 붙은 홀드(손 홀드·발판)는 깊이가 WALK_DEPTH(20cm)에 못 미치면 **걸어 올라서는 면이 아니다** — 벽 상태에서 발로 디디는 것과는 다른 일이다.
+//   GPT의 훈련벽은 발판이 바닥 위 19~24cm부터 24cm 간격이라, 벽에서 내려선 몸(벽에서 13cm)이 지상의 "턱 오르기 32cm"로 발판을 계단처럼 밟고 한 걸음(1/120초)에 25~29cm씩 올라 1.02m 높이의 발판 위에 섰다
+//   (막 누르기 시험에서 찾음 — 클라이밍장은 가장 낮은 홀드가 29cm 하나뿐이라 드러나지 않았다). 볼륨·넓은 발판(깊이 24cm~)·벽 꼭대기는 그대로 선다. OLDWALKHOLD = 전처럼
+export const WALK_DEPTH = 0.20;
+export const walkable = b => !((b.kind === 'ledge' || b.kind === 'foothold') && Math.min(b.max.x - b.min.x, b.max.z - b.min.z) < WALK_DEPTH) || !!globalThis.OLDWALKHOLD;
+export function groundWalk(world, x, z, y, stepUp = 0.32, r = 0.12, ok = null) { return groundAt(world, x, z, y, stepUp, r, ok ? b => walkable(b) && ok(b) : walkable); }
 export function pushOut(world, pos, r, y0, y1, stepUp = 0.32) {
   let hitAny = null;
   for (const b of world.boxes) {

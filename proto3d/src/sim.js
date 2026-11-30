@@ -3,7 +3,7 @@
 // 다음 계산이 읽는 값(IK 결과, 발목 자리, 발끝/뒤꿈치 축, 다리가 닿는지, 엉덩이 높이)은 모두 여기서 정해진다.
 // 그리기는 이렇게 확정된 뼈 자세를 보여 주기만 하고, 계산 상태를 바꾸지 않는다.
 import * as THREE from 'three';
-import { groundAt } from './world.js';
+import { groundWalk as groundAt } from './world.js'; // 지상의 발·몸은 설 수 있는 윗면만 본다(얕은 홀드는 아니다 — world.js의 walkable)
 import { makeBody, stepBody, PHY } from './controller.js';
 import { makeMotion, stepMotion, poseProc, measure } from './motion.js';
 import { makeClipSet, makeClipState, stepClip, poseClip } from './clipmotion.js';

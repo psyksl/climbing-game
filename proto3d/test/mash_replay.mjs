@@ -1,0 +1,15 @@
+// 막 누르기 시험이 적어 둔 입력(REC=폴더의 mash_….json)을 같은 설정으로 다시 틀어 고른 구간의 걸음마다 상태를 적는다(node — 같은 과정에서 적은 것이라 그대로 재현된다).
+// 사용: REC=mash_코스_s씨앗.json WALL=벽.json [FROM=초 TO=초] [MODE=clip] [같은 스위치] node test/mash_replay.mjs
+import { prov, provLine } from './provenance.mjs';
+import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href);
+const { buildCharacter } = await imp('rig.js'), { makeGymData, makeGym } = await imp('world.js'), { makeSim } = await imp('sim.js'), THREE = await import('three');
+const E = process.env, CLIPS = E.MODE === 'clip' ? JSON.parse(fs.readFileSync(path.join(HERE, '../assets_local/clips.json'), 'utf8')) : null, rig = buildCharacter(), R = JSON.parse(fs.readFileSync(E.REC, 'utf8'));
+const world = E.WALL ? makeGymData(JSON.parse(fs.readFileSync(E.WALL, 'utf8'))) : makeGym(), sim = makeSim(rig, world, CLIPS, null), f3 = v => (+v).toFixed(3), V = () => new THREE.Vector3();
+console.log(provLine(prov())); sim.reset({ pos: R.startPos, yaw: R.startYaw }); Object.assign(sim.opt, { wallRest: false, footAssist: E.FOOT === '1', grabAssist: true, poseAssist: true, posture: 'fb', easy: true, press: true, autoBody: true, linkPose: E.LINK === '1' });
+const K0 = Math.round(+(E.FROM || 0) * 120), K1 = Math.round(+(E.TO || 9999) * 120); let logK = 0;
+// TRAP=0.1: 몸의 높이(b.pos.y)를 한 번에 그만큼 넘게 바꾸는 줄을 찾는다(속도가 아니라 자리를 직접 옮기는 줄 — 호출 자리의 줄 번호를 적는다)
+const trap = () => { const p = sim.body.pos; if (!E.TRAP || Object.getOwnPropertyDescriptor(p, 'y')?.get) return; let y = p.y; Object.defineProperty(p, 'y', { get: () => y, set: v => { if (Math.abs(v - y) > +E.TRAP && sim.tick >= K0) console.log(`      !! 몸 높이 ${f3(y)} → ${f3(v)} · ${new Error().stack.split('\n').slice(2, 5).map(l => l.trim().replace(/^at /, '').replace(/file:.*\/src\//, '')).join(' ← ')}`); y = v; }, configurable: true }); };
+for (let k = 0; k < R.inputs.length && k < K1; k++) { trap(); sim.step(R.inputs[k]); const K = sim.climb, b = sim.body;
+  if (k >= K0) { const hip = rig.bones.hips.getWorldPosition(V()); console.log(`${f3(sim.tick / 120)} 몸 ${b.pos.toArray().map(f3).join(',')} 속도 ${b.vel.toArray().map(v => v.toFixed(2)).join(',')} 돌림 ${f3(b.yaw)} 골반 ${hip.toArray().map(f3).join(',')} ${K.on ? '벽' : b.onGround ? '땅' : '공중'} · 손 ${K.hands.map((h, i) => `${h.st}${h.st === 'hold' && K.T ? ' 팔 ' + f3(h.goal.distanceTo(K.T.sh[i])) : ''}${h.slack ? ' 여유 ' + f3(h.slack) : ''}`).join(' / ')} · 발 ${K.feet.map(f => f.st + (f.box ? ':' + f.box.name.replace(/^\S+ /, '') : '')).join(' / ')} · 빼기 ${f3(K.wout || 0)} 기준−몸 ${K.ref ? K.ref.clone().sub(b.pos).toArray().map(v => v.toFixed(2)).join(',') : '-'}${E.EXTRA ? ' · ' + E.EXTRA.split(',').map(n => `${n} ${JSON.stringify(n.split('.').reduce((o, p) => (o == null ? o : o[p]), K))}`).join(' ') : ''}`); }
+  for (const e of K.log.slice(logK)) if (k >= K0 && !/^(try|bump)$/.test(e.type)) console.log(`      ${e.t.toFixed(2)} ${e.type} ${e.name || ''} ${e.why || ''}`); logK = K.log.length; }

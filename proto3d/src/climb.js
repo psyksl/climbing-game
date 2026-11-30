@@ -23,7 +23,7 @@ const TORSO = ['hips', 'spine', 'chest', 'neck', 'head', 'shoulder.L', 'shoulder
 
 export const CL = {
   MASS: 70,
-  ARM: (DIM.upperArm + DIM.foreArm) * 0.995, PALM: DIM.palm, LEG: DIM.leg * 0.999, LEG_MIN_H: 0.30,
+  ARM: (DIM.upperArm + DIM.foreArm) * 0.995, PALM: DIM.palm, LEG: DIM.leg * 0.999, LEG_MIN_H: 0.30, FLOOR_SIT: 0.42, FLOOR_STAND_V: 0.7, FLOOR_FOOT_FAR: 0.28, FLOOR_POP_V: 1.6, FLOOR_GIVEUP: 0.9,
   SNAP: 0.14, CATCH: 0.004, TRY_T: 0.30,
   // p3d-0.11.4 잡기 보정(사용자 결정 2026-11-23: "너무 심한 거리가 아니면, 반동을 주거나 했을 때 닿을 수 있어 보이는 거리는 보정해서 잡게 해 달라. 대신 어색하면 안 되고, 필요하면 다른 손발을 놓게"):
   //   팔을 다 뻗어도 ASSIST_S 안으로 모자라면 잡고, 몸이 손 쪽으로 ASSIST_V로 끌려가며 그 거리를 메운다(잡은 팔의 길이 한계에 여유 H.slack을 두었다가 줄인다).
@@ -1601,7 +1601,9 @@ function limbsStep(S, dt, only = null) {
       { const fw = V(Math.sin(S.body.yaw), 0, Math.cos(S.body.yaw)), out = (q, m, top) => { let n = null; for (const x of S.world.boxes) { if (x.kind === 'floor' || q.y >= x.max.y + top || q.y <= x.min.y - m) continue; const d = [[q.x - x.min.x + m, -1, 0, 0], [x.max.x + m - q.x, 1, 0, 0], [q.z - x.min.z + m, 0, 0, -1], [x.max.z + m - q.z, 0, 0, 1]]; if (d.some(e => e[0] <= 0)) continue; d.push([x.max.y + top - q.y, 0, 1, 0]); const o = d.sort((a, c) => a[0] - c[0])[0], k = Math.min(o[0], 0.05); n = V(o[1] * k, o[2] * k, o[3] * k); q.add(n); } return n; };
         // 발끝 점: 사람형 몸은 발이 길다(발목에서 발끝 24cm) — 그 끝으로 잰다
         for (const [off, m, top] of [[V(), 0.03, -0.02], [DIM.boxCollide ? fw.clone().multiplyScalar(DIM.toeZ - 0.01).add(V(0, -(DIM.ankleY - 0.03), 0)) : fw.clone().multiplyScalar(0.13).add(V(0, -0.05, 0)), 0.01, 0.01]]) { const q = F.a.clone().add(off), n = out(q, m, top); if (n) { F.a.add(n); F.rel.add(n); if (F.relV) { const u = n.clone().normalize(); F.relV.addScaledVector(u, -Math.min(0, F.relV.dot(u))); } } } }
-      const g = groundAt(S.world, F.a.x, F.a.z, F.a.y - DIM.ankleY + 0.04, 0, 0), g2 = groundAt(S.world, F.a.x, F.a.z, F.a.y + 0.05, 0, 0.12);
+      let g = groundAt(S.world, F.a.x, F.a.z, F.a.y - DIM.ankleY + 0.04, 0, 0); const g2 = groundAt(S.world, F.a.x, F.a.z, F.a.y + 0.05, 0, 0.12);
+      // p3d-0.17.3 바닥 받침: 고관절이 낮아 늘어뜨린 발이 처음부터 바닥 아래에 있으면 위의 찾기가 바닥을 못 본다(발 아래에 바닥이 없다) → 발이 바닥 아래 62cm까지 내려갔다. 고관절 높이에서 바닥(kind floor)만 다시 찾는다
+      if (!g.box && !globalThis.OLDFLOORSIT) { const gf = groundAt(S.world, F.a.x, F.a.z, hj.y, 0, 0, x => x.kind === 'floor'); if (gf.box && F.a.y - DIM.ankleY < gf.y) g = gf; }
       F.clear = g2.box ? Math.max(0, F.a.y - DIM.ankleY - g2.y) : 9;
       if (g.box && F.a.y - DIM.ankleY <= g.y) {
         // 닿은 발: 다리가 닿는 자리이고 몸이 올라가는 중이 아니면 디딘다. 아니면 발끝만 닿은 채 둔다(면 아래로 들어가지 않게 올려 둔다)
@@ -1611,7 +1613,9 @@ function limbsStep(S, dt, only = null) {
         //   막 떨어진 발(PLANT_HV_T 안)도 그대로 디딘다 — 서서 옆의 턱을 잡으면(D) 잡기 보정이 몸을 1~2cm 당겨 두 발이 떨어지는데, 막으면 몸이 바닥 위로 45cm 흔들려 갔다(옛 규칙은 0.03초 뒤 다시 디딤)
         //   다른 발이 이미 디뎌 있으면(매달려 흔드는 것이 아니다) 그대로 디딘다 — 그것까지 막으면 다른 벽 시험에서 모서리를 돌아오며 닿은 발이 늦게 디뎌져 몸이 10cm 더 가고 다음 손이 닿지 않아 떨어졌다
         const hvOk = globalThis.OLDPLANTV || !DIM.boxCollide || Math.hypot(S.body.vel.x, S.body.vel.z) <= CL.PLANT_HV || S.climb.feet[1 - F.i].st === 'plant' || (S.climb.tick - (F.offTick ?? -1e9)) * PHY.DT < CL.PLANT_HV_T;
-        if (hvOk && !(F.cool > 0) && !(F.userOff && F.offBox === g.box) && S.body.vel.y <= 0.05 && hj.distanceTo(G.ank) <= DIM.leg * 0.995 && hj.y - g.y >= CL.LEG_MIN_H) {
+        // 바닥이 몸을 받치고 있으면(K.floorSit) 직접 뗀 발이라도 그 바닥에 닿은 채로는 디딘다 — 딛지 않으면 몸은 바닥에 얹혀 있는데 지지가 없는 상태로 남는다
+        const sitOn = S.climb.floorSit && g.box.kind === 'floor';
+        if (hvOk && !(F.cool > 0) && (!(F.userOff && F.offBox === g.box) || sitOn) && S.body.vel.y <= 0.05 && hj.distanceTo(G.ank) <= DIM.leg * 0.995 && hj.y - g.y >= CL.LEG_MIN_H) {
           Object.assign(F, { st: 'plant', kind: 'top', box: g.box, patch: patchOf(p, fwd, g.box), auto: true, load: 0, why: '' });
           F.p.copy(p); F.ball.copy(G.ball); F.ank.copy(G.ank); F.a.copy(G.ank); F.q.copy(q); F.n.copy(UP);
           note(S, 'step', 'foot', F.i, '닿아서 디딤', { box: g.box.name, auto: true });
@@ -1655,6 +1659,8 @@ function exit(S, standing, g) {
   b.onGround = standing; b.airT = 0; b.landImpact = 0; b.tuck = 0; b.r = 0.04; b.noTuck = true;
   // 꼭대기 올라서기(p3d-0.17.0)로 윗면에 올라앉아 넘어온 몸은 웅크린 자세에서 일어선다(지상 자세의 웅크림 값을 1에서 시작 — 0.3초쯤에 걸쳐 풀린다)
   if (K.mtEnd !== undefined && K.tick - K.mtEnd < 90) { b.crouchK = 1; K.out.T = 0.55; K.mtEnd = undefined; }
+  // p3d-0.17.3: 바닥에 낮게 앉은 채(몸의 자리가 바닥보다 FLOOR_SIT쯤 아래) 손을 놓으면 선 자세로 한 걸음에 바뀌지 않고 웅크린 자세에서 일어선다(OLDFLOORSIT = 전처럼)
+  if (standing && !globalThis.OLDFLOORSIT && b.pos.y < g.y - 0.12 && !(b.crouchK > 0.5)) { b.crouchK = Math.min(1, (g.y - b.pos.y) / 0.35); K.out.T = 0.55; }
   if (standing) { b.ground = g.y; b.pos.y = g.y; b.vel.y = 0; } else b.events.push({ type: 'walkoff', t: b.t });
   note(S, 'exit', null, 0, standing ? '손을 놓고 섬' : '손을 놓고 떨어짐', { vel: b.vel.toArray(), standing });
 }
@@ -1735,7 +1741,10 @@ function collide(S, T) {
   //   (오르는 중간 상태의 높은 발 — 분홍 발3: 한 걸음에 20.3cm · 분홍 3: 14.7cm, 그 걸음에 디디고 있던 다른 발이 "다리가 닿는 범위를 벗어남"). 홀드는 앉는 면이 아니다 — 골반과 홀드의 겹침은 collide가, 디딘 다리의 접힘은 footNeedH가 본다.
   //   옆 높은 발을 켜면 바닥과 볼륨(kind floor·block — 올라설 수 있는 윗면)만 본다. OLDSIDEHIP = 켜도 전처럼
   //   p3d-0.17.0: 꼭대기 올라서기로 방금 올라앉은 윗면(K.mtBox, 0.75초 동안)도 본다 — 넘겨 올라앉은 몸은 이 규칙이 윗면 위에 받친다(옆 높은 발을 켠 채 손 사이 70cm로 벽 꼭대기에서 손을 뗀 뒤 4.5m·12m에서 떨어졌다: 9 가운데 6)
-  { const sideHip = optEffect(S.opt).side && !globalThis.OLDSIDEHIP, g = groundAt(S.world, b.pos.x, b.pos.z, b.pos.y + DIM.hipY, 0, 0.1, sideHip ? x => x.kind === 'floor' || x.kind === 'block' || (x === K.mtBox && K.mtEnd !== undefined && K.tick - K.mtEnd < 90) : null); if (g.box && b.pos.y + DIM.hipY - 0.22 < g.y) { b.pos.y = g.y + 0.22 - DIM.hipY; if (b.vel.y < 0) b.vel.y = 0; } }
+  { const sideHip = optEffect(S.opt).side && !globalThis.OLDSIDEHIP, g = groundAt(S.world, b.pos.x, b.pos.z, b.pos.y + DIM.hipY, 0, 0.1, sideHip ? x => x.kind === 'floor' || x.kind === 'block' || (x === K.mtBox && K.mtEnd !== undefined && K.tick - K.mtEnd < 90) : null);     // p3d-0.17.3 바닥 받침(OLDFLOORSIT = 전처럼): 바닥(kind floor) 위에서는 22cm가 아니라 FLOOR_SIT까지만 내려간다 — 22cm는 다리가 들어갈 수 없는 높이라 정강이가 바닥에 묻혔고(사용자 영상 C 00:37.8), 그 높이에서는 닿은 발이 디뎌지지도 않았다(LEG_MIN_H 30cm).
+    //   K.floorSit = 이 걸음에 바닥이 몸을 받쳤다(닿은 발을 디디게 하고, 저절로 내려온 몸을 일으키는 데 쓴다)
+    const sit = g.box && g.box.kind === 'floor' && !globalThis.OLDFLOORSIT ? CL.FLOOR_SIT : 0.22; K.floorSit = false;
+    if (g.box && b.pos.y + DIM.hipY - sit < g.y) { b.pos.y = g.y + sit - DIM.hipY; if (b.vel.y < 0) b.vel.y = 0; if (sit !== 0.22) { K.floorSit = true; K.floorY = g.y; } } }
 }
 
 // 힘 나누기: 원하는 힘(Fd)에 가장 가깝고, 무게중심 둘레의 돌림힘이 가장 작게 남도록 접촉마다 힘을 정한다(한 접촉씩 번갈아 푼다).
@@ -2066,7 +2075,11 @@ export function stepClimb(S, inp, dt) {
     let TL = T; T = Math.max(T, K.clearNeed || 0);
     if (!poseAssistOn(S) || !held.length) T = 0; else T = Math.min(T, (K.wout || 0) + outRoom(S));
     // 무릎 자리(p3d-0.16.4, 옵션 kneeRoom): 디딘 무릎이 바라는 각으로 굽을 자리만큼 — 가장 큰 거리만 KNEE_OUT_MAX로 넓히고 잡은 손의 한계(outRoom)는 같다. 골반 몫(TL)에도 넣는다
-    kneeRoomTick(S, held, planted, dt, inp); if (kneeRoomOn(S) && held.length && (K.kneeOut || 0) > T) { const tk = Math.min(K.kneeOut, (K.wout || 0) + outRoom(S, globalThis.KNEE_OUT_MAX ?? CL.KNEE_OUT_MAX)); if (tk > T) { T = tk; TL = Math.max(TL, tk); } }
+    kneeRoomTick(S, held, planted, dt, inp);
+    // p3d-0.17.3(막 누르기 시험에서 찾음): 무릎 자리가 기다리던 손·발 명령을 여기서 다시 내면(kneePendTick) 그 손은 이 걸음에 떠나는데, 걸음 처음에 만든 "잡은 손" 목록에는 남아 있었다 →
+    //   아래의 팔 길이 구속이 **떠난 손의 새 목표**를 잡은 자리로 보고 몸을 그쪽으로 한 걸음에 27~35cm 당겼다(골반이 한 걸음에 36cm — 그 걸음에 디딘 발도 "다리가 닿는 범위를 벗어남"). 떠난 손·발을 목록에서 뺀다. OLDHELDSTALE = 전처럼
+    if (!globalThis.OLDHELDSTALE) { for (let j = held.length - 1; j >= 0; j--) if (held[j].st !== 'hold') held.splice(j, 1); for (let j = planted.length - 1; j >= 0; j--) if (planted[j].st !== 'plant') planted.splice(j, 1); }
+    if (kneeRoomOn(S) && held.length && (K.kneeOut || 0) > T) { const tk = Math.min(K.kneeOut, (K.wout || 0) + outRoom(S, globalThis.KNEE_OUT_MAX ?? CL.KNEE_OUT_MAX)); if (tk > T) { T = tk; TL = Math.max(TL, tk); } }
     if (held.length && ((K.use && K.use.out > 0) || (K.um && K.um.out))) T = Math.max(T, (K.use ? K.use.out || 0 : 0) + (K.um ? K.um.out : 0)); // 수동 키의 몫은 청한 값에 더한다(T에 더하면 턱을 비켜 가려는 몫 clearNeed = 지금 값 + 모자람과 맞물려 끝없이 커졌다 — 브라우저 키 시험에서 1.1m) // 몸 쓰기(p3d-0.16.0)가 청한 몸 빼기(절대값): 판정을 거쳐 청한 값이라 OUT_MAX로 묶지 않는다
     K.woutT = T; K.wout = (K.wout || 0) + clamp(T - (K.wout || 0), -CL.OUT_V * dt, CL.OUT_V * dt);
     K.woutL = Math.min(K.wout, (K.woutL || 0) + clamp(Math.min(TL, T) - (K.woutL || 0), -CL.OUT_V * dt, CL.OUT_V * dt)); }
@@ -2137,6 +2150,16 @@ export function stepClimb(S, inp, dt) {
   //   (해 보고 뺀 것: "앞 걸음의 기준 자리 아래로는 내리지 않는다" — 재 본 장면에서 결과가 같았고, 이미 잰 회귀·봇 기준을 다시 재야 해서 넣지 않았다)
   if (!((inp.cy || 0) > 0) || K.push) K.wY0 = null; else if (K.wY0 === null || K.wY0 === undefined) K.wY0 = K.ref.y;
   if (!K.push) K.ref.y += (inp.cy || 0) * Math.min(upV, upLim) * dt;
+  // p3d-0.17.3 바닥 받침: 두 발(또는 디딘 발 모두)이 바닥을 디딘 채 몸이 선 높이보다 낮게 내려와 있고, 그것이 S로 내린 것이 아니면(K.lowByS) 선 높이까지 일어선다(초속 FLOOR_STAND_V).
+  //   떨어지다 낮은 홀드를 한 손으로 잡은 몸이 바닥에 주저앉은 채 머물렀다(사용자 영상 C 00:38.8–41.5 — W도 '힘 부족'). 잡은 손이 따라오지 못하면 그 손은 평소의 판정(닿지 않음·당기는 방향)으로 풀린다. OLDFLOORSIT = 전처럼
+  { const onFloor = planted.length && planted.every(f => f.box && f.box.kind === 'floor'); if ((inp.cy || 0) < 0 && onFloor) K.lowByS = true; if (!onFloor || b.pos.y >= (K.floorY ?? 0) - 0.03) { if (!onFloor || (inp.cy || 0) >= 0) K.lowByS = K.lowByS && onFloor && b.pos.y < (K.floorY ?? 0) - 0.03; }
+    if (onFloor) K.floorY = planted[0].box.max.y;
+    if (!globalThis.OLDFLOORSIT && onFloor && !K.lowByS && !K.push && !K.mt && !(inp.cy || 0) && b.pos.y < K.floorY - 0.03) K.ref.y = Math.min(K.floorY, Math.max(K.ref.y, b.pos.y) + CL.FLOOR_STAND_V * dt);
+    // 일어서려는데(저절로 또는 W) FLOOR_GIVEUP초 동안 오르지 못하면 잡은 손을 놓고 바닥에 선다 — 기운 벽 바로 아래처럼 선 키의 자리가 벽 속이면 잡은 채로는 일어설 수 없다(막 누르기 시험: 오버행 아래에서 한 손을 잡고 주저앉은 채 W가 듣지 않음).
+    //   끼인 자세로 남기지 않는 마지막 길이다(그 손은 놓친다 — 기록에 까닭을 남긴다). S로 일부러 낮춘 몸은 W를 누를 때만 센다
+    const lowF = onFloor && b.pos.y < K.floorY - 0.08, want = lowF && !K.push && !K.mt && ((inp.cy || 0) > 0 || (!(inp.cy || 0) && !K.lowByS));
+    K.sitT = want && b.vel.y < 0.05 ? (K.sitT || 0) + dt : Math.max(0, (K.sitT || 0) - 2 * dt);
+    if (!globalThis.OLDFLOORSIT && K.sitT > CL.FLOOR_GIVEUP && !K.feet.some(f => f.st === 'move')) { K.sitT = 0; for (const h of K.hands) if (h.st !== 'free') releaseHand(S, h.i, '바닥에서 일어서며 놓음'); } }
   if (!K.push && upLim < 9 && (inp.cy || 0) > 0) K.ref.y = Math.min(K.ref.y, Math.max(b.pos.y + upLim * 0.12, globalThis.OLDWSINK ? -9 : Math.min(K.wY0 ?? -9, K.ref.y)));
   // 전신 자세 풀이(p3d-0.11.0, 임시 — 조작에 닿는 것이라 기획 확인 대상): 발이 받치지 않는 매달림에서 위·아래 입력이 없으면 팔이 거의 펴질 때까지(96%) 몸이 천천히 가라앉는다(쉬는 매달림은 팔을 편다).
   //   0.10.x까지는 뛰어 잡은 높이에 팔을 굽힌 채 끝없이 머물렀다(피로가 없어서). 당겨 올라간 채 다른 손을 보내려면 W를 누르고 있어야 한다. 끄기: S.opt.hangSink = false
@@ -2257,12 +2280,13 @@ export function stepClimb(S, inp, dt) {
   for (let round = 0; round < 2; round++) {
     for (let it = 0; it < 4; it++) for (const h of held) {
       const d = h.goal.clone().sub(T.sh[h.i].clone().add(b.pos).sub(p0)), L = d.length(), AL = CL.ARM + (h.slack || 0);
-      if (L <= AL) continue;
+      if (L <= AL || (h.st !== 'hold' && !globalThis.OLDHELDSTALE)) continue;
       const u = d.multiplyScalar(1 / L); b.pos.addScaledVector(u, L - AL); const vn = b.vel.dot(u); if (vn < 0) { b.vel.addScaledVector(u, -vn); armDv -= vn; }
       if (!lim.includes(h)) lim.push(h);
     }
     // 디딘 다리는 끝까지 접힌 것보다 더 접히지 않는다
-    for (const f of planted) if (f.kind === 'top') { const hy = T.hj[f.i].y + b.pos.y - p0.y, need = footNeedH(S, T.hj[f.i], f.p); if (hy - f.p.y < need) { b.pos.y += need - (hy - f.p.y); if (b.vel.y < 0) b.vel.y = 0; } }
+    // p3d-0.17.3 바닥 받침: 바닥을 디딘 발 위로 모자란 높이는 한 걸음에 다 올리지 않고 초속 FLOOR_POP_V로 올린다 — 웅크린 채 내려서다 곧바로 다시 잡으면(서서 잡음) 골반이 한 걸음에 14~22cm 튀었다(막 누르기 시험). 발판·홀드를 디딘 발은 전과 같다. OLDFLOORSIT = 전처럼
+    for (const f of planted) if (f.kind === 'top') { const hy = T.hj[f.i].y + b.pos.y - p0.y, need = footNeedH(S, T.hj[f.i], f.p); if (hy - f.p.y < need) { const d = need - (hy - f.p.y); b.pos.y += f.box && f.box.kind === 'floor' && !globalThis.OLDFLOORSIT ? Math.min(d, CL.FLOOR_POP_V * dt) : d; if (b.vel.y < 0) b.vel.y = 0; } }
     collide(S, torso(b, K));
   }
   for (let it = 0; it < 4; it++) for (const h of held) { const d = h.goal.clone().sub(T.sh[h.i].clone().add(b.pos).sub(p0)), L = d.length(), AL = CL.ARM + (h.slack || 0); if (L > AL) b.pos.addScaledVector(d.multiplyScalar(1 / L), L - AL); }
@@ -2360,6 +2384,7 @@ export function stepClimb(S, inp, dt) {
   limbsStep(S, dt);
   if (S.opt && S.opt.footAssist && !K.mt) assistFeet(S, dt); // 꼭대기 올라서기 중에는 발 보조가 나서지 않는다(올라서기가 제 발을 올린다 — 발 보조가 아래 홀드에 발을 다시 디뎌 몸을 붙잡았다)
   if (S.opt && S.opt.wallRest) restFeet(S, dt);
+  if (!globalThis.OLDFLOORSIT && !K.mt) floorFeet(S, dt, inp);
   // 기준 자리는 실제 자리에서 멀어지지 않는다(버티지 못해 처지면 따라 내려간다)
   const e = K.ref.clone().sub(b.pos); if (e.length() > CL.REF_LAG) K.ref.copy(b.pos).addScaledVector(e.normalize(), CL.REF_LAG);
   // 누르는 방향이 없으면 기준 자리는 실제 자리로 천천히 돌아온다(닿지 못한 목표를 향해 계속 힘을 주고 있지 않게. 그 자리에서 버티는 힘은 그대로다)
@@ -2411,6 +2436,20 @@ function assistFeet(S, dt) {
     if (best) { command(S, { type: 'foot', i: F.i, p: best.p.toArray(), auto: true }); K.assistT = CL.ASSIST_T; return; }
   }
 }
+
+// ── 바닥에 내려앉은 몸의 발(p3d-0.17.3 바닥 받침) ──
+// 벽에 붙은 채 몸이 바닥 가까이 내려와 있고(선 높이보다 5cm 넘게 낮다) 일어서려는 중이면(바닥이 몸을 받치고 있음 · W · 저절로 내려온 몸의 자동 일어서기), 발을 제 고관절 아래의 바닥으로 모은다 — 한 번에 한 발, 직접 보낼 때와 같은 명령·판정.
+//   놓인 발, 그리고 바닥을 디뎠지만 제 고관절 아래에서 FLOOR_FOOT_FAR 넘게 벗어난 발만 옮긴다(발판을 디딘 발은 건드리지 않는다). 다리가 몸 아래에 없으면 다리 힘이 비스듬해 몸을 들지 못한다(W가 '힘 부족'으로 멈췄다).
+function floorFeet(S, dt, inp) { const K = S.climb, b = S.body; K.floorFeetT = Math.max(0, (K.floorFeetT || 0) - dt);
+  if (K.floorY === undefined || !K.T || K.floorFeetT > 0 || K.push || K.feet.some(f => f.st === 'move') || b.vel.length() > 0.8 || !K.hands.some(h => h.st === 'hold')) return; // 잡은 손이 없으면 나서지 않는다(지상으로 넘어가는 판정이 발의 이동을 기다린다)
+  const onF = K.feet.filter(f => f.st === 'plant'), floorOnly = onF.every(f => f.box && f.box.kind === 'floor');
+  if (!(b.pos.y < K.floorY - 0.05 && floorOnly && (K.floorSit || (inp.cy || 0) > 0 || (onF.length && !K.lowByS)))) return;
+  const fwd = V(Math.sin(b.yaw), 0, Math.cos(b.yaw)), left = V(Math.cos(b.yaw), 0, -Math.sin(b.yaw));
+  for (const F of K.feet) { if (F.st === 'free' && F.cool > 0) continue; const hj = K.T.hj[F.i];
+    for (const [lat, fw] of [[0.06, 0.04], [0.12, 0], [0.06, -0.08], [0.16, -0.06]]) { const p = V(hj.x, K.floorY, hj.z).addScaledVector(left, (F.i ? -1 : 1) * lat).addScaledVector(fwd, fw);
+      if (F.st === 'plant' && Math.hypot(F.p.x - p.x, F.p.z - p.z) < CL.FLOOR_FOOT_FAR) break;
+      const g = groundAt(S.world, p.x, p.z, K.floorY + 0.05, 0, 0); if (!g.box || g.box.kind !== 'floor' || !probeFoot(S, F.i, p).ok) continue;
+      F.userOff = false; F.offBox = null; command(S, { type: 'foot', i: F.i, p: p.toArray(), auto: true }); K.floorFeetT = 0.3; note(S, 'floor', 'foot', F.i, '바닥에서 발을 몸 아래로'); return; } } }
 
 // ── 벽 딛기(p3d-0.8.0, 임시·옵션): 손으로 매달려 있고 놓인 발이 있으면 그 발을 앞의 벽면에 댄다 ──
 // 사람은 두 손으로 매달리면 발로 벽을 디디고 무릎을 접어 윗몸을 벽에서 뺀다(품질 검토 11절: 캡처 비교). 우리 몸은 발을 늘어뜨린 판자였다.
@@ -2621,7 +2660,9 @@ export function outBlend(S, dt) {
   B.hips.position.set(hip.x - S.rig.root.position.x, hip.y, hip.z - S.rig.root.position.z);
   S.rig.list.forEach((x, i) => { x.quaternion.copy(O.q[i].clone().slerp(x.quaternion, /Arm|hand|shoulder/.test(x.name) ? kA : k)); });
   B.hips.updateMatrixWorld(true);
-  if (O.t >= 0.5) K.out = null;
+  // p3d-0.17.3: 벽 자세의 다리(접혀 있다)와 선 자세를 관절로 섞는 동안 발끝이 바닥 아래로 4~11cm 내려갔다(막 누르기 시험 — 60번 가운데 49번, 옛 판에도 있던 일). 땅에 서 있으면 가장 낮은 발 뼈가 바닥(뼈의 선 높이 2cm)에 닿는 만큼 골반을 올린다(자세만 — 몸의 자리·접촉은 그대로). OLDFLOORSIT = 전처럼
+  if (S.body.onGround && !globalThis.OLDFLOORSIT) { let low = 9; for (const n of ['toe.L', 'toe.R', 'foot.L', 'foot.R']) low = Math.min(low, worldPos(B[n]).y - (n[0] === 't' ? 0.02 : 0.05)); const d = S.body.ground - low; if (d > 0) { B.hips.position.y += d; B.hips.updateMatrixWorld(true); } }
+  if (O.t >= Math.max(0.5, globalThis.OLDFLOORSIT ? 0 : O.T || 0)) K.out = null;
 }
 // 지상 자세의 윗몸이 벽·턱 속으로 들어가지 않게 한다(p3d-0.8.0): 벽 바로 앞에 내려서 웅크리면 앞으로 숙인 가슴·머리가 벽을 뚫었다(벽에서 놓고 떨어질 때마다).
 // 머리·가슴이 들어간 만큼 척추를 뒤로 세운다(가장 얕은 수평 방향으로). 세우는 각도는 정해진 빠르기로만 바뀐다(튀지 않게). 몸의 자리·속도·접촉은 건드리지 않는다(자세만)

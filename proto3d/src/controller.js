@@ -1,7 +1,7 @@
 // 지상 이동 물리(W1). 이동·점프·착지는 입력과 이 물리가 정한다. 애니메이션은 몸을 옮기지 않는다(제자리 모션 + 발 고정).
 // 단위 m·s. 고정 간격 1/120초. 점프 속도는 사람의 제자리 점프(무게중심 0.2~0.5m 상승) 범위로 둔다.
 import * as THREE from 'three';
-import { groundAt, pushOut } from './world.js';
+import { groundWalk as groundAt, pushOut } from './world.js';
 
 export const PHY = {
   DT: 1 / 120, G: 9.81, R: 0.26, HEIGHT: 1.75, STEP_UP: 0.32,

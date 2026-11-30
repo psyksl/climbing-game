@@ -16,7 +16,7 @@ import GALLERY from 'gallery-data'; // 동작 보기용 자료(받은 동작 전
 import { poseRaw } from './clipmotion.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.17.2';
+export const VERSION = 'p3d-0.17.3';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 const params = new URLSearchParams(globalThis.P3D_PROFILE || ''); for (const [k, v] of new URLSearchParams(location.search)) params.set(k, v);
@@ -101,7 +101,11 @@ const OLDRISE_URL = /[?&]oldrise\b/.test(location.search); if (OLDRISE_URL) glob
 const FOOTX = /[?&]footx\b/.test(location.search); if (FOOTX) setKeys('footMod', ['KeyX'], false);
 const saveOpt = () => { if (MANUAL) return; const o = { ...OPT }; for (const k of URLK) { if (k in SAVED0) o[k] = SAVED0[k]; else delete o[k]; } try { localStorage.setItem('p3dOpt_v1', JSON.stringify(o)); } catch (e) { return; } };
 // 계산이 읽는 설정은 이 한곳에서만 옮긴다(p3d-0.15.3: 다섯 군데에 흩어져 있어 새 설정을 빠뜨리기 쉬웠다)
-function syncOpt() { for (const k of ['footAssist', 'grabAssist', 'poseAssist', 'easy', 'autoBody', 'keepHold', 'press', 'linkPose', 'planReach', 'autoGuard', 'wClear', 'handDry', 'bodyPass', 'highStep', 'softGrip', 'bodyUse', 'bodyKeys', 'sideStep', 'pickBack', 'kneeRoom', 'hipOver', 'topOut', 'topClip', 'footHolds', 'footSnap', 'wallRest']) sim.opt[k] = OPT[k]; sim.climb.oldPose = OPT.oldPose; DIAG = !!(OPT.dev && DIAG); input.setDev(OPT.dev); }
+// 플레이 기록의 그릇(아래 physStep 옆에 설명) — syncOpt가 먼저 읽으므로 여기 둔다
+const PLAY = { segs: [], cur: null, KEEP: 4, MAX: 120 * 900, TRACE_N: 120 * 90 };
+const playOpt = () => JSON.stringify(OPT);
+function syncOpt() { if (PLAY.cur) { const js = playOpt(); if (js !== PLAY.cur.optS) { PLAY.cur.optS = js; PLAY.cur.optEv.push({ k: sim.tick, opt: JSON.parse(js) }); } }
+  for (const k of ['footAssist', 'grabAssist', 'poseAssist', 'easy', 'autoBody', 'keepHold', 'press', 'linkPose', 'planReach', 'autoGuard', 'wClear', 'handDry', 'bodyPass', 'highStep', 'softGrip', 'bodyUse', 'bodyKeys', 'sideStep', 'pickBack', 'kneeRoom', 'hipOver', 'topOut', 'topClip', 'footHolds', 'footSnap', 'wallRest']) sim.opt[k] = OPT[k]; sim.climb.oldPose = OPT.oldPose; DIAG = !!(OPT.dev && DIAG); input.setDev(OPT.dev); }
 syncOpt();
 // 열 때 실제로 적용된 설정을 한 번 적는다(p3d-0.15.8, GPT: 예전 저장값에 새 기본이 묻히지 않는지 확인할 수 있게). 계산이 읽는 값(sim.effect) 그대로
 try { console.info('[p3d 설정] ' + VERSION + ' ' + JSON.stringify({ ...sim.effect(), 발_보조: !!OPT.footAssist, 손_조작: OPT.handMode, 저장값을_따른_항목: Object.keys(SAVED0).filter(k => !/Set$/.test(k)), 주소로_정한_항목: [...URLK] })); } catch (e) { /* 기록만 */ }
@@ -209,8 +213,25 @@ addEventListener('blur', () => { lostFocus = 'blur'; }); document.addEventListen
 document.documentElement.addEventListener('mouseleave', () => { lostFocus = 'mouseleave'; });
 // 입력 기록(p3d-0.15.2, 시험·영상용): 실제 키·마우스로 넣은 입력을 계산 걸음마다(계산에 넘어간 그대로) 적어 두었다가, 같은 입력을 멈춘 화면에서 한 걸음씩 다시 틀어 영상으로 찍는다(__p3.recStart / recStop)
 let REC = null;
-function physStep(inp) { const c = pending.splice(0), x = c.length ? { ...inp, cmd: (inp.cmd || []).concat(c) } : inp; if (REC) REC.push(JSON.parse(JSON.stringify(x))); sim.step(x); }
-function reset(o) { sim.reset(o || world.spawn); courseReset(gym, sim.tick); syncOpt(); body = sim.body; pending.length = 0; aim.pick[0] = aim.pick[1] = false; aim.held[0] = aim.held[1] = null; }
+// 플레이 기록(p3d-0.17.3, 사용자 녹화만으로는 입력 순서를 알 수 없었다 — GPT의 통합 전달문): 화면에서 놀 때 늘, 마지막으로 처음 자리에 선 때(열기·T·R)부터의 입력을 계산 걸음마다(계산에 넘어간 그대로) 담아 둔다.
+//   Enter(임시 키)를 누르면 파일로 내려받는다 → 같은 파일(같은 빌드·같은 벽)에서 test/play_replay.mjs가 한 걸음씩 다시 튼다. 기록은 읽기만 한다(계산에 넣는 것이 없다).
+//   구간(seg) = 처음 자리에 선 때의 자리·옵션 + 입력(같은 입력이 이어지면 [횟수, 글]) + 옵션이 바뀐 걸음 + 걸음마다의 상태 요약(마지막 TRACE_N걸음 — 다시 튼 것이 같은지 견주고, 다시 틀지 못해도 무슨 일이 있었는지 읽는다)
+function playSeg(why, o) { const g = { why, wall: Date.now(), reset: o ? { pos: [...o.pos], yaw: o.yaw ?? 0 } : null, opt: JSON.parse(playOpt()), optEv: [], mode: sim.useClip ? 'clip' : 'proc', inputs: [], n: 0, cut: false, trace: [], optS: playOpt() }; PLAY.segs.push(g); PLAY.cur = g; while (PLAY.segs.length > PLAY.KEEP) PLAY.segs.shift(); }
+function playStep(x) { const g = PLAY.cur; if (!g) return; if (g.n >= PLAY.MAX) { g.cut = true; return; }
+  const js = JSON.stringify(x), L = g.inputs[g.inputs.length - 1]; if (L && L[1] === js) L[0]++; else g.inputs.push([1, js]); g.n++; }
+function playTrace() { const g = PLAY.cur; if (!g || g.cut) return; const K = sim.climb, b = sim.body, r = v => Math.round(v * 1e6) / 1e6;
+  g.trace.push([sim.tick, r(b.pos.x), r(b.pos.y), r(b.pos.z), r(b.vel.x), r(b.vel.y), r(b.vel.z), K.on ? 1 : 0, b.onGround ? 1 : 0, ...K.hands.flatMap(h => [h.st, h.st !== 'free' && h.edge ? h.edge.box.name : '']), ...K.feet.flatMap(f => [f.st, f.st !== 'free' && f.box ? f.box.name : '', f.kind || '']), K.act ? K.act.kind || 'act' : '']);
+  if (g.trace.length > PLAY.TRACE_N * 2) g.trace = g.trace.slice(-PLAY.TRACE_N); }
+function playSave() { const wallS = WALLDATA ? JSON.stringify(WALLDATA) : '', hash = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };
+  const d = new Date(), z = n => String(n).padStart(2, '0'), stamp = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`;
+  const out = { kind: 'p3d-play', version: VERSION, clipBuild: !!sim.clipSet, profile: globalThis.P3D_PROFILE || '', search: location.search, sw: SW_URL, world: WALLDATA ? `벽 자료 ${hash(wallS)}` : WNAME || 'gym', saved: stamp, view: [innerWidth, innerHeight], ua: navigator.userAgent,
+    segs: PLAY.segs.map(g => ({ why: g.why, reset: g.reset, opt: g.opt, optEv: g.optEv, mode: g.mode, steps: g.n, cut: g.cut, inputs: g.inputs, trace: g.trace.slice(-PLAY.TRACE_N) })),
+    end: { tick: sim.tick, limb: limbState(sim.climb), log: sim.climb.log.slice(-800).map(e => ({ k: e.k, t: e.t, type: e.type, limb: e.limb, i: e.i, name: e.name, why: e.why, cause: e.cause })) } };
+  const name = `climb_record_${VERSION}_${stamp}.json`, a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  toast(`기록을 저장했어요: ${name} (내려받기 폴더) — 이상한 동작이 나온 직후에 눌러 이 파일을 보내 주세요`); return name; }
+function physStep(inp) { const c = pending.splice(0), x = c.length ? { ...inp, cmd: (inp.cmd || []).concat(c) } : inp; if (REC) REC.push(JSON.parse(JSON.stringify(x))); playStep(x); sim.step(x); playTrace(); }
+function reset(o) { sim.reset(o || world.spawn); courseReset(gym, sim.tick); syncOpt(); body = sim.body; pending.length = 0; aim.pick[0] = aim.pick[1] = false; aim.held[0] = aim.held[1] = null; playSeg('reset', o || world.spawn || null); }
+playSeg('load', null);
 
 const CAM = { AIR_BOX: 0.9, WALL_DEAD: 0.12, WALL_RATE: 2.5, LAND_T: 0.8 }, lerpN = (a, b, t) => a + (b - a) * t;
 function updateCamera(dt) {
@@ -257,6 +278,9 @@ const gymLine = () => { if (!world.gym) return ''; const v = courseView(gym), C 
 const hud = document.createElement('div'); hud.id = 'hud'; document.body.appendChild(hud);
 const banner = document.createElement('div'); banner.id = 'banner'; document.body.appendChild(banner); // 영상용 장면 이름(시험이 정한다)
 const help = document.createElement('div'); help.id = 'help'; document.body.appendChild(help);
+// 잠깐 뜨는 알림(기록 저장 등 — 문구·모양 임시)
+const toastEl = document.createElement('div'); toastEl.id = 'toast'; toastEl.style.cssText = 'display:none;position:fixed;left:50%;top:64px;transform:translateX(-50%);max-width:80vw;background:rgba(28,35,29,.92);color:#f3ecd6;padding:8px 16px;border-radius:8px;font:15px/1.5 sans-serif;z-index:60'; document.body.appendChild(toastEl);
+let toastT = 0; function toast(t, sec = 6) { toastEl.textContent = t; toastEl.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { toastEl.style.display = 'none'; }, sec * 1000); }
 const CTX_KO = { ground: '지상 조작', wall: '벽 등반', view: '시점 보기(조작 멈춤)', gallery: '동작 시연', any: '언제나' };
 let helpFor = '';
 // 조작 안내(임시 배치): 평소에는 지금 문맥에서 쓰는 키만 보인다. 개발·시험용 키와 다른 문맥의 키는 "조작표 모두 보기"로 편다
@@ -408,6 +432,7 @@ function frame(now) {
   if (input.wasPressed('diag')) { OPT.diag = !OPT.diag; syncOpt(); saveOpt(); }
   // 실험 비교(p3d-0.9.0): 몸통 자세의 층을 끄면 0.8.8의 몸통·무릎·발의 길 그대로다. 붙은 손발은 건드리지 않는다(골반과 무릎이 스프링으로 옮겨 간다)
   if (input.wasPressed('poseMode')) { POSTURE = POSTURE === 'fb' ? 'rule' : 'fb'; applyPosture(); }
+  if (input.wasPressed('saveRec')) playSave();
   if (input.wasPressed('helpAll')) { OPT.helpFold = !OPT.helpFold; OPT.helpFoldSet = true; saveOpt(); }
   if (input.wasPressed('devMode')) { OPT.dev = !OPT.dev; syncOpt(); saveOpt(); }
   if (input.wasPressed('linkPose')) { OPT.linkPose = !OPT.linkPose; OPT.linkPoseSet = true; userSet('linkPose'); syncOpt(); saveOpt(); }
@@ -479,6 +504,7 @@ window.__p3 = {
   bodyUse: () => ({ ub: sim.climb.ub ? { ...sim.climb.ub } : null, use: sim.climb.use ? { ...sim.climb.use } : null, um: sim.climb.um ? { ...sim.climb.um } : null, wout: sim.climb.wout || 0, outF: sim.climb.outF || 0 }),
   climb: () => ({ ...limbState(sim.climb), stats: { ...sim.climb.stats }, lean: { ...sim.climb.lean }, yaw: body.yaw, plan: sim.climb.planLast || null }), climbLog: () => sim.climb.log.slice(), CL,
   cmd: c => { pending.push(c); },
+  playSave: () => playSave(), playSegs: () => PLAY.segs.map(g => ({ why: g.why, steps: g.n, runs: g.inputs.length, trace: g.trace.length, optEv: g.optEv.length })), playData: () => JSON.parse(JSON.stringify({ version: VERSION, segs: PLAY.segs.map(g => ({ why: g.why, reset: g.reset, opt: g.opt, optEv: g.optEv, mode: g.mode, steps: g.n, cut: g.cut, inputs: g.inputs, trace: g.trace.slice(-PLAY.TRACE_N) })) })),
   recStart: () => { REC = []; return sim.tick; }, recStop: () => { const r = REC; REC = null; return r; }, tick: () => sim.tick,
   // 영상·시연용: 계산 걸음마다의 입력 목록을 지금부터 차례로 넣는다(실제 화면 루프로 돈다). 끝나면 저절로 풀린다. 스크립트 입력이며 사람 손이 아니다
   script(inputs) { const k0 = sim.tick; tickInput = k => { const i = k - k0; if (i >= inputs.length - 1) tickInput = null; return inputs[Math.min(i, inputs.length - 1)]; }; }, scripting: () => !!tickInput, pending: () => pending.length, probe: (limb, i, p) => (limb === 'foot' ? probeFoot : probeHand)(sim, i, new THREE.Vector3(...p)),
