@@ -83,10 +83,11 @@ function resid(x, c, out) {
   { const ax = nrm(sub(g.chest, g.hip)); r[n++] = W.axis * (ax[0] - c.axis[0]); r[n++] = W.axis * (ax[1] - c.axis[1]); r[n++] = W.axis * (ax[2] - c.axis[2]); }
   // ③ 덜 움직이는 쪽(기본 자세로 돌아가려는 약한 힘)과 한계
   r[n++] = W.regP * x[PX]; r[n++] = W.regP * x[PY]; r[n++] = W.regP * (c.pzT ? 4 : 1) * (x[PZ] - (c.pzT || 0)); // pzT = 자세 보조가 청한 골반의 앞뒤 자리(p3d-0.12.0, 엉덩이 빼기. 무게중심 항이 윗몸을 반대로 보낸다)
-  r[n++] = W.regH[0] * (c.yawH ? 3 : 1) * (x[YH] - (c.yawH || 0)); r[n++] = W.regH[1] * x[PH]; r[n++] = W.regH[2] * x[RH];
+  r[n++] = W.regH[0] * (c.yawH ? 3 : 1) * (x[YH] - (c.yawH || 0)); r[n++] = W.regH[1] * (c.pitchH ? 3 : 1) * (x[PH] - (c.pitchH || 0)); // pitchH = 골반의 숙임을 청한 값(p3d-0.17.0 꼭대기 올라서기. 없으면 전과 같다)
+  r[n++] = W.regH[2] * (c.lvl || 1) * x[RH]; // lvl = 골반을 수평으로 두려는 세기(p3d-0.17.0 꼭대기 올라서기: 첫 발을 올릴 때 골반이 그쪽으로 20° 기울면 반대쪽 다리가 범위를 넘었다. 없으면 전과 같다)
   r[n++] = W.regC[0] * (x[YC] - (c.twist || c.yawT)) * (c.twist ? 1.5 : 1); r[n++] = W.regC[1] * (c.leanW || 1) * (x[PC] - c.pitch); r[n++] = W.regC[2] * x[RC];
   { const dy = x[YC] - x[YH], dp = x[PC] - x[PH], dr = x[RC] - x[RH]; // 척추가 꺾이는 정도(가슴 − 골반): 비틀기 35°, 숙임·젖힘 30°, 옆 25°를 넘으면 크게
-    r[n++] = W.spine * dy; r[n++] = W.spine * dp; r[n++] = W.spine * dr; r[n++] = W.spineLim * hp(Math.abs(dy) - 0.61); r[n++] = W.spineLim * hp(Math.abs(dp) - 0.52); r[n++] = W.spineLim * hp(Math.abs(dr) - 0.44); }
+    r[n++] = W.spine * dy; r[n++] = W.spine * dp; r[n++] = W.spine * dr; r[n++] = W.spineLim * hp(Math.abs(dy) - 0.61); r[n++] = W.spineLim * hp(Math.abs(dp) - (c.spineP ?? 0.52)); r[n++] = W.spineLim * hp(Math.abs(dr) - 0.44); }
   for (let i = 0; i < 2; i++) { const s = x[SL + i]; r[n++] = W.clav * (s - c.shr[i]); r[n++] = W.clavLim * hp(s - 0.50); r[n++] = W.clavLim * hp(-0.18 - s); }
   // ④ 팔: 잡은 손은 늘어나지 않게·다 접히지 않게, 편한 길이 쪽으로 조금, 손이 가슴의 등 뒤·몸 건너편 멀리로 가지 않게. 뻗는 손은 어깨가 목표에 닿을 만큼 다가간다(끝없이 따라가지 않게 포화)
   const qCi = qinv(g.qC);
@@ -157,7 +158,9 @@ export function solveStep(xs, c, iters = 1, stepMax = FBW.step) {
     let tr = 0; for (let a = 0; a < NF; a++) tr += AA[a * NF + a]; const lam = FBW.lambda * (tr / NF + 1e-6); for (let a = 0; a < NF; a++) AA[a * NF + a] += lam;
     const d = solveSPD(AA, GG, NF); let mx = 0; for (let a = 0; a < NF; a++) mx = Math.max(mx, Math.abs(d[a])); const sc = mx > stepMax ? stepMax / mx : 1;
     // 값이 줄지 않으면 걸음을 반으로(두 번까지)
-    let k = sc; for (let tryN = 0; tryN < 3; tryN++) { const keep = Array.from(xs); for (let a = 0; a < NF; a++) xs[a] = Math.min(HI[a], Math.max(LO[a], keep[a] + d[a] * k)); const c1 = cost(R1, resid(xs, c, R1)); if (c1 <= c0 + 1e-12) { c0 = c1; break; } for (let a = 0; a < NF; a++) xs[a] = keep[a]; k *= 0.5; }
+    // c.hiP = 골반·가슴 숙임의 끝(p3d-0.17.0: 꼭대기 올라서기에서만 34°보다 깊이 숙인다. 없으면 전과 같다)
+    // c.loZ = 골반이 벽에서 물러나는 끝(같은 판: 깊이 숙인 가슴과 균형을 맞추려면 골반이 18cm보다 더 물러나야 한다)
+    let k = sc; for (let tryN = 0; tryN < 3; tryN++) { const keep = Array.from(xs); for (let a = 0; a < NF; a++) xs[a] = Math.min(c.hiP !== undefined && (a === PH || a === PC) ? c.hiP : HI[a], Math.max(c.loZ !== undefined && a === PZ ? c.loZ : LO[a], keep[a] + d[a] * k)); const c1 = cost(R1, resid(xs, c, R1)); if (c1 <= c0 + 1e-12) { c0 = c1; break; } for (let a = 0; a < NF; a++) xs[a] = keep[a]; k *= 0.5; }
   }
   return c0;
 }

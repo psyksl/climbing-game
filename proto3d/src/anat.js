@@ -43,6 +43,14 @@ export function legExcess(qH, hj, knee, ank, sx) {
   const sh = nrm([ank[0] - knee[0], ank[1] - knee[1], ank[2] - knee[2]]), shin = Math.asin(Math.min(1, Math.max(-1, sh[1]))) - 25 * D;
   return Math.max(hipExcess(qH, hj, knee, sx), line, shin, twistOver(femurTwist(qH, hj, knee, ank, sx)));
 }
+// 진단용(p3d-0.17.0 — 0.16.5의 측정 도구가 고정 사본에 넣던 것을 옮김): legExcess의 항목별 값(rad)과 넓적다리·다리 선의 방향. 판정은 legExcess가 한다(같은 식)
+export function legParts(qH, hj, knee, ank, sx) {
+  const L = qrot(qH, [1, 0, 0]), U = qrot(qH, [0, 1, 0]), F = qrot(qH, [0, 0, 1]), u = nrm([ank[0] - hj[0], ank[1] - hj[1], ank[2] - hj[2]]), el = Math.acos(Math.min(1, Math.max(-1, -dot(u, U))));
+  const azL = Math.atan2(dot(u, L) * sx, dot(u, F)), line = el < 8 * D ? el - 25 * D : el - tabMax(LINE, azL) - HS.line * hsK(azL);
+  const sh = nrm([ank[0] - knee[0], ank[1] - knee[1], ank[2] - knee[2]]), shin = Math.asin(Math.min(1, Math.max(-1, sh[1]))) - 25 * D;
+  const t = nrm([knee[0] - hj[0], knee[1] - hj[1], knee[2] - hj[2]]), elT = Math.acos(Math.min(1, Math.max(-1, -dot(t, U)))), azT = Math.atan2(dot(t, L) * sx, dot(t, F));
+  return { hip: hipExcess(qH, hj, knee, sx), line, shin, tw: twistOver(femurTwist(qH, hj, knee, ank, sx)), elL: el, azL, elT, azT };
+}
 // 넓적다리의 비틀림(rad. + = 바깥 돌림: 발이 몸 안쪽으로 간다, − = 안쪽 돌림: 발이 바깥으로 간다). 무릎이 거의 펴져 있으면 null
 //   기준(비틀지 않았을 때 정강이가 굽어 가는 쪽) = 쉬는 자세의 "뒤"를 넓적다리가 든 만큼 가장 적게 돌린 것 + 넓적다리를 든 만큼(4·sin³) 골반의 "아래" 쪽으로:
 //   늘어뜨린 넓적다리 = 뒤, 앞으로 든 넓적다리 = 아래, 옆으로 30° 벌린 넓적다리 = 거의 뒤(14°), 옆으로 수평까지 든 넓적다리 = 거의 아래(76°) — 무릎을 옆으로 열고 정강이를 내린 자세(개구리)가 기준 가까이에 온다.
