@@ -42,12 +42,15 @@ export function makeSim(rig, world, clips = null, acts = null) {
   };
   // 손가락의 굽힘(0 = 편 손, 0.3 = 쉬는 손, 1 = 잡은 손). 제어 뼈대에는 손가락이 없어 그림(human.js)이 이 값을 읽는다. 계산 걸음에서만 바뀐다(그리기 빈도와 무관)
   // S.pron = 놓인 손의 아래팔 비틀기(0 = 손바닥이 팔꿈치 안쪽 쪽 = 잡을 때의 방향, 1 = 손바닥이 몸 쪽 = 늘어뜨린 손의 편한 방향). 제어 뼈대의 손은 늘 앞 방향이라 그림에서만 돌린다
-  const fingStep = dt => { const K = S.climb; for (let i = 0; i < 2; i++) { const st = K.hands[i].st, want = st === 'hold' ? 1 : st === 'reach' ? 0 : 0.3, r = want > S.fing[i] ? 28 : 10; S.fing[i] += (want - S.fing[i]) * (1 - Math.exp(-r * dt));
-    const pw = st === 'free' ? 1 : 0; S.pron[i] += (pw - S.pron[i]) * (1 - Math.exp(-(pw > S.pron[i] ? 5 : 14) * dt));
+  const fingStep = dt => { const K = S.climb; for (let i = 0; i < 2; i++) { const st = K.hands[i].st, pal = K.act && K.act.palm ? K.act.palm[i] : 0, want = pal > 0.25 ? 0 : st === 'hold' ? 1 : st === 'reach' ? 0 : 0.3, r = want > S.fing[i] ? 28 : 10; S.fing[i] += (want - S.fing[i]) * (1 - Math.exp(-r * dt));
+    // p3d-0.17.3: 받은 동작으로 올라서는 동안(K.act) 손의 방향은 그 동작이 정한다 — 놓인 손 돌리기(80°)와 턱에 맞춰 세우기가 그 위에 걸려 손등·옆면으로 짚는 것처럼 보였다(사용자 영상 A 5.6~6.8초).
+    //   돌리기는 손바닥으로 짚는 동안(act.palm)에는 0(짚은 손을 아래팔 축으로 돌리면 손가락이 옆을 본다), 세우기는 손이 모서리에 붙어 있는 만큼(act.hw)만. OLDACTPALM = 전처럼
+    const act = K.act && !globalThis.OLDACTPALM ? K.act : null;
+    const pw = act ? (st === 'free' && pal < 0.05 ? 1 : 0) : st === 'free' ? 1 : 0; S.pron[i] += (pw - S.pron[i]) * (1 - Math.exp(-(pw > S.pron[i] ? 5 : 14) * dt));
     // 잡은 손을 턱 앞면에 맞춰 세우는 정도(그림, human.js). 0.4초쯤에 오른다 — 손가락(0.1초)만큼 빨리 세우면 잡는 걸음 둘레에서 아래팔이 초속 1,000° 넘게 돌았다
     // 뻗는 손은 턱에 30cm 안으로 다가가면 미리 세운다(닿기 전에 손 모양을 만든다)
     // p3d-0.10.2(사람형 몸): 놓은 손도 턱에서 멀어질 때까지 세운 모양을 둔다(손바닥이 모서리를 쓸고 지나가 놓은 직후 손이 턱에 31mm 들었다 — grip_check). 뻗는 손은 45cm 안에서 미리 세운다(30cm로는 잡기 0.1초 전에 13%밖에 세워지지 않았다)
-    const Hh = K.hands[i], hb = DIM.grip, d = Hh.edge ? Hh.w.distanceTo(Hh.goal) : 9, gwT = st === 'hold' ? 1 : st === 'reach' && Hh.edge ? Math.min(1, Math.max(0, 1 - (d - 0.03) / (hb ? 0.42 : 0.27))) : hb && st === 'free' && Hh.edge ? Math.min(1, Math.max(0, 1 - (d - 0.03) / 0.12)) : 0;
+    const Hh = K.hands[i], hb = DIM.grip, d = Hh.edge ? Hh.w.distanceTo(Hh.goal) : 9, gwT = st === 'hold' ? 1 : st === 'reach' && Hh.edge ? Math.min(1, Math.max(0, 1 - (d - 0.03) / (hb ? 0.42 : 0.27))) : hb && st === 'free' && Hh.edge ? Math.min(1, Math.max(0, 1 - (d - 0.03) / 0.12)) * (act ? Math.min(1, Math.max(0, act.hw ? act.hw[i] : 0)) : 1) : 0;
     S.gw[i] += (gwT - S.gw[i]) * (1 - Math.exp(-(gwT > S.gw[i] ? 12 : 20) * dt)); } };
   // 설정이 실제로 켜는 것(계산과 같은 식 — climb.js optEffect). 화면 표시와 시험 기록이 읽는다
   S.effect = () => ({ ...optEffect(S.opt), posture: S.climb ? S.climb.post : null });

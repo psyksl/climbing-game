@@ -280,6 +280,7 @@ const banner = document.createElement('div'); banner.id = 'banner'; document.bod
 const help = document.createElement('div'); help.id = 'help'; document.body.appendChild(help);
 // 잠깐 뜨는 알림(기록 저장 등 — 문구·모양 임시)
 const toastEl = document.createElement('div'); toastEl.id = 'toast'; toastEl.style.cssText = 'display:none;position:fixed;left:50%;top:64px;transform:translateX(-50%);max-width:80vw;background:rgba(28,35,29,.92);color:#f3ecd6;padding:8px 16px;border-radius:8px;font:15px/1.5 sans-serif;z-index:60'; document.body.appendChild(toastEl);
+let topSeen = null;
 let toastT = 0; function toast(t, sec = 6) { toastEl.textContent = t; toastEl.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { toastEl.style.display = 'none'; }, sec * 1000); }
 const CTX_KO = { ground: '지상 조작', wall: '벽 등반', view: '시점 보기(조작 멈춤)', gallery: '동작 시연', any: '언제나' };
 let helpFor = '';
@@ -315,6 +316,8 @@ function drawTags() {
   // 두 손이 가까우면 이름표를 좌우로 벌린다(왼손은 왼쪽으로)
   const near = K.hands.every(h => h.st !== 'free') && (() => { const a = screenOf(K.hands[0].st === 'hold' ? K.hands[0].grip : K.hands[0].goal), b = screenOf(K.hands[1].st === 'hold' ? K.hands[1].grip : K.hands[1].goal); return Math.abs(a.y - b.y) < 22 && Math.abs(a.x - b.x) < 150; })();
   // 취소 알림(임시 모양·문구): 뻗던 손을 거둔 뒤 0.9초 동안 그 손 자리에 한 번만 보인다(뻗는 표시는 이미 사라졌다). 놓기·실패와 다른 기호를 쓴다
+  // p3d-0.17.3: 꼭대기에 올라서 일어서면 한 줄로 알린다(문구 임시 — '정상 도달'을 코스의 완등과 따로 둘지는 결정 대기. 화면만, 계산은 읽지 않는다)
+  { const now = sim.tick / 120; for (let k = K.log.length - 1; k >= 0 && now - K.log[k].t < 0.5; k--) { const e = K.log[k]; if (e.type === 'mantle' && /^(일어섬|손을 떼고 일어섬|윗면에 올라앉음)/.test(e.why || '') && topSeen !== e) { topSeen = e; toast('꼭대기에 올라섰어요. (임시 문구)', 3); } } }
   { const now = sim.tick / 120; for (let k = K.log.length - 1; k >= 0 && now - K.log[k].t < 0.9; k--) { const e = K.log[k]; if (e.type === 'cancel' && e.limb === 'hand' && K.hands[e.i].st === 'free') { put(tags[e.i], rig.bones[`hand.${e.i ? 'R' : 'L'}`].getWorldPosition(new THREE.Vector3()), `⤺ ${e.name} 보내기 취소`, 'pv'); break; } } }
   K.hands.forEach((h, i) => { const n = i ? '오른손' : '왼손', dx = near && !i ? -112 : 10; const ARMT = h.arm ? ' · <b>◌ 예약</b>' : ''; if (h.st === 'hold') put(tags[i], h.grip, aim.pick[i] ? `◎ ${n} 옮길 곳 고르는 중 · <b>떼면 옮겨요</b>` : `● ${n} 잡고 있음${LOADT(h, true)}${ARMT}`, i ? 'R' : 'L', dx); else if (h.st === 'free' && h.arm) put(tags[i], h.arm.p, `◌ ${n} 예약 · 닿으면 잡아요.`, i ? 'R' : 'L', dx); else if (h.st === 'reach') put(tags[i], h.w, (h.drag ? `◌ ${n} 뻗는 중${h.edge ? ' · 떼면 잡기' : ''}` : `→ ${n} 보내는 중`) + (h.swivel ? ` · <b>⤴ 팔꿈치 돌리는 중 ${'◜◝◞◟'[Math.floor(sim.tick / 10) % 4]}</b>` : (h.blockT || 0) > 0.12 ? ' · <b>⤬ 팔 경로 막힘</b>' : (h.stopB && (h.selfBlock || 0) > 0.12) ? ' · <b>⤬ 몸에 막힘</b>' : (h.stopA && (h.armCross || 0) > 0.12) ? ' · <b>⤬ 다른 팔에 막힘</b>' : h.auto ? ' · <b>몸을 옮겨 닿는 중</b>' : ''), i ? 'R' : 'L', dx); });
   // 목표 자리의 반응(p3d-0.15.6, 시안): ① 거부 = 그 손 색의 표식이 0.15초 밝게 반응하고 1초쯤 까닭을 보인다(손은 그대로 붙어 있다 — 손을 떼었다 다시 잡는 몸짓을 넣지 않는다) ② 잡은 채의 예약 = 목표에 작은 대기 표식 ③ 계산이 0.1초 넘게 걸리면 "자세 확인 중"(금방 끝나면 깜빡이지 않게 보이지 않는다)
@@ -369,8 +372,10 @@ let upShown = { why: '', t0: 0 };
 const upLine = K => { const w = K.on ? K.upWhy || K.upInfo || '' : ''; if (!w || !UP_KO[w]) { upShown.why = ''; return ''; } const now = performance.now(); if (upShown.why !== w) upShown = { why: w, t0: now }; const small = now - upShown.t0 > 1500;
   return `<div class="warn${small ? ' small' : ''}">${UP_KO[w][0]} <span class=dim>${UP_KO[w][1]}</span>${w === 'under' && K.upBox && OPT.dev ? ` <span class=dim>(${K.upBox})</span>` : ''}</div>`; };
 // 꼭대기 올라서기(p3d-0.17.0)의 안내 — **문구 임시**(GPT 시안 대기): ready = 올라설 수 있는 모서리를 두 손으로 잡고 있음 · stuck = 올라서다 멈춤(두 손이 너무 벌어져 있을 때 등)
-const MT_KO = { ready: ['W를 누르고 있으면 위로 올라서요.', ''], stuck: ['지금 손 위치로는 올라서기 어려워요.', '손을 어깨너비로 모아 잡아 보세요.'], blocked: ['여기서는 올라설 자리가 없어요.', ''] };
-const mtLine = K => { const w = K.on ? K.mtInfo || '' : ''; return w && MT_KO[w] ? `<div class="${w === 'stuck' || w === 'blocked' ? 'warn' : 'dim'}">${MT_KO[w][0]}${MT_KO[w][1] ? ` <span class=dim>${MT_KO[w][1]}</span>` : ''}</div>` : ''; };
+const MT_KO = { ready: ['W를 누르고 있으면 위로 올라서요.', ''], stuck: ['지금 손 위치로는 올라서기 어려워요.', '손을 어깨너비로 모아 잡아 보세요.'], blocked: ['여기서는 올라설 자리가 없어요.', ''],
+  // p3d-0.17.3 — 문구 임시(GPT에 시안 요청)
+  one: ['꼭대기 모서리예요.', '두 손으로 잡고 W를 누르면 올라서요.'], split: ['두 손이 서로 다른 모서리를 잡고 있어요.', '같은 모서리를 두 손으로 잡아 보세요.'], go: ['올라서는 중…', ''] };
+const mtLine = K => { const w = K.on ? (K.act ? 'go' : K.mtInfo || '') : ''; return w && MT_KO[w] ? `<div class="${w === 'stuck' || w === 'blocked' ? 'warn' : 'dim'}">${MT_KO[w][0]}${MT_KO[w][1] ? ` <span class=dim>${MT_KO[w][1]}</span>` : ''}</div>` : ''; };
 const sideKo = n => (/왼/.test(n || '') ? '왼발' : /오른/.test(n || '') ? '오른발' : '발'), FC_KO = { rise: '몸이 올라가 다리가 닿지 않음', reach: '몸이 옮겨 가 다리가 닿지 않음', joint: '다리가 꺾이는 한계', physics: '디딘 자리가 버티지 못함' };
 // 발 기록(GPT 시안): 일반 화면 = 무슨 일이 났는지 한 줄(지지가 풀린 것과 몸이 떨어지는 것을 구분한다), 개발 모드 = 홀드 이름·누가 디뎠는지·까닭까지
 const footLog = e => (e.type === 'lift' && e.placed === 'user' && e.fcause !== 'command' ? `${sideKo(e.name)} 지지가 풀렸어요.${OPT.dev ? ` <span class=dim>${e.hold} · 직접 선택 · ${FC_KO[e.fcause] || e.why}</span>` : ''}` : e.type === 'step' && e.assist ? `발 보조 · ${sideKo(e.name)}을 디뎠어요.${OPT.dev ? ` <span class=dim>${e.box} · 발 보조</span>` : ''}` : null);
@@ -473,6 +478,11 @@ window.__p3 = {
   // 시험용: 보이지 않는 임시 발판을 놓고(o = { min, max }) 치운다(o = null) — 벽 꼭대기에 매달린 상태를 만들 때(test/top_out.mjs의 '시험 발판'과 같다)
   tmpBox(o) { for (const w of [world, sim.world]) { const j = w.boxes.findIndex(b => b.name === '시험 발판'); if (j >= 0) w.boxes.splice(j, 1); if (o) w.boxes.push({ name: '시험 발판', min: new THREE.Vector3(...o.min), max: new THREE.Vector3(...o.max), kind: 'floor' }); w.edges = null; w.edgesN = -1; } },
   actInfo: () => actInfo(sim.climb),
+  // 시험용(p3d-0.17.3): 보이는 손(사람형 몸)의 손목 자리·손바닥이 보는 쪽·손가락 첫 마디 자리와, 그 손의 굽힘·돌림·세움 값, 올라서기의 손바닥 짚기 무게
+  handDbg: () => ['l', 'r'].map((h, i) => { const o = { fing: sim.fing[i], pron: sim.pron[i], gw: sim.gw[i], palm: sim.climb.act && sim.climb.act.palm ? sim.climb.act.palm[i] : 0, st: sim.climb.hands[i].st }; if (!human) return o; retarget.apply(sim.fing, sim.pron, sim.climb, sim.world, sim.gw);
+    const Hb = human.bones[`hand_${h}`], q = Hb.getWorldQuaternion(new THREE.Quaternion()), n = new THREE.Vector3(0, -1, 0).applyQuaternion(human.bindQ[`hand_${h}`].clone().invert()).applyQuaternion(q);
+    o.sh = rig.bones[`upperArm.${h.toUpperCase()}`].getWorldPosition(new THREE.Vector3()).toArray(); o.rw = rig.bones[`hand.${h.toUpperCase()}`].getWorldPosition(new THREE.Vector3()).toArray(); o.hsh = human.bones[`upperarm_${h}`] ? human.bones[`upperarm_${h}`].getWorldPosition(new THREE.Vector3()).toArray() : null;
+    return { ...o, wrist: Hb.getWorldPosition(new THREE.Vector3()).toArray(), mid: human.bones[`middle_01_${h}`].getWorldPosition(new THREE.Vector3()).toArray(), tip: human.bones[`middle_03_${h}`].getWorldPosition(new THREE.Vector3()).toArray(), n: n.toArray() }; }),
   setOverride: v => { override = v; }, setBanner: t => { banner.textContent = t; banner.style.display = t ? 'block' : 'none'; }, reset: o => { reset(o); fresh = true; }, pause: v => { paused = v; },
   // n걸음 진행하고 매 걸음 자세를 적용한다. 돌려주는 값: 뼈 회전의 한 걸음 최대 변화(도)와 엉덩이 높이 변화
   run(n, inp) {

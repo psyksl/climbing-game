@@ -1069,7 +1069,9 @@ const topOn = S => optEffect(S.opt).top && fbOn(S.climb) && DIM.boxCollide;
 const topClipOn = S => optEffect(S.opt).topc && !!(S.acts && S.acts.clips) && fbOn(S.climb) && DIM.boxCollide;
 const ACT_API = { note: (...a) => note(...a), releaseHand: (...a) => releaseHand(...a), liftFoot: (...a) => liftFoot(...a), exit: (...a) => exit(...a) };
 // 올라설 수 있는 윗면의 모서리인가: 얇은 턱·발판·기운 면의 계단 조각이 아니고, 윗면이 모서리에서 안쪽으로 MT_DEPTH 넘게 이어지며, 잡은 자리 둘레의 윗면 위(MT_HEAD까지)에 다른 상자가 없다
-function standTop(S, e, p) { const x = e.box; if (!x || x.stair || x.kind === 'floor' || x.kind === 'ledge' || x.kind === 'foothold') return false;
+//   p3d-0.17.3: 기운 벽은 계단 조각으로 되어 있어 꼭대기의 앞 윗모서리가 **가장 높은 조각**의 모서리다(뒤 받침 상자의 앞선보다 0.88m 앞 — 3.45m 오버행). 전에는 계단 조각을 모두 빼서 기운 벽 꼭대기에서는 올라서기가 시작되지 않았다
+//   (사용자 영상 B 00:35.8 · C 02:52 · D 02:10 — GPT의 통합 전달문 2절). 가운데 조각은 바로 위에 다음 조각이 있어 아래의 "윗면 위에 다른 상자가 없다"에서 걸러진다. OLDSTAIRTOP = 전처럼
+function standTop(S, e, p) { const x = e.box; if (!x || (x.stair && globalThis.OLDSTAIRTOP) || x.kind === 'floor' || x.kind === 'ledge' || x.kind === 'foothold') return false;
   if ((Math.abs(e.n.z) > 0.5 ? x.max.z - x.min.z : x.max.x - x.min.x) < CL.MT_DEPTH) return false;
   const t = V(-e.n.z, 0, e.n.x), pts = [p.clone().addScaledVector(e.n, -0.02).addScaledVector(t, 0.3), p.clone().addScaledVector(e.n, -0.5).addScaledVector(t, -0.3)];
   const x0 = Math.min(pts[0].x, pts[1].x), x1 = Math.max(pts[0].x, pts[1].x), z0 = Math.min(pts[0].z, pts[1].z), z1 = Math.max(pts[0].z, pts[1].z), y0 = x.max.y + 0.02, y1 = x.max.y + CL.MT_HEAD;
@@ -1127,7 +1129,11 @@ function mantleTick(S, inp, held, planted, left, fwd, dt) { const K = S.climb, b
       return; }
     if (!held.length) { K.mt = null; return; } M.ph = 'foot'; }
   if (globalThis.MTDBG && up && K.tick % 60 === 0) console.log('MT?', h0.st, h1.st, h0.edge && h0.edge.box.name, h1.edge && h1.edge.box.name, h0.edge && h1.edge && h0.edge.n.dot(h1.edge.n).toFixed(2), h0.edge && h0.edge.n.dot(fwd).toFixed(2), !!h0.grip, h0.edge && h0.grip && standTop(S, h0.edge, h0.grip), h1.edge && h1.grip && standTop(S, h1.edge, h1.grip));
-  if (!(h0.st === 'hold' && h1.st === 'hold' && h0.edge && h1.edge && h0.edge.box === h1.edge.box && h0.edge.n.dot(h1.edge.n) > 0.9 && h0.edge.n.dot(fwd) < -0.5 && h0.grip && h1.grip && standTop(S, h0.edge, h0.grip) && standTop(S, h1.edge, h1.grip))) { K.mt = null; return; }
+  if (!(h0.st === 'hold' && h1.st === 'hold' && h0.edge && h1.edge && h0.edge.box === h1.edge.box && h0.edge.n.dot(h1.edge.n) > 0.9 && h0.edge.n.dot(fwd) < -0.5 && h0.grip && h1.grip && standTop(S, h0.edge, h0.grip) && standTop(S, h1.edge, h1.grip))) {
+    // p3d-0.17.3(GPT 통합 전달문 2절 — 올라서기가 시작되지 않는 까닭을 화면과 기록에): 올라설 수 있는 모서리를 한 손만 잡았으면 'one', 두 손이 서로 다른 모서리(다른 상자·다른 면)를 잡았으면 'split'. 읽기만 한다(K.mtInfo — 판정은 위의 조건 그대로)
+    const tp = h => h.st === 'hold' && h.edge && h.grip && standTop(S, h.edge, h.grip), t0 = tp(h0), t1 = tp(h1), w = t0 && t1 ? 'split' : t0 || t1 ? 'one' : '';
+    if (!globalThis.OLDMTWHY) { K.mtInfo = w; if (w && up && K.mtWhyN !== w) note(S, 'mantle', null, 0, w === 'one' ? '올라서기 시작 안 함: 꼭대기 모서리를 한 손만 잡음' : '올라서기 시작 안 함: 두 손이 서로 다른 모서리를 잡음'); K.mtWhyN = up ? w : ''; }
+    K.mt = null; return; }
   const box = h0.edge.box, lipY = box.max.y, shLo = Math.min(Tn.sh[0].y, Tn.sh[1].y);
   if (!M && !up) { K.mtInfo = 'ready'; return; }
   if (M && !up && M.ph === 'pull' && shLo < lipY - CL.MT_SH) { K.mt = null; K.mtInfo = 'ready'; return; }

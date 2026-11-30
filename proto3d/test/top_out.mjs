@@ -4,16 +4,19 @@
 //   wall   = 볼더링 벽 꼭대기(4.5m): 시험 발판 위에 서서 윗모서리를 두 손으로 잡은 뒤 발판을 치우고(매달림) HANG초 가만히 있다가 W
 //   lead   = 리드 벽 꼭대기(12m), 같은 방식
 //   vol    = 볼륨(깊이 24~28cm — 올라설 윗면이 아니다)의 윗모서리를 잡고 W: 올라서기가 나서지 않아야 한다
+//   over · jwall = WALL=벽.json의 기운 벽 꼭대기(가장 높은 계단 조각의 앞 윗모서리) · 수직 벽 꼭대기(p3d-0.17.3)
 // 사용: [MODE=clip] [SCN=press|wall|lead|vol] [X=옆 자리(m, 벽의 세계 x)] [GAP=두 손 사이 0.40] [W=누르는 초 6] [HANG=1.5] [REL=t1,t2(그 사이 W를 뗀다)] [OPT=json] [SW=스위치,…] [TR=0.1(초 간격 줄)] [EV=1] node test/top_out.mjs
 import { prov, provLine, provOptLine } from './provenance.mjs';
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href);
-const { buildCharacter } = await imp('rig.js'), { makeGym } = await imp('world.js'), { makeSim } = await imp('sim.js'), THREE = await import('three');
+const { buildCharacter } = await imp('rig.js'), { makeGym: makeGym0, makeGymData } = await imp('world.js'), { makeSim } = await imp('sim.js'), THREE = await import('three');
 const E = process.env; for (const k of (E.SW || '').split(',').filter(Boolean)) { const [a, v] = k.split('='); globalThis[a] = v === undefined ? 1 : +v; }
 const CLIPS = E.MODE === 'clip' ? JSON.parse(fs.readFileSync(path.join(HERE, '../assets_local/clips.json'), 'utf8')) : null, rig = buildCharacter();
 // 받은 동작 전부(동작 재생 전환이 쓴다 — 저장소에 없다). 있으면 넘긴다
 const GALF = path.join(HERE, '../assets_local/gallery.json'), ACTS = E.MODE === 'clip' && fs.existsSync(GALF) && !E.NOACTS ? JSON.parse(fs.readFileSync(GALF, 'utf8')) : null;
 const f2 = v => (v === null || v === undefined ? '-' : v.toFixed(2));
+// WALL=벽.json이면 클라이밍장 대신 그 벽 자료(p3d-0.17.3): 장면 over = 기운 벽(계단 조각)의 가장 높은 조각의 앞 윗모서리 · jwall = 그 자료의 첫 수직 벽 꼭대기
+const WALLD = process.env.WALL ? JSON.parse(fs.readFileSync(process.env.WALL, 'utf8')) : null, makeGym = () => (WALLD ? makeGymData(WALLD) : makeGym0());
 export function runTop(o = {}) {
   const scn = o.scn || 'press', world = makeGym(), box = nm => world.boxes.find(b => b.name === nm), GAP = o.gap ?? 0.40;
   let T, x0, plat = 0, start, yaw = Math.PI, REC = null;
@@ -22,6 +25,8 @@ export function runTop(o = {}) {
   else if (scn === 'lead') { T = box('리드 벽'); x0 = o.x ?? 6.0; plat = T.max.y - 1.75; start = [x0, plat, T.max.z + 0.42]; }
   else if (scn === 'vol') { T = world.boxes.find(b => b.volume && b.max.y < 4.5 && b.min.x < -1.2); x0 = (T.min.x + T.max.x) / 2; plat = T.max.y - 1.75; start = [x0, plat, T.max.z + 0.42]; }
   else if (scn === 'route') { REC = JSON.parse(fs.readFileSync(o.rec, 'utf8')); const C = world.courses.find(c => c.id === REC.course), th = C.holds.find(h => h.role === 'top'), F = C.frame; T = world.boxes.filter(b => b.kind === 'wall' && !b.stair && b.max.y > th.max.y && Math.abs(b.max.z - (th.min.z + th.max.z) / 2) < 0.3 && b.min.x < th.min.x && b.max.x > th.max.x).sort((a, c) => a.max.y - c.max.y)[0]; if (!T || Math.abs(F.n[2]) < 0.9) throw new Error('이 코스의 벽 윗모서리를 찾지 못함(정면 벽의 코스만)'); x0 = o.x ?? (th.min.x + th.max.x) / 2; start = REC.startPos; yaw = REC.startYaw; }
+  else if (scn === 'over') { T = world.boxes.filter(b => b.stair).sort((a, c) => c.max.y - a.max.y)[0]; x0 = o.x ?? (T.min.x + T.max.x) / 2; plat = T.max.y - 1.75; start = [x0, plat, T.max.z + 0.42]; }
+  else if (scn === 'jwall') { T = world.boxes.filter(b => b.kind === 'wall' && !b.stair).sort((a, c) => a.min.x - c.min.x)[0]; x0 = o.x ?? (T.min.x + T.max.x) / 2; plat = T.max.y - 1.75; start = [x0, plat, T.max.z + 0.42]; }
   else throw new Error('SCN?');
   let PB = null; if (plat > 0) { PB = { name: '시험 발판', min: new THREE.Vector3(start[0] - 0.9, 0, T.max.z), max: new THREE.Vector3(start[0] + 0.9, plat, T.max.z + 1.6), kind: 'floor' }; world.boxes.push(PB); }
   const sim = makeSim(rig, world, CLIPS, ACTS); sim.reset({ pos: start, yaw }); const K = sim.climb, b = sim.body, ev = [], tl = [], rec = [];

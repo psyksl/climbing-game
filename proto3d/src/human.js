@@ -187,7 +187,11 @@ export function makeRetarget(ctrl, H) {
           const penAt = () => Math.max(0, ...pts().flatMap(p => nb.map(bx => inBox(p, bx, FINGER_R))));
           if (penAt() <= 1e-4) continue; const base = ang(0); let bst = null;
           // p3d-0.11.7(자세 정리 ⑪): 잡지 않은 손(뻗는 손·놓인 손·땅의 손)은 편 손가락이 든 깊이에 비례해 굽힌다(1.5cm에 110°까지 — 3cm·45°는 잡기 직전 손이 턱에 11~25mm, 2cm·90°는 놓은 뒤 10mm·다시 잡기 직전 20mm 들었다) — "들지 않는 가장 가까운 굽힘"은 손이 움직이면 답이 10° ↔ 120° 사이를 걸음마다 오가 손가락이 떨었다(reach1 5.48~5.53초, 0.1초에 오간 길 493°; 땅에서 늘어뜨린 손 u9 9.08초 453°). 깊이는 손 자리에 따라 이어서 바뀌므로 튀지 않는다. OLDFINGSM = 전처럼
-          if (!globalThis.OLDFINGSM && !(Hd && Hd.st === 'hold')) { const p0 = penAt(), rP = base + Math.min(1, p0 / (globalThis.FING_PG ?? 0.015)) * (globalThis.FING_PMAX ?? 110) * Math.PI / 180; setF(f, rP, rP * 0.35, rP * 0.2); continue; }
+          // p3d-0.17.3: 손바닥으로 윗면을 짚는 손(올라서기의 K.act.palm)은 묻힌 만큼 굽히지 않고 편다(묻히지 않을 때까지 2°씩, −25°까지) — 굽히면 짚은 손이 주먹이 됐다. 짚기 무게로 섞는다. OLDACTPALM = 전처럼
+          const pal = K && K.act && K.act.palm && !globalThis.OLDACTPALM ? K.act.palm[h === 'l' ? 0 : 1] : 0;
+          if (!globalThis.OLDFINGSM && !(Hd && Hd.st === 'hold')) { const p0 = penAt(); let rP = base + Math.min(1, p0 / (globalThis.FING_PG ?? 0.015)) * (globalThis.FING_PMAX ?? 110) * Math.PI / 180;
+            if (pal > 0.1) { let rB = base; for (let r = base; r >= -25.5 * Math.PI / 180; r -= 2 * Math.PI / 180) { rB = r; setF(f, r, r * 0.35, r * 0.2); if (penAt() <= 0.001) break; } const k = Math.min(1, (pal - 0.1) / 0.4); rP += (rB - rP) * k * k * (3 - 2 * k); }
+            setF(f, rP, rP * 0.35, rP * 0.2); continue; }
           if (!globalThis.OLDFINGAV) { // p3d-0.11.6: 정한 굽힘에서 가장 조금 바꾼 들지 않는 굽힘(2°마다, 굽히는 쪽을 먼저. 턱으로 뻗는 손은 굽히는 쪽만 — 펴는 쪽과 번갈아 고르면 걸음마다 앞뒤로 떤다). 0.11.5까지는 10° 격자에서 "덜 듦 + 바꾼 양"의 값으로 골라 들기 직전의 두 끝(−20°와 110°)이 걸음마다 바뀌었다 — 뻗는 손의 손가락이 14,580°/s로 떨었다(test/hand_flip.mjs)
             const lo = -20 * Math.PI / 180, hi = 110 * Math.PI / 180, stp = 2 * Math.PI / 180;
             for (let dd = stp; dd <= hi - lo + 1e-6 && !bst; dd += stp) for (const r of (Hd && Hd.st === 'reach' && Hd.edge ? [base + dd] : [base + dd, base - dd])) { if (r < lo || r > hi) continue; setF(f, r, r * 0.35, r * 0.2); const pn = penAt(); if (pn <= 0.001) { bst = { r }; break; } if (!bst || pn < (bst.pn ?? 9)) bst = { r, pn, miss: true }; }
