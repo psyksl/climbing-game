@@ -40,7 +40,10 @@ const skel = new THREE.SkeletonHelper(rig.mesh); skel.visible = false; scene.add
 const human = BODY === 'human' ? buildHuman() : null, retarget = human ? makeRetarget(rig, human) : null;
 if (human) { scene.add(human.root); rig.mesh.visible = false; }
 const draw = () => { if (human) retarget.apply(sim.fing, sim.pron, sim.climb, sim.world, sim.gw); renderer.render(scene, camera); };
-const sim = makeSim(rig, world, CLIPS, GALLERY); let body = sim.body;
+const sim = makeSim(rig, world, CLIPS, GALLERY);
+// 벽 자료로 연 벽은 자료의 시작 자리에서 시작한다(클라이밍장은 전처럼 방 가운데 — 벽을 등지고)
+if (world.custom && world.spawn) sim.reset(world.spawn);
+let body = sim.body;
 // p3d-0.15.7(성능): 그려진 자세의 통계(팔이 제 몸·지형을 지나간 걸음 수 — 시험이 읽는다)는 화면에서 재지 않는다. 계산의 상태와는 무관하다. 브라우저 시험 프로필(?test·?manual)과 ?stat 에서는 잰다
 sim.noStat = !(params.has('test') || params.has('manual') || params.has('stat'));
 // 자세 규칙(p3d-0.10.1, 비교용): 주소에 ?posture=rule(기본) | base(0.10.0) | ref(참고 자세 — 캡처 빌드에만 색인이 있다) | solve(p3d-0.10.2 함께 고르는 자세 실험)
