@@ -96,8 +96,12 @@ export function poseAct(S) { const K = S.climb, A = K.act, P = A.P, rig = S.rig,
     // 올라설 상자: 모서리 아래에서는 앞면 밖으로, 윗면 위에서는 윗면 위로(발목·발볼·발끝을 함께 옮긴다 — 한 점만 옮기면 다른 점이 다음 검사에서 옛 자리로 보인다)
     for (const [p, r] of pts) { if (p.y < A.lipY - 0.01) { const pen = face + r - p.dot(A.n); if (pen > 0 && pen < 1.2) shift(A.n.clone().multiplyScalar(pen)); } else if (inTop(p) && p.y < A.lipY + r) shift(V(0, A.lipY + r - p.y, 0)); }
     if (A.floorY > -90 && goal.y < A.floorY + ACT.R_ANK) shift(V(0, A.floorY + ACT.R_ANK - goal.y, 0));
-    // 주변의 다른 상자(옆 벽·홀드)에 들어가면 가장 얕은 쪽(옆·벽 바깥·위)으로 뺀다. 벽 쪽으로는 빼지 않는다(홀드에서 벽 쪽으로 밀린 발을 벽면이 다시 밀어 내 걸음마다 오갔다)
-    for (const [p, r] of pts) for (const x of S.world.boxes) { if (x === A.box || x.kind === 'floor' || !hitBox(p, r, x)) continue; const c = [[p.x - x.min.x + r, -1, 0, 0], [x.max.x + r - p.x, 1, 0, 0], [p.z - x.min.z + r, 0, 0, -1], [x.max.z + r - p.z, 0, 0, 1], [x.max.y + r - p.y, 0, 1, 0]].filter(v => v[0] > 0 && v[1] * A.n.x + v[3] * A.n.z > -0.5).sort((u, v) => u[0] - v[0])[0]; if (!c || c[0] > 0.6) continue; shift(V(c[1], c[2], c[3]).multiplyScalar(c[0])); }
+    // 주변의 다른 상자(옆 벽·홀드)에 들어가면 가장 얕은 쪽(옆·벽 바깥·위·아래)으로 뺀다(아래가 없을 때는 홀드 밑에서 발끝만 닿은 발을 위로 밀어 발볼이 홀드 안에 들어갔다). 벽 쪽으로는 빼지 않는다(홀드에서 벽 쪽으로 밀린 발을 벽면이 다시 밀어 내 걸음마다 오갔다)
+    for (const x of S.world.boxes) { if (x === A.box || x.kind === 'floor') continue;
+      // 발 전체(발목·발볼·발끝을 싼 상자)로 본다 — 점마다 따로 빼면 얇은 홀드를 가로지른 발이 걸음마다 위아래로 오갔다
+      const lo = V(9, 9, 9), hi = V(-9, -9, -9); for (const [p, r] of pts) { lo.x = Math.min(lo.x, p.x - r); lo.y = Math.min(lo.y, p.y - r); lo.z = Math.min(lo.z, p.z - r); hi.x = Math.max(hi.x, p.x + r); hi.y = Math.max(hi.y, p.y + r); hi.z = Math.max(hi.z, p.z + r); }
+      if (lo.x >= x.max.x || hi.x <= x.min.x || lo.y >= x.max.y || hi.y <= x.min.y || lo.z >= x.max.z || hi.z <= x.min.z) continue;
+      const c = [[hi.x - x.min.x, -1, 0, 0], [x.max.x - lo.x, 1, 0, 0], [hi.z - x.min.z, 0, 0, -1], [x.max.z - lo.z, 0, 0, 1], [x.max.y - lo.y, 0, 1, 0], [hi.y - x.min.y, 0, -1, 0]].filter(v => v[0] > 0 && v[1] * A.n.x + v[3] * A.n.z > -0.5).sort((u, v) => u[0] - v[0])[0]; if (!c || c[0] > 0.6) continue; shift(V(c[1], c[2], c[3]).multiplyScalar(c[0])); }
     if (globalThis.ACTLEG) globalThis.ACTLEG(s, A.f, moved, goal.clone().sub(worldPos(B[`foot.${s}`])), hj.distanceTo(goal));
     let pole = kn.clone().sub(hj).normalize(), ik = moved ? limbTo(B, `upLeg.${s}`, `leg.${s}`, `foot.${s}`, hj, goal, DIM.thigh, DIM.shin, pole) : { mid: kn };
     if (ik.mid.y < A.lipY - 0.01 && face + ACT.R_KNEE - ik.mid.dot(A.n) > 0) { pole = pole.addScaledVector(A.n, 1.5).normalize(); limbTo(B, `upLeg.${s}`, `leg.${s}`, `foot.${s}`, hj, goal, DIM.thigh, DIM.shin, pole); } }
