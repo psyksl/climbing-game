@@ -1082,7 +1082,7 @@ function mantleTick(S, inp, held, planted, left, fwd, dt) { const K = S.climb, b
     if (!up) { if (M.stk && !globalThis.MTNOBACK) { M.ph = 'down'; M.vH = null; M.lagT = 0; note(S, 'mantle', null, 0, '올라서기를 그만두고 내려옴'); } return; }
     const dv = V(M.c.x - b.pos.x, 0, M.c.z - b.pos.z), d = dv.length(), vt = M.dPrev !== undefined ? (M.dPrev - d) / dt : 0; M.dPrev = d; M.vS = (M.vS || 0) + (vt - (M.vS || 0)) * (1 - Math.exp(-12 * dt)); M.lagT = d > 0.03 && M.vS < 0.3 * Math.min(CL.MT_V, d * 3) ? (M.lagT || 0) + dt : 0;
     const inside = (b.pos.x - M.mid.x) * M.n.x + (b.pos.z - M.mid.z) * M.n.z < -CL.MT_OVER_MIN && Tn.hip.y > M.lipY + 0.03; if ((M.lagT || 0) > 1.5) { K.mtInfo = 'stuck'; M.stk = true; }
-    if (inside && (d < 0.03 || M.lagT > 0.2)) { for (const f of K.feet) if (f.st === 'plant' && f.box !== M.box) { liftFoot(S, f.i, '올라서며 뗌'); const j = planted.indexOf(f); if (j >= 0) planted.splice(j, 1); } releaseHand(S, 0, '윗면에 올라앉으며 손을 뗌'); releaseHand(S, 1, '윗면에 올라앉으며 손을 뗌'); held.length = 0; K.mtEnd = K.tick; note(S, 'mantle', null, 0, '윗면에 올라앉음'); K.mt = null; }
+    if (inside && (d < 0.03 || M.lagT > 0.2)) { for (const f of K.feet) if (f.st === 'plant' && f.box !== M.box) { liftFoot(S, f.i, '올라서며 뗌'); const j = planted.indexOf(f); if (j >= 0) planted.splice(j, 1); } releaseHand(S, 0, '윗면에 올라앉으며 손을 뗌'); releaseHand(S, 1, '윗면에 올라앉으며 손을 뗌'); held.length = 0; K.mtEnd = K.tick; K.mtBox = M.box; note(S, 'mantle', null, 0, '윗면에 올라앉음'); K.mt = null; }
     return; }
   if (M && M.ph === 'stand') { const tops = K.feet.filter(f => f.st === 'plant' && f.kind === 'top' && f.box === M.box), onTop = tops[0];
     if (onTop) { M.up = up; M.k = clamp((b.pos.y + DIM.hipY - (M.lipY - CL.MT_K0)) / (CL.MT_K0 - 0.10), 0, 1);
@@ -1712,7 +1712,8 @@ function collide(S, T) {
   //   p3d-0.16.2(옵션 sideStep): 이 규칙은 몸 원점에서 10cm 안에 있는 **어느 상자든** 그 윗면을 "앉을 수 있는 바닥"으로 봐서, 엉덩이가 손·발 홀드(앞뒤 14cm)의 윗면 높이를 지나는 걸음에 몸을 22cm까지 곧바로 올렸다
   //   (오르는 중간 상태의 높은 발 — 분홍 발3: 한 걸음에 20.3cm · 분홍 3: 14.7cm, 그 걸음에 디디고 있던 다른 발이 "다리가 닿는 범위를 벗어남"). 홀드는 앉는 면이 아니다 — 골반과 홀드의 겹침은 collide가, 디딘 다리의 접힘은 footNeedH가 본다.
   //   옆 높은 발을 켜면 바닥과 볼륨(kind floor·block — 올라설 수 있는 윗면)만 본다. OLDSIDEHIP = 켜도 전처럼
-  { const sideHip = optEffect(S.opt).side && !globalThis.OLDSIDEHIP, g = groundAt(S.world, b.pos.x, b.pos.z, b.pos.y + DIM.hipY, 0, 0.1, sideHip ? x => x.kind === 'floor' || x.kind === 'block' : null); if (g.box && b.pos.y + DIM.hipY - 0.22 < g.y) { b.pos.y = g.y + 0.22 - DIM.hipY; if (b.vel.y < 0) b.vel.y = 0; } }
+  //   p3d-0.17.0: 꼭대기 올라서기로 방금 올라앉은 윗면(K.mtBox, 0.75초 동안)도 본다 — 넘겨 올라앉은 몸은 이 규칙이 윗면 위에 받친다(옆 높은 발을 켠 채 손 사이 70cm로 벽 꼭대기에서 손을 뗀 뒤 4.5m·12m에서 떨어졌다: 9 가운데 6)
+  { const sideHip = optEffect(S.opt).side && !globalThis.OLDSIDEHIP, g = groundAt(S.world, b.pos.x, b.pos.z, b.pos.y + DIM.hipY, 0, 0.1, sideHip ? x => x.kind === 'floor' || x.kind === 'block' || (x === K.mtBox && K.mtEnd !== undefined && K.tick - K.mtEnd < 90) : null); if (g.box && b.pos.y + DIM.hipY - 0.22 < g.y) { b.pos.y = g.y + 0.22 - DIM.hipY; if (b.vel.y < 0) b.vel.y = 0; } }
 }
 
 // 힘 나누기: 원하는 힘(Fd)에 가장 가깝고, 무게중심 둘레의 돌림힘이 가장 작게 남도록 접촉마다 힘을 정한다(한 접촉씩 번갈아 푼다).
