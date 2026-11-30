@@ -21,3 +21,8 @@
 | `game_metrics.py <out.jsonl> <in.jsonl…>` | 게임 표본에 같은 자세 수치를 붙인다 |
 | `compare.py <사람.jsonl> <게임.jsonl>` | 사람 대 게임의 표 |
 | `cond.py <사람.jsonl> <게임.jsonl…>` | 같은 발 자리에서의 무릎 방향 |
+| `leg_ext.mjs` | ② W를 3초 눌렀을 때 디딘 다리가 어디까지 펴지고 무엇이 멈추는가(`SRC`·`REC`·`OPT`·`SW`) |
+| `hip_over.mjs` | ③ 한 발로 선 상태의 골반–디딘 발 옆 거리(켬·끔) |
+| `foot_rise.mjs` · `fr_sum.py` | ④ 직접 보낸 발을 얼마나 높이 디디나(다리 길이 안의 발판 모두). `fr_sum.py <폴더> <이름…>`로 높이별 표 |
+| `leg_dbg_patch.py <고정 사본>` · `fr_diag.mjs` · `fd_cls.py` · `fd_sum.py` | ④의 거부를 뜯어보기: 고정 사본에 진단 갈고리를 넣고(`src`는 고치지 않는다), 발마다 고관절 판정의 항목별 값과 목표의 자리를 적는다. `RISEW=180`이면 W를 1.5초 누른 뒤에 보낸다. `fd_cls.py`는 목표의 자리(보통 · 고관절보다 위 · 바로 옆 · 엇갈림)로 나눠 센다 |
+| `hb_trace.mjs` | 짧은 구간의 길 하나를 돌리며 0.25초마다 몸의 옆 자리 · 몸 빼기 · 접촉을 적는다(`SRC`·`ROUTE`·`SW`) |
