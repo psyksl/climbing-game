@@ -1055,7 +1055,9 @@ function mtPalm(S, dt) { const K = S.climb, M = K.mt, Tn = K.T;
     const tgt = M && Tn && M.ph !== 'stand' ? clamp((Math.min(Tn.sh[0].y, Tn.sh[1].y) - (M.lipY - 0.05)) / 0.20, 0, 1) : M && M.ph === 'stand' ? (h.mtU || 0) : 0;
     if (!h.goal0) { if (!(tgt > 0)) continue; h.goal0 = h.goal.clone(); }
     h.mtU = (h.mtU || 0) + clamp(tgt - (h.mtU || 0), -CL.MT_PALM_V * dt, CL.MT_PALM_V * dt);
-    const u = mj(clamp(h.mtU, 0, 1)), palm = h.grip.clone().add(V(0, CL.MT_PALM_UP, 0)).addScaledVector(h.edge.n, -CL.MT_PALM_IN); h.goal.copy(h.goal0).lerp(palm, u); h.w.copy(h.goal);
+    // 넘기기(M.ph 'over') 동안에는 손바닥이 윗면 위에서 어깨를 따라 안쪽으로 옮겨 간다(h.mtIn — 어깨보다 2cm 바깥까지, 초속 0.5m, 30cm까지). 모서리에 붙박인 손으로는 다 펴진 팔이 몸을 붙잡아 5초 넘게 걸렸다(사람도 손을 앞으로 옮겨 짚는다)
+    const inT = M && M.ph === 'over' && Tn ? clamp(-(Tn.sh[h.i].clone().sub(h.grip).dot(h.edge.n)) - 0.02, CL.MT_PALM_IN, 0.30) : CL.MT_PALM_IN; h.mtIn = (h.mtIn ?? CL.MT_PALM_IN) + clamp(inT - (h.mtIn ?? CL.MT_PALM_IN), -0.5 * dt, 0.5 * dt);
+    const u = mj(clamp(h.mtU, 0, 1)), palm = h.grip.clone().add(V(0, CL.MT_PALM_UP, 0)).addScaledVector(h.edge.n, -h.mtIn); h.goal.copy(h.goal0).lerp(palm, u); h.w.copy(h.goal);
     if (h.mtU <= 0) { h.goal.copy(h.goal0); h.w.copy(h.goal); h.goal0 = null; } } }
 // 걸음마다(stepClimb의 처음): 올라서기의 상태 K.mt = { box, n(모서리가 보는 쪽), lipY, ph('pull' 당김·누름 | 'foot' 발을 올리는 중 | 'stand' 윗면의 발로 일어서는 중), k(숙임 0~1), hipMax(골반이 모서리 위로 오를 한계 — 발이 거부되면 조금씩 올린다) }
 function mantleTick(S, inp, held, planted, left, fwd, dt) { const K = S.climb, b = S.body, Tn = K.T; let M = K.mt || null; K.mtInfo = ''; // K.mtInfo = 화면에 알릴 것(읽기만): 'ready' 올라설 수 있는 모서리를 두 손으로 잡고 있음 · 'stuck' 올라서다 멈춤
@@ -1110,7 +1112,7 @@ function mantleTick(S, inp, held, planted, left, fwd, dt) { const K = S.climb, b
   if (M.ph === 'foot' && up && !going && !M.next && M.footT <= 0 && !K.feet.some(f => f.st === 'move')) { const q0 = mtFootPick(S, M, left, 0), q1 = mtFootPick(S, M, left, 1);
     if (q0 && q1 && !globalThis.MTNOFOOT) { const i = M.tries % 2; M.tries++; command(S, { type: 'foot', i, p: (i ? q1 : q0).toArray(), auto: true, mt: true }); if (K.feet[i].st === 'move') { M.footI = i; M.next = { i: 1 - i, p: (i ? q0 : q1).toArray(), t: K.tick + Math.round(CL.MT_FOOT_GAP * 120) }; } else { M.why = K.feet[i].why || ''; M.footT = CL.MT_FOOT_T; } }
     else { M.footT = 0.15; M.hipMax = Math.min(CL.MT_HIPMAX, M.hipMax + 0.01); M.why = '발을 올릴 자리가 없음'; M.noT = (M.noT || 0) + 0.15; if (M.noT > CL.MT_OVER_T && hip >= lipY + 0.03) mtOver(S, M); } } }
-function mtOver(S, M) { for (const f of S.climb.feet) if (f.st === 'plant' && f.box === M.box) liftFoot(S, f.i, '넘어가려고 뗌'); // 윗면에 한 발만 올라가 있으면 그 다리가 몸을 받쳐 어깨를 낮출 수 없다(팔 길이에 붙잡힌 채 멈췄다) — 발을 내리고 몸으로 넘는다
+function mtOver(S, M) { for (const f of S.climb.feet) if (f.st === 'plant' && f.box.kind !== 'floor') liftFoot(S, f.i, '넘어가려고 뗌'); // 윗면에 한 발만 올라가 있으면 그 다리가 몸을 받쳐 어깨를 낮출 수 없다(팔 길이에 붙잡힌 채 멈췄다) — 발을 내리고 몸으로 넘는다
   M.ph = 'over'; M.c = M.mid.clone().addScaledVector(M.n, -CL.MT_OVER); M.lagT = 0; M.dPrev = undefined; M.vS = 0; M.next = null; note(S, 'mantle', null, 0, '몸을 윗면 쪽으로 넘김'); }
 // 윗면에 올릴 발 i의 자리: 아래의 윗면 자리들을 직접 보낼 때의 첫 판정(hipOver — 고관절 범위)과 같은 함수로 재서, 통과하는 자리 가운데 손에 가장 가까운 자리(ds + di가 작은 것)를 돌려준다. 없으면 null
 //   골반이 막 모서리에 올라온 때에는 다리를 거의 편 먼 자리(옆 64cm)만 통과했다 — 골반이 다 올라온 뒤(오르기가 멈춘 뒤)에 고른다
@@ -1584,7 +1586,7 @@ function limbsStep(S, dt, only = null) {
 }
 function grab(S, H) {
   if (S.dry) { S.dry.end = 'grab'; H.st = 'dry'; return; }
-  const K = S.climb; if (!(H.slack > 0)) H.slack = 0; H.grabTick = K.tick; H.st = 'hold'; H.mtU = 0; H.goal0 = null; H.drag = false; H.swivel = false; H.selfBlock = 0; H.armCross = 0; H.pass = 0; H.over = false; H.hn = null; H.w.copy(H.goal); H.load = 0; H.bad = 0; H.jam = 0; H.why = ''; H.F = null;
+  const K = S.climb; if (!(H.slack > 0)) H.slack = 0; H.grabTick = K.tick; H.st = 'hold'; H.mtU = 0; H.goal0 = null; H.mtIn = undefined; H.drag = false; H.swivel = false; H.selfBlock = 0; H.armCross = 0; H.pass = 0; H.over = false; H.hn = null; H.w.copy(H.goal); H.load = 0; H.bad = 0; H.jam = 0; H.why = ''; H.F = null;
   note(S, 'grab', 'hand', H.i, '', { box: H.edge.box.name, grip: H.grip.toArray() });
   if (!K.on) enter(S, S.body.onGround ? '서서 잡음' : '공중에서 잡음');
 }
@@ -2312,7 +2314,7 @@ export function stepClimb(S, inp, dt) {
     else springV(H.rel, H.relV, goal, 0.11, dt); }
   else { H.ret = null; if (H.relV) H.relV.set(0, 0, 0); }
   limbsStep(S, dt);
-  if (S.opt && S.opt.footAssist) assistFeet(S, dt);
+  if (S.opt && S.opt.footAssist && !K.mt) assistFeet(S, dt); // 꼭대기 올라서기 중에는 발 보조가 나서지 않는다(올라서기가 제 발을 올린다 — 발 보조가 아래 홀드에 발을 다시 디뎌 몸을 붙잡았다)
   if (S.opt && S.opt.wallRest) restFeet(S, dt);
   // 기준 자리는 실제 자리에서 멀어지지 않는다(버티지 못해 처지면 따라 내려간다)
   const e = K.ref.clone().sub(b.pos); if (e.length() > CL.REF_LAG) K.ref.copy(b.pos).addScaledVector(e.normalize(), CL.REF_LAG);
