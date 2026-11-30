@@ -33,6 +33,8 @@ export function makeSim(rig, world, clips = null, acts = null) {
   S.step = inp => {
     cull(); const K = S.climb; K.events.length = 0; K.tick = S.tick; K.exited = false; S.inp = inp;
     for (const c of inp.cmd || []) command(S, c);
+    // 받은 동작으로 꼭대기에 올라선 직후(clipact.js가 K.walkHold를 켠다): 누르고 있던 이동 키는 한 번 뗄 때까지 걷기로 읽지 않는다(점프는 그대로)
+    if (K.walkHold) { if (K.on || !((inp.mx || 0) || (inp.mz || 0) || (inp.cx || 0) || (inp.cy || 0))) K.walkHold = false; else inp = { ...inp, mx: 0, mz: 0 }; }
     if (K.on) { stepClimb(S, inp, PHY.DT); if (K.exited) ground(); }
     // B3: 웅크린 채 점프도 0.08초에 뜬다. 자작 모션은 p3d-0.8.0, 캡처 모션은 p3d-0.8.2(엉덩이 오름을 늦추는 처리, clipmotion.js)에서 풀었다
     else { stepBody(S.body, inp, view); stepMotion(S.motion, S.body, inp, view, groundAt, PHY.DT); if (S.clip) stepClip(S.clip, S.motion, S.body, inp, PHY.DT, S.useClip); }

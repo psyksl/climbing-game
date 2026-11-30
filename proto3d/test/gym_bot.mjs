@@ -8,7 +8,7 @@ import { prov, provLine, provOptLine } from './provenance.mjs';
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href);
 const { makeCourseState, courseSelect, courseStep, courseView } = await imp('course.js');
-const { buildCharacter } = await imp('rig.js'), { makeGym, rayHit } = await imp('world.js'), { makeSim } = await imp('sim.js'), { limbState, aimGrip, probeHand, probeFoot } = await imp('climb.js'), THREE = await import('three');
+const { buildCharacter } = await imp('rig.js'), { makeGym: makeGym0, makeGymData, rayHit } = await imp('world.js'), { makeSim } = await imp('sim.js'), { limbState, aimGrip, probeHand, probeFoot } = await imp('climb.js'), THREE = await import('three');
 const E = process.env, CLIPS = E.MODE === 'clip' ? JSON.parse(fs.readFileSync(path.join(HERE, '../assets_local/clips.json'), 'utf8')) : null, rig = buildCharacter();
 const EASY = E.EASY !== '0', NOISE = +(E.NOISE || 0), SEEDS = (E.SEED || '1').split(',').map(Number), TRACE = !!E.TRACE, OUT = E.OUT;
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), f2 = v => (+v).toFixed(2);
@@ -16,6 +16,8 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z), f2 = v => (+v).toFixed(2);
 const LAD = E.LADDER ? E.LADDER.split(',').map(Number) : null;
 const ladder = (s, k) => { const hands = [[-0.18, 1.50, 0.32, 'start'], [0.18, 1.50, 0.32, 'start']]; let y = 1.50; for (let j = 0; y + s < 3.45; j++) { y += s; hands.push([j % 2 ? 0.18 : -0.18, +y.toFixed(3), 0.32]); } hands.push([0, +(y + s).toFixed(3), 0.6, 'top']);
   const feet = []; for (let fy = 0.30, j = 0; fy < y - 1.0; fy += s, j++) feet.push([j % 2 ? 0.38 : -0.38, +fy.toFixed(3), 0.24]); return { id: 'lad' + Math.round(s * 100), name: `사다리${Math.round(s * 100)}`, grade: '재기', color: '#3fa34d', wall: 'main', at: -6.6 + 0 * k, hands, feet }; };
+// WALL=벽.json이면 클라이밍장 대신 그 벽 자료(makeGymData)로 잰다(p3d-0.17.1: GPT가 설계한 벽을 읽어 재는 길)
+const WALLD = E.WALL ? JSON.parse(fs.readFileSync(E.WALL, 'utf8')) : null, makeGym = o => (WALLD ? makeGymData(WALLD) : makeGym0(o));
 const GYMOPT = LAD ? { courses: LAD.map(ladder) } : E.FILLER ? { filler: +E.FILLER } : {};
 const mulberry = a => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 console.log(provLine(prov()), `· 쉬운 조작 ${EASY ? '켬' : '끔'} · 누르기 ${E.PRESS === '1' ? '켬' : '끔'} · 자동 몸 맞추기 ${E.AUTOBODY !== '0' ? '켬' : '끔'} · 보조가 잡은 손을 놓지 않음 ${E.KEEP === '1' ? '켬' : '끔'} · 흔들기 ${NOISE * 100}cm${E.WBUD ? ' · W 길이 ' + E.WBUD : ''}${E.JIT ? ' · 시작 자리 옮김 ' + E.JIT + 'm' : ''}${E.PICK === '1' ? ' · 손 명령 = 손 조작 2의 떼어 보내기' : ''}`);

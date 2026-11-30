@@ -71,9 +71,18 @@ export const GYM_COURSES = [
 // 볼륨(어느 코스에도 속하지 않는 큰 상자): [면, u, 아래 높이, 폭, 높이, 깊이, 색]
 export const GYM_VOLUMES = [['main', -2.6, 3.9, 0.5, 0.4, 0.24, '#e8c21e'], ['main', 1.6, 3.4, 0.6, 0.5, 0.26, '#2f6fd0'], ['main', -0.8, 6.0, 0.7, 0.5, 0.28, '#e8c21e'], ['main', 1.4, 8.3, 0.6, 0.55, 0.26, '#2f6fd0'],
   ['lPillar', 0.75, 4.6, 0.5, 0.45, 0.24, '#e8c21e'], ['lPillar', -0.85, 7.2, 0.55, 0.45, 0.24, '#d23a32'], ['main', 7.4, 5.0, 0.6, 0.5, 0.26, '#2f6fd0'], ['main', 6.0, 9.4, 0.55, 0.45, 0.24, '#e8c21e']];
+// 벽의 칠(그림만 — 물리에 없다): [면, 꼭짓점들 [가로, 높이], 색]. 사용자 사진의 큰 삼각형 색 띠를 흉내 낸 것(임시). 매트: [최소 x·z, 최대 x·z, 색, 높이]
+const PR = '#c8372d', PB = '#2a64c4', PY = '#e8c21e', PG = '#7b7f86';
+export const GYM_PAINT = [['main', [[-1.0, 0], [1.2, 0], [0.2, 4.5]], PB], ['main', [[1.2, 0], [2.0, 0], [2.0, 6.5], [0.8, 9.0]], PR], ['main', [[-0.9, 4.6], [0.6, 7.2], [-0.9, 11.8]], PY], ['main', [[4.4, 0], [6.2, 0], [4.4, 5.5]], PB], ['main', [[4.4, 6.0], [8.5, 3.0], [8.5, 8.0], [4.4, 11.5]], PB],
+  ['main', [[6.0, 0], [8.5, 0], [8.5, 2.6]], PR], ['main', [[-8.5, 0], [-7.6, 0], [-8.5, 3.0]], PR], ['main', [[-3.6, 0], [-2.6, 0], [-3.1, 4.5], [-3.6, 4.5]], PG], ['main', [[-6.2, 4.5], [-5.0, 2.4], [-5.0, 4.5]], PB], ['main', [[-8.5, 4.42], [-1.0, 4.42], [-1.0, 4.5], [-8.5, 4.5]], '#55595f'],
+  ['lPillar', [[-1.2, 0], [1.2, 2.0], [1.2, 3.8], [-1.2, 6.4]], PR], ['lPillar', [[-1.2, 7.0], [1.2, 9.2], [-0.2, 12]], PB], ['bPillar', [[-0.7, 0], [0.7, 0], [0.7, 1.4], [-0.7, 3.2]], PY],
+  ['over', [[-2.0, 0], [-0.4, 0], [-2.0, 3.4]], PR], ['over', [[2.0, 4.5], [-0.2, 4.5], [2.0, 1.2]], PB], ['slab', [[-1.6, 4.5], [1.6, 4.5], [1.6, 2.6]], PY]];
+export const GYM_MATS = [[[-8.5, -6.3], [-1.0, -3.7], '#2c3e63', 0.004], [[-8.5, -6.6], [-5.9, 2.0], '#2c3e63', 0.005], [[-1.0, -6.7], [8.5, -5.1], '#4a4f58', 0.004]];
+const FACES0 = GYM_FACES, VOLS0 = GYM_VOLUMES;
 // 기운 면의 겉이 높이 y에서 면 틀(o·n)보다 나온 거리(계단 조각의 값)
 export function surfOff(F, y) { if (!F.tilt) return 0; const k = Math.max(0, Math.min(Math.ceil(F.h / F.step) - 1, Math.floor(y / F.step))), tn = Math.tan(Math.abs(F.tilt) * Math.PI / 180); return F.tilt > 0 ? k * F.step * tn : Math.max(0, F.h - (k + 1) * F.step) * tn; }
-export function makeGym(opt = {}) { const COURSES = opt.courses || GYM_COURSES; // opt.courses = 시험이 넣는 코스(같은 틀·같은 벽)
+// opt.faces·walls·volumes·freeHolds·pieces = 벽 자료(makeGymData)가 넣는 것 — 없으면 위의 표와 아래의 정한 값(지금의 클라이밍장)
+export function makeGym(opt = {}) { const COURSES = opt.courses || GYM_COURSES, GYM_FACES = opt.faces || FACES0, GYM_VOLUMES = opt.volumes || VOLS0; // opt.courses = 시험이 넣는 코스(같은 틀·같은 벽)
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z), boxes = [], courses = [];
   const B = (name, min, max, kind = 'block', extra = {}) => { const b = { name, min: V3(...min), max: V3(...max), kind, ...extra }; boxes.push(b); return b; };
   // 면 틀에서의 상자: u = 옆(오른쪽 +), y = 높이, d = 면(기운 면이면 그 높이의 조각 겉)에서 나온 깊이
@@ -82,9 +91,10 @@ export function makeGym(opt = {}) { const COURSES = opt.courses || GYM_COURSES; 
     return [V3(Math.min(...pts.map(p => p.x)), y0, Math.min(...pts.map(p => p.z))), V3(Math.max(...pts.map(p => p.x)), y1, Math.max(...pts.map(p => p.z)))]; };
   const hit = (mn, mx, gap) => boxes.some(b => b.kind !== 'floor' && b.kind !== 'wall' && mn.x < b.max.x + gap && b.min.x < mx.x + gap && mn.y < b.max.y + gap && b.min.y < mx.y + gap && mn.z < b.max.z + gap && b.min.z < mx.z + gap);
   B('바닥', [-30, -1, -30], [30, 0, 30], 'floor');
-  B('볼더링 벽', [-8.5, 0, -8.0], [-1.0, 4.5, -7.0], 'wall'); B('리드 벽', [-1.0, 0, -8.0], [8.5, 12.0, -7.0], 'wall');
-  B('볼더링 기둥', [-5.0, 0, -7.0], [-3.6, 4.5, -5.8], 'wall'); B('리드 기둥', [2.0, 0, -7.0], [4.4, 12.0, -5.6], 'wall');
-  B('왼쪽 벽', [-9.5, 0, -8.0], [-8.5, 4.5, 2.0], 'wall'); B('오른쪽 벽', [8.5, 0, -8.0], [9.5, 12.0, 2.0], 'wall');
+  if (opt.walls) for (const w of opt.walls) B(w.name, w.min, w.max, 'wall');
+  else { B('볼더링 벽', [-8.5, 0, -8.0], [-1.0, 4.5, -7.0], 'wall'); B('리드 벽', [-1.0, 0, -8.0], [8.5, 12.0, -7.0], 'wall');
+    B('볼더링 기둥', [-5.0, 0, -7.0], [-3.6, 4.5, -5.8], 'wall'); B('리드 기둥', [2.0, 0, -7.0], [4.4, 12.0, -5.6], 'wall');
+    B('왼쪽 벽', [-9.5, 0, -8.0], [-8.5, 4.5, 2.0], 'wall'); B('오른쪽 벽', [8.5, 0, -8.0], [9.5, 12.0, 2.0], 'wall'); }
   // 기운 면의 계단 조각(kind 'wall', stair = 윗면을 디디지 않는다, hidden = 그리지 않는다 — 매끈한 면을 따로 그린다)
   for (const [fn, F] of Object.entries(GYM_FACES)) if (F.tilt) for (let k = 0; k * F.step < F.h - 1e-6; k++) { const d = surfOff(F, k * F.step + 1e-4); if (d < 1e-4) continue; const o = V3(...F.o), t = V3(...F.t), n = V3(...F.n), pts = [];
     for (const u of F.u) for (const dd of [0, d]) pts.push(o.clone().addScaledVector(t, u).addScaledVector(n, dd)); B(`${F.tilt > 0 ? '오버행' : '슬랩'} 벽`, [Math.min(...pts.map(q => q.x)), k * F.step, Math.min(...pts.map(q => q.z))], [Math.max(...pts.map(q => q.x)), Math.min(F.h, (k + 1) * F.step), Math.max(...pts.map(q => q.z))], 'wall', { stair: true, hidden: true, face: n, panel: fn }); }
@@ -107,11 +117,12 @@ export function makeGym(opt = {}) { const COURSES = opt.courses || GYM_COURSES; 
     C.feet.forEach(([u, y, w], i) => { const [mn, mx] = boxOn(F, C.at + u - w / 2, C.at + u + w / 2, y - 0.05, y, 0, 0.14); cs.footholds.push(B(`${C.name} 발${i + 1}`, mn.toArray(), mx.toArray(), 'foothold', { course: C.id, role: 'foot', seq: i, color: C.color, face: nF })); }); }
   // 코스에 속하지 않은 홀드(실제 암장처럼 벽에 홀드가 빼곡하게 — 색은 여러 가지, 어느 코스의 규칙에도 들지 않는다. 잡을 수는 있다): 면마다 1㎡에 약 1.6개, 코스 홀드·볼륨과 15cm 넘게 떨어진 자리만. 코스 홀드보다 얕게(5~8cm) — 팔·손이 지나는 길을 덜 막게(실제 홀드는 팔이 넘어가는 둥근 혹이다).
   //   opt.free === false면 넣지 않는다(시험이 코스만으로 잴 때). 같은 씨앗이면 늘 같은 자리
-  if (opt.free !== false) { let a = 777; const r = () => ((a = (a * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff), PAL = ['#d23a32', '#2f6fd0', '#e8c21e', '#3fa34d', '#8a4fc4', '#ee7d21', '#e36fa8', '#45b8e0', '#2a2a2e', '#f4f2ea', '#8b5a2b'];
+  if (opt.freeHolds) opt.freeHolds.forEach((h, k) => { const F = GYM_FACES[h.f], [mn, mx] = boxOn(F, h.u - h.w / 2, h.u + h.w / 2, h.y - h.th, h.y, 0, h.d); B(`홀드 ${k + 1}`, mn.toArray(), mx.toArray(), 'ledge', { color: h.color, free: true, face: V3(...F.n), tilt: F.tilt || 0, spec: h }); });
+  else if (opt.free !== false) { let a = 777; const r = () => ((a = (a * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff), PAL = ['#d23a32', '#2f6fd0', '#e8c21e', '#3fa34d', '#8a4fc4', '#ee7d21', '#e36fa8', '#45b8e0', '#2a2a2e', '#f4f2ea', '#8b5a2b'];
     const area = { main: [[-8.4, -1.1, 0.2, 4.3], [-0.9, 1.9, 0.2, 11.8], [4.5, 8.4, 0.2, 11.8]], bPillar: [[-0.6, 0.6, 0.2, 4.3]], lPillar: [[-1.1, 1.1, 0.2, 11.8]], left: [[-0.8, 4.4, 0.2, 4.3]], over: [[-1.9, 1.9, 0.3, 4.3]], slab: [[-1.5, 1.5, 0.3, 4.3]], bPillarR: [[-0.5, 0.5, 0.2, 4.3]], lPillarR: [[-0.6, 0.6, 0.2, 11.8]] };
     let k = 0; for (const [f, rects] of Object.entries(area)) { const F = GYM_FACES[f]; for (const [u0, u1, y0, y1] of rects) { const n = Math.round((u1 - u0) * (y1 - y0) * 1.6);
       for (let j = 0; j < n; j++) { const w = 0.10 + r() * 0.12, th = 0.05 + r() * 0.04, u = u0 + w / 2 + r() * (u1 - u0 - w), y = y0 + th + r() * (y1 - y0 - th), d = 0.05 + r() * 0.03, [mn, mx] = boxOn(F, u - w / 2, u + w / 2, y - th, y, 0, d);
-        if (!hit(mn, mx, 0.15) && !boxes.some(b => b.kind === 'wall' && mn.x < b.max.x - 1e-6 && b.min.x < mx.x - 1e-6 && mn.y < b.max.y && b.min.y < mx.y && mn.z < b.max.z - 1e-6 && b.min.z < mx.z - 1e-6)) B(`홀드 ${++k}`, mn.toArray(), mx.toArray(), 'ledge', { color: PAL[Math.floor(r() * PAL.length)], free: true, face: V3(...F.n), tilt: F.tilt || 0 }); } } } }
+        if (!hit(mn, mx, 0.15) && !boxes.some(b => b.kind === 'wall' && mn.x < b.max.x - 1e-6 && b.min.x < mx.x - 1e-6 && mn.y < b.max.y && b.min.y < mx.y && mn.z < b.max.z - 1e-6 && b.min.z < mx.z - 1e-6)) { const color = PAL[Math.floor(r() * PAL.length)]; B(`홀드 ${++k}`, mn.toArray(), mx.toArray(), 'ledge', { color, free: true, face: V3(...F.n), tilt: F.tilt || 0, spec: { f, u, y, w, th, d, color } }); } } } } }
   // 코스마다 시작 자리: 시작 홀드들의 가운데 아래, 그 면에서 0.42m 앞, 면을 본다(main.js의 T, 시험 봇)
   //   슬랩은 발치가 나와 있어 손 홀드가 멀다 → 발치에서 0.24m(벽에 바짝)
   for (const cs of courses) { const F = cs.frame, st = cs.holds.filter(h => h.role === 'start'), c = st.reduce((a, h) => a.add(h.min.clone().add(h.max).multiplyScalar(0.5)), V3(0, 0, 0)).multiplyScalar(1 / st.length), n = V3(...F.n);
@@ -121,11 +132,27 @@ export function makeGym(opt = {}) { const COURSES = opt.courses || GYM_COURSES; 
   // 누르기 시험 조각(p3d-0.15.3, GPT의 0.15.2 검토 작업 D: "기존 초록 구간은 유지하고, 낮은 턱 하나의 별도 시험 조각을 추가하여 매달리기 → 손바닥 누르기 → 발로 올라서기를 확인한다").
   //   벽에서 떨어져 혼자 선 대(臺): 윗면 높이 1.55m(어깨보다 조금 위 — 낮은 턱), 깊이 0.9m(올라설 수 있는 윗면), 앞면(+z)에 발판 둘(0.45m·0.95m). 기존 벽·코스·홀드는 그대로다(맨 끝에 더해 앞의 상자 순서도 같다).
   //   모양·자리·이름은 임시. opt.press === false면 넣지 않는다
-  if (opt.press !== false) { // 색(p3d-0.15.4, GPT 시안 — 그림만. 치수·충돌은 그대로): 옆면 중간 회색·윗면 밝은 회색·윗모서리의 밝은 선, 발판은 청록 회색에 윗면만 밝게
+  if (opt.pieces) for (const q of opt.pieces) B(q.name, q.min, q.max, q.kind || 'block', { ...(q.color ? { color: q.color } : {}), ...(q.colorTop ? { colorTop: q.colorTop } : {}), ...(q.edgeTop ? { edgeTop: q.edgeTop } : {}), piece: q.piece || 'piece', ...(q.face ? { face: V3(...q.face) } : {}) });
+  else if (opt.press !== false) { // 색(p3d-0.15.4, GPT 시안 — 그림만. 치수·충돌은 그대로): 옆면 중간 회색·윗면 밝은 회색·윗모서리의 밝은 선, 발판은 청록 회색에 윗면만 밝게
     B('누르기 대', [0.6, 0, -2.6], [2.4, 1.55, -1.7], 'block', { color: '#7E8583', colorTop: '#BFC6C2', edgeTop: '#E5EBE5', piece: 'press' });
     B('누르기 대 발판1', [1.25, 0.40, -1.7], [1.75, 0.45, -1.56], 'foothold', { color: '#5F8584', colorTop: '#8FB0AE', piece: 'press', face: V3(0, 0, 1) }); B('누르기 대 발판2', [1.25, 0.90, -1.7], [1.75, 0.95, -1.56], 'foothold', { color: '#5F8584', colorTop: '#8FB0AE', piece: 'press', face: V3(0, 0, 1) }); }
-  return { boxes, courses, gym: true, faces: GYM_FACES, spawn: { pos: [-2.0, 0, 0.5], yaw: Math.PI }, pressPiece: opt.press !== false ? { startPos: [1.5, 0, -1.28], startYaw: Math.PI } : null };
+  if (opt.faces) return { boxes, courses, gym: true, faces: GYM_FACES, spawn: opt.spawn || { pos: [-2.0, 0, 0.5], yaw: Math.PI }, pressPiece: opt.pressStart || null, custom: true, paint: opt.paint || [], mats: opt.mats || [] };
+  const paint = GYM_PAINT.map(([face, pts, color]) => ({ face, pts, color })), mats = GYM_MATS.map(([min, max, color, y]) => ({ min, max, color, y }));
+  return { boxes, courses, gym: true, faces: GYM_FACES, spawn: { pos: [-2.0, 0, 0.5], yaw: Math.PI }, pressPiece: opt.press !== false ? { startPos: [1.5, 0, -1.28], startYaw: Math.PI } : null, paint, mats };
 }
+// 벽 자료(JSON — docs/벽_설계_양식, tools/gym_export.mjs가 내보내는 것과 같은 양식)를 읽어 지형을 만든다(p3d-0.17.1: 벽의 설계를 GPT가 맡는다 — 사용자 제안 2026-11-30).
+//   같은 엔진·같은 한계다: 면은 x축이나 z축에 나란하고, 기운 면은 계단 조각의 근사, 홀드는 윗모서리를 잡는 막대와 발판. 자료의 잘못(없는 면·면 밖의 홀드·겹침)은 tools/gym_check.mjs가 먼저 본다
+export function makeGymData(D) { const deg = Math.PI / 180;
+  const faces = Object.fromEntries(Object.entries(D.면).map(([k, f]) => [k, { o: f.원점, t: f.오른쪽, n: f.바깥, u: f.가로범위, h: f.높이, ...(f.기울기_도 ? { tilt: f.기울기_도, step: f.조각높이 || 0.15 } : {}) }]));
+  const courses = (D.코스 || []).map(C => ({ id: C.id, name: C.이름, grade: C.난이도 || '', color: C.색, face: C.면, at: C.기준가로 || 0, hands: C.손홀드.map(h => [h.가로, h.윗면높이, h.폭, h.역할 || 'hand', h.방법]), feet: (C.발판 || []).map(f => [f.가로, f.윗면높이, f.폭]) }));
+  const press = (D.따로선것 || []).find(q => q.조각 === 'press' && (q.종류 || 'block') === 'block');
+  return makeGym({ faces, courses, walls: D.벽.map(w => ({ name: w.이름, min: w.최소, max: w.최대 })), volumes: (D.볼륨 || []).map(v => [v.면, v.가로, v.아래높이, v.폭, v.높이, v.깊이, v.색]),
+    freeHolds: (D.코스밖홀드 || []).map(h => ({ f: h.면, u: h.가로, y: h.윗면높이, w: h.폭, th: h.두께 || 0.07, d: h.깊이 || 0.06, color: h.색 })),
+    pieces: (D.따로선것 || []).map(q => ({ name: q.이름, kind: q.종류 || 'block', min: q.최소, max: q.최대, color: q.색, colorTop: q.윗면색, edgeTop: q.모서리색, piece: q.조각, face: q.바깥 })),
+    spawn: D.시작자리 ? { pos: D.시작자리.자리, yaw: (D.시작자리.방향_도 ?? 180) * deg } : null, pressStart: press ? { startPos: [(press.최소[0] + press.최대[0]) / 2, 0, press.최대[2] + 0.42], startYaw: Math.PI } : null,
+    paint: (D.칠 || []).map(q => ({ face: q.면, pts: q.꼭짓점, color: q.색 })), mats: (D.매트 || []).map(q => ({ min: q.최소, max: q.최대, color: q.색 || '#2c3e63', y: q.높이 })) });
+}
+
 
 // 다른 벽으로 옮겨 가기 시험용 지형(p3d-0.10.4, GPT의 0.10.3 검토 "다른 벽으로 이동하는 시험용 조각은 바로 만든다 — 기존 코스는 그대로").
 // 기본 지형(makeWorld)과 따로 쓴다(화면: ?world=corner, 시험: test/corner_check.mjs). 벽 A의 앞면(+z)과 오른쪽 옆면(+x = 벽 B)이 바깥 모서리(x = 0, z = −3)에서 만난다.
@@ -194,17 +221,13 @@ export function buildWorldMeshes(world, scene) {
   // 클라이밍장의 그림만 하는 것(물리에 없다 — 상자 목록에 넣지 않는다): 매트, 벽의 색 띠(삼각형 칠), 시작·완등 테이프, 코스 이름표. 모양은 임시(GPT 디자인 요청)
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
   const flat = (w, d, color, x, y, z) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ color, roughness: 1 })); m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.receiveShadow = true; scene.add(m); };
-  flat(7.5, 2.6, '#2c3e63', -4.75, 0.004, -5.0); flat(2.6, 8.6, '#2c3e63', -7.2, 0.005, -2.3); flat(9.5, 1.6, '#4a4f58', 3.75, 0.004, -5.9);
+  for (const q of world.mats || []) flat(q.max[0] - q.min[0], q.max[1] - q.min[1], q.color, (q.min[0] + q.max[0]) / 2, q.y ?? 0.004, (q.min[1] + q.max[1]) / 2);
   // 면 위의 칠: 면 틀(o, t, n)에서 (u, y) 꼭짓점들을 면보다 3mm 앞에 칠한다
   const paint = (F, pts, color, off = 0.003) => { const o = V3(...F.o), t = V3(...F.t), n = V3(...F.n), g = new THREE.BufferGeometry(), P = [];
     for (let k = 1; k + 1 < pts.length; k++) for (const [u, y] of [pts[0], pts[k], pts[k + 1]]) { const p = o.clone().addScaledVector(t, u).addScaledVector(n, off).setY(y); P.push(p.x, p.y, p.z); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 1, side: THREE.DoubleSide })); m.receiveShadow = true; scene.add(m); };
-  const FS = world.faces || {}, R = '#c8372d', Bl = '#2a64c4', Y = '#e8c21e', G = '#7b7f86';
-  if (FS.main) { const M = FS.main; paint(M, [[-1.0, 0], [1.2, 0], [0.2, 4.5]], Bl); paint(M, [[1.2, 0], [2.0, 0], [2.0, 6.5], [0.8, 9.0]], R); paint(M, [[-0.9, 4.6], [0.6, 7.2], [-0.9, 11.8]], Y); paint(M, [[4.4, 0], [6.2, 0], [4.4, 5.5]], Bl); paint(M, [[4.4, 6.0], [8.5, 3.0], [8.5, 8.0], [4.4, 11.5]], Bl);
-    paint(M, [[6.0, 0], [8.5, 0], [8.5, 2.6]], R); paint(M, [[-8.5, 0], [-7.6, 0], [-8.5, 3.0]], R); paint(M, [[-3.6, 0], [-2.6, 0], [-3.1, 4.5], [-3.6, 4.5]], G); paint(M, [[-6.2, 4.5], [-5.0, 2.4], [-5.0, 4.5]], Bl);
-    paint(M, [[-8.5, 4.42], [-1.0, 4.42], [-1.0, 4.5], [-8.5, 4.5]], '#55595f'); }
-  if (FS.lPillar) { const P = FS.lPillar; paint(P, [[-1.2, 0], [1.2, 2.0], [1.2, 3.8], [-1.2, 6.4]], R); paint(P, [[-1.2, 7.0], [1.2, 9.2], [-0.2, 12]], Bl); }
-  if (FS.bPillar) paint(FS.bPillar, [[-0.7, 0], [0.7, 0], [0.7, 1.4], [-0.7, 3.2]], Y);
+  const FS = world.faces || {}, PAINT = world.paint || [];
+  for (const q of PAINT) if (FS[q.face] && !FS[q.face].tilt) paint(FS[q.face], q.pts, q.color);
   // 기운 면: 계단 조각의 가운데를 지나는 매끈한 면(앞면·두 옆면·윗면)과 그 위의 칠
   for (const F of Object.values(FS)) if (F.tilt) { const o = V3(...F.o), t = V3(...F.t), n = V3(...F.n), tn = Math.tan(Math.abs(F.tilt) * Math.PI / 180), dOf = y => (F.tilt > 0 ? y : F.h - y) * tn, P = (u, y, d) => o.clone().addScaledVector(t, u).addScaledVector(n, d).setY(y), [u0, u1] = F.u;
     const quad = (a, b, c, d, color) => { const g = new THREE.BufferGeometry(), A = []; for (const q of [a, b, c, a, c, d]) A.push(q.x, q.y, q.z); g.setAttribute('position', new THREE.Float32BufferAttribute(A, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 0.95, side: THREE.DoubleSide })); m.receiveShadow = true; m.castShadow = true; scene.add(m); };
@@ -213,7 +236,7 @@ export function buildWorldMeshes(world, scene) {
     quad(P(u0, F.h, 0), P(u1, F.h, 0), P(u1, F.h, dOf(F.h)), P(u0, F.h, dOf(F.h)), '#b8b1a2');
     // 칠(면 위 4mm): 면의 기울기를 따라
     const tri = (pts, color) => { const g = new THREE.BufferGeometry(), A = []; for (let k = 1; k + 1 < pts.length; k++) for (const [u, y] of [pts[0], pts[k], pts[k + 1]]) { const q = P(u, y, dOf(y) + 0.004); A.push(q.x, q.y, q.z); } g.setAttribute('position', new THREE.Float32BufferAttribute(A, 3)); g.computeVertexNormals(); scene.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 1, side: THREE.DoubleSide }))); };
-    if (F.tilt > 0) { tri([[u0, 0], [u0 + 1.6, 0], [u0, 3.4]], R); tri([[u1, 4.5], [u1 - 2.2, 4.5], [u1, 1.2]], Bl); } else tri([[u0, 4.5], [u1, 4.5], [u1, 2.6]], Y); }
+    for (const q of PAINT) if (FS[q.face] === F) tri(q.pts, q.color); }
   if (typeof document === 'undefined') return;
   const tape = (h, color, below) => { const n = h.face || V3(0, 0, 1), c = h.min.clone().add(h.max).multiplyScalar(0.5), back = c.clone().addScaledVector(n, -((n.x ? h.max.x - h.min.x : h.max.z - h.min.z) / 2 - 0.003));
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.10, 0.10), new THREE.MeshStandardMaterial({ color, roughness: 1 })); m.position.copy(back).setY(h.min.y - below); m.lookAt(m.position.clone().add(n)); scene.add(m); };

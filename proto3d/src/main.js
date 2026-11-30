@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { buildCharacter, BODY } from './rig.js';
 import { buildHuman, makeRetarget } from './human.js';
-import { makeWorld, makeFixtureWorld, makeGym, buildWorldMeshes, rayHit } from './world.js';
+import { makeWorld, makeFixtureWorld, makeGym, makeGymData, buildWorldMeshes, rayHit } from './world.js';
 import { PHY } from './controller.js';
 import { makeSim } from './sim.js';
 import { BIND, conflicts, keyName, makeInput, setKeys, resetKeys, loadKeys, TAP } from './input.js';
@@ -16,7 +16,7 @@ import GALLERY from 'gallery-data'; // 동작 보기용 자료(받은 동작 전
 import { poseRaw } from './clipmotion.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.17.0';
+export const VERSION = 'p3d-0.17.1';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 const params = new URLSearchParams(globalThis.P3D_PROFILE || ''); for (const [k, v] of new URLSearchParams(location.search)) params.set(k, v);
@@ -30,7 +30,9 @@ const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(4, 8, 5)
 
 // 지형(p3d-0.14.0): 화면 기본 = 클라이밍장. ?world=old = 옛 작은 벽(시험의 기준 장면 — ?test·?manual로 여는 브라우저 시험은 따로 정하지 않으면 이것), ?world=corner = 다른 벽으로 옮겨 가기 시험용(p3d-0.10.4)
 const WNAME = params.get('world') || (params.has('test') || params.has('manual') ? 'old' : 'gym');
-const world = WNAME === 'corner' ? makeFixtureWorld() : WNAME === 'old' ? makeWorld() : makeGym(); buildWorldMeshes(world, scene);
+// 벽 자료를 적어 넣은 빌드(tools/wall_build.mjs — P3D_WALL)는 그 벽을 연다(p3d-0.17.1). ?world=gym이면 원래의 클라이밍장
+const WALLDATA = globalThis.P3D_WALL && params.get('world') !== 'gym' ? globalThis.P3D_WALL : null;
+const world = WNAME === 'corner' ? makeFixtureWorld() : WNAME === 'old' ? makeWorld() : WALLDATA ? makeGymData(WALLDATA) : makeGym(); buildWorldMeshes(world, scene);
 if (world.gym) { Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 13, bottom: -3 }); sun.shadow.mapSize.set(2048, 2048); sun.position.set(2, 14, 8); scene.fog = new THREE.Fog('#cfd6dc', 40, 90); } // 클라이밍장은 12m 벽을 멀리서도 보게 안개를 멀리
 const rig = buildCharacter(); scene.add(rig.root);
 const skel = new THREE.SkeletonHelper(rig.mesh); skel.visible = false; scene.add(skel);
@@ -61,6 +63,8 @@ let SAVED0 = {}; try { const sv = JSON.parse(localStorage.getItem('p3dOpt_v1') |
 // 주소·파일 안의 설정으로 정한 값(URLK)은 저장하지 않는다(그 실행에만 쓴다) — 사용자가 그 뒤에 키로 직접 바꾸면 그때부터 저장한다(userSet)
 const URLK = new Set(), urlOpt = (p, k) => { if (params.has(p)) { OPT[k] = params.get(p) !== '0'; URLK.add(k); } }, userSet = k => URLK.delete(k);
 urlOpt('foot', 'footAssist');
+// 손 조작(p3d-0.17.1): ?hand=2 — 사용자에게 주는 파일은 손 조작 2로 연다(사용자 결정 2026-11-29 "손 조작 2가 기준". 깨끗한 브라우저의 기본은 1이라 GPT가 연 파일은 1이었다 — 0.17.0 검토). 저장하지 않는다(H로 바꾸면 그때부터 저장)
+{ const v = params.get('hand'); if (v === '1' || v === '2') { OPT.handMode = +v; URLK.add('handMode'); } }
 // 비교 후보(p3d-0.15.2): ?keep=1 = 보조가 먼저 잡은 손을 놓지 않음(기본 끔. 키를 새로 두지 않는다 — GPT의 0.15.1 재검토). 저장된 설정보다 주소가 먼저다
 urlOpt('keep', 'keepHold');
 // 전신 연결(p3d-0.15.3 — **비교 후보, 화면 기본 끔**. 닿는 범위·버티는 범위가 달라지는 변경이라 사용자·GPT의 결정 전에는 기본으로 두지 않는다): ?link=1 = 켬(개발 모드의 9 키로도). 저장된 설정보다 주소가 먼저다
@@ -384,7 +388,7 @@ function frame(now) {
   input.setMode(gal.on ? 'gallery' : viewMode ? 'view' : sim.climb.on ? 'wall' : 'ground'); drawHelp();
   if (input.wasPressed('reset')) reset();
   if (input.wasPressed('wallStart')) wallStart();
-  if (input.wasPressed('handMode')) { cancelHolds('handMode'); OPT.handMode = OPT.handMode === 2 ? 1 : 2; saveOpt(); }
+  if (input.wasPressed('handMode')) { cancelHolds('handMode'); OPT.handMode = OPT.handMode === 2 ? 1 : 2; userSet('handMode'); saveOpt(); }
   // 보조를 켜고 끄는 것은 "보조 다시 시작"의 뜻이다: 직접 뗀 발의 표시를 지운다(그 밖에는 그 발을 다시 보낼 때만 지워진다)
   if (input.wasPressed('poseAssist')) { OPT.poseAssist = !OPT.poseAssist; syncOpt(); saveOpt(); }
   if (input.wasPressed('press')) { OPT.press = !OPT.press; syncOpt(); saveOpt(); }
