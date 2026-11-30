@@ -1073,8 +1073,13 @@ const ACT_API = { note: (...a) => note(...a), releaseHand: (...a) => releaseHand
 // 올라설 수 있는 윗면의 모서리인가: 얇은 턱·발판·기운 면의 계단 조각이 아니고, 윗면이 모서리에서 안쪽으로 MT_DEPTH 넘게 이어지며, 잡은 자리 둘레의 윗면 위(MT_HEAD까지)에 다른 상자가 없다
 //   p3d-0.17.3: 기운 벽은 계단 조각으로 되어 있어 꼭대기의 앞 윗모서리가 **가장 높은 조각**의 모서리다(뒤 받침 상자의 앞선보다 0.88m 앞 — 3.45m 오버행). 전에는 계단 조각을 모두 빼서 기운 벽 꼭대기에서는 올라서기가 시작되지 않았다
 //   (사용자 영상 B 00:35.8 · C 02:52 · D 02:10 — GPT의 통합 전달문 2절). 가운데 조각은 바로 위에 다음 조각이 있어 아래의 "윗면 위에 다른 상자가 없다"에서 걸러진다. OLDSTAIRTOP = 전처럼
+// 잡은 자리 p에서 모서리 안쪽으로 MT_DEPTH까지 같은 높이(1.2cm 안)의 윗면이 끊기지 않고 이어지는가(5cm마다 — 이어진 상자 아무것이나)
+function topRun(S, x, e, p) { const bx = (S.worldAll || S.world).boxes, y = x.max.y; for (let d = 0.05; d <= CL.MT_DEPTH + 1e-6; d += 0.05) { const q = p.clone().addScaledVector(e.n, -d);
+    if (!bx.some(o => o.kind !== 'floor' && Math.abs(o.max.y - y) < 0.012 && q.x > o.min.x - 1e-4 && q.x < o.max.x + 1e-4 && q.z > o.min.z - 1e-4 && q.z < o.max.z + 1e-4)) return false; } return true; }
 function standTop(S, e, p) { const x = e.box; if (!x || (x.stair && globalThis.OLDSTAIRTOP) || x.kind === 'floor' || x.kind === 'ledge' || x.kind === 'foothold') return false;
-  if ((Math.abs(e.n.z) > 0.5 ? x.max.z - x.min.z : x.max.x - x.min.x) < CL.MT_DEPTH) return false;
+  //   p3d-0.17.3: 윗면의 깊이는 그 상자 하나가 아니라 같은 높이로 이어진 상자들로 잰다 — 5° 기운 벽의 가장 높은 조각은 깊이 0.29m이고 그 뒤의 받침 상자가 같은 높이로 1.15m 이어지는데,
+  //   조각 하나만 재서 올라설 모서리가 아니라고 봤다(시험용 5° 변형에서 올라서기가 시작되지 않음 — GPT 통합 전달문 2절 "정상용 윗면과 실제 접근 모서리를 연결"). OLDTOPDEPTH = 전처럼
+  if ((Math.abs(e.n.z) > 0.5 ? x.max.z - x.min.z : x.max.x - x.min.x) < CL.MT_DEPTH && (globalThis.OLDTOPDEPTH || !topRun(S, x, e, p))) return false;
   const t = V(-e.n.z, 0, e.n.x), pts = [p.clone().addScaledVector(e.n, -0.02).addScaledVector(t, 0.3), p.clone().addScaledVector(e.n, -0.5).addScaledVector(t, -0.3)];
   const x0 = Math.min(pts[0].x, pts[1].x), x1 = Math.max(pts[0].x, pts[1].x), z0 = Math.min(pts[0].z, pts[1].z), z1 = Math.max(pts[0].z, pts[1].z), y0 = x.max.y + 0.02, y1 = x.max.y + CL.MT_HEAD;
   for (const o of (S.worldAll || S.world).boxes) { if (o === x || o.kind === 'floor') continue; if (o.min.x < x1 && o.max.x > x0 && o.min.y < y1 && o.max.y > y0 && o.min.z < z1 && o.max.z > z0) return false; }
@@ -1189,7 +1194,7 @@ export function command(S, c) {
   // 직접 뗀 발(userOff)은 사용자가 그 발을 다시 보내거나 보조를 켜고 끌 때(= 보조 다시 시작)까지 보조·벽 딛기가 다시 보내지 않는다.
   // 시간이 지났거나 손을 옮겼다고 다시 붙이지 않는다(p3d-0.8.1, GPT 결정. 0.7.0은 1.5초 뒤, 0.8.0은 손을 새로 잡으면 다시 보냈다)
   if (c.type === 'assistResume') { for (const F of K.feet) { F.userOff = false; F.offBox = null; } return; }
-  if (c.type === 'release') { if (c.limb === 'hand') { K.hands[c.i].arm = null; K.hands[c.i].planWait = null; const had = K.hands.some(h => h.st === 'hold'); releaseHand(S, c.i, '놓음'); if (had && K.on && !K.hands.some(h => h.st === 'hold')) relSnap(S); } else liftFoot(S, c.i, '뗌'); return; }
+  if (c.type === 'release') { if (c.limb === 'hand') { K.hands[c.i].arm = null; K.hands[c.i].planWait = null; const had = K.hands.some(h => h.st === 'hold'); releaseHand(S, c.i, '놓음'); K.rjRelT = K.tick; if (had && K.on && !K.hands.some(h => h.st === 'hold')) relSnap(S); } else liftFoot(S, c.i, '뗌'); return; }
   if (c.type === 'hand') {
     const H = K.hands[c.i], g = resolveGrip(S.worldAll || S.world, pt);
     if (kneePendTry(S, c, 'hand', H.st === 'hold' && !!c.pick && !c.useAdj && !c.back && !c.armed && !c.planned)) return;
@@ -1677,11 +1682,16 @@ function exit(S, standing, g) {
 //   relSnap = 마지막 손을 놓는 명령의 순간에 디딘 발판(바닥 빼고)을 적는다. Space가 먼저 눌려 벽 도약 힘주기(K.push)가 RJ_WIN 안이면 pre = 참.
 //   relJumpTick = 걸음의 처음(명령 다음, 벽·지상 계산 전)에: 스냅샷이 RJ_WIN 안이고 몸이 그 자리에서 8cm 안이며 다시 잡은 손이 없을 때, Space를 새로 눌렀거나(pre면 곧바로) → 한 번 속도를 주고 발을 떼어 공중으로.
 //   그동안 벽에서 떨어졌어도(균형을 잃음) RJ_WIN 안이면 뛴다. 바닥에 선 발은 지상 점프가 맡는다. 벽 도약 힘주기는 거둔다(두 번 뛰지 않게)
-function relSnap(S) { const K = S.climb, b = S.body; if (!optEffect(S.opt).rjump) return; const pl = K.feet.filter(f => f.st === 'plant' && f.box && f.box.kind !== 'floor');
+//   Space가 먼저 눌려 벽 도약 힘주기가 발을 먼저 떼어 냈으면(실제 키 이벤트: Space → 0.1초 뒤 Q·E가 다른 화면 장에 따로 들어옴) 힘주기를 시작할 때 적어 둔 발(K.rjPush)로 스냅샷을 만든다
+function relSnap(S) { const K = S.climb, b = S.body; if (!optEffect(S.opt).rjump) return; let pl = K.feet.filter(f => f.st === 'plant' && f.box && f.box.kind !== 'floor').map(f => f.box.name), pos = b.pos.clone(), pre = !!(K.push && K.push.t <= CL.RJ_WIN);
+  const P = K.rjPush; if (P && (K.tick - P.tick) / 120 <= CL.PUSH_T + CL.RJ_WIN && P.feet.length > pl.length) { pl = P.feet; pos = P.pos.clone(); pre = true; }
   if (!pl.length) { K.rjSnap = null; return; } const fwd = V(Math.sin(b.yaw), 0, Math.cos(b.yaw));
-  K.rjSnap = { tick: K.tick, pos: b.pos.clone(), nF: pl.length, feet: pl.map(f => f.box.name), out: fwd.clone().negate(), left: V(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), pre: !!(K.push && K.push.t <= CL.RJ_WIN) }; note(S, 'rjSnap', null, 0, `두 손을 놓음 — 디딘 발 ${pl.length}개(${pl.map(f => f.box.name).join('·')})`); }
-export function relJumpTick(S, inp) { const K = S.climb, b = S.body, press = !!inp.jump && !K.rjHeld; K.rjHeld = !!inp.jump; const sn = K.rjSnap; if (!sn) return null;
-  if (!optEffect(S.opt).rjump || (K.tick - sn.tick) / 120 > CL.RJ_WIN || K.hands.some(h => h.st === 'hold') || b.pos.distanceTo(sn.pos) > 0.08 || K.act) { K.rjSnap = null; return null; }
+  K.rjSnap = { tick: K.tick, pos, nF: pl.length, feet: pl, out: fwd.clone().negate(), left: V(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), pre }; note(S, 'rjSnap', null, 0, `두 손을 놓음 — 디딘 발 ${pl.length}개(${pl.join('·')})${pre ? ' · Space 먼저' : ''}`); }
+export function relJumpTick(S, inp) { const K = S.climb, b = S.body, press = !!inp.jump && !K.rjHeld; K.rjHeld = !!inp.jump;
+  // 힘주기 도중에 손을 하나 놓고 남은 손이 미끄러져 빠졌을 때(놓는 명령이 아니어서 relSnap이 불리지 않음)도 힘주기의 발 기록으로 스냅샷을 만든다
+  if (!K.rjSnap && K.rjPush && optEffect(S.opt).rjump && K.on && !K.hands.some(h => h.st === 'hold') && K.tick - (K.rjRelT ?? -999) <= CL.RJ_WIN * 120 && (K.tick - K.rjPush.tick) / 120 <= CL.PUSH_T + CL.RJ_WIN) relSnap(S);
+  const sn = K.rjSnap; if (!sn) return null;
+  if (!optEffect(S.opt).rjump || (K.tick - sn.tick) / 120 > CL.RJ_WIN || K.hands.some(h => h.st === 'hold') || b.pos.distanceTo(sn.pos) > (sn.pre ? 0.25 : 0.08) || K.act) { K.rjSnap = null; return null; }
   if (!(press || sn.pre)) return null;
   const side = -(inp.cx || 0) * (inp.cxSign || 1), back = (inp.cy || 0) < 0, k = sn.nF >= 2 ? 1 : CL.RJ_ONE;
   const v = back ? sn.out.clone().multiplyScalar(CL.RJ_BACK[0]).add(V(0, CL.RJ_BACK[1], 0)) : V(0, CL.RJ_V, 0).addScaledVector(sn.out, CL.RJ_OUT).addScaledVector(sn.left, side * CL.RJ_SIDE);
@@ -2201,6 +2211,7 @@ export function stepClimb(S, inp, dt) {
   if (jumpPress && !K.push && (held.length || planted.length)) {
     const out = nW.lengthSq() > 0.01 ? nW.clone() : fwd.clone().negate(), back = (inp.cy || 0) < 0;
     const dir = back ? out.clone().multiplyScalar(0.85).add(V(0, 0.45, 0)) : V(0, 1 + 0.3 * Math.max(0, inp.cy || 0), 0).addScaledVector(left, side * 0.75).addScaledVector(out, 0.12);
+    if (optEffect(S.opt).rjump) K.rjPush = { tick: K.tick, pos: b.pos.clone(), feet: planted.filter(f => f.box && f.box.kind !== 'floor').map(f => f.box.name) };
     K.push = { t: 0, dir: dir.normalize(), held: true, v0: b.vel.clone() }; note(S, 'push', null, 0, back ? '벽을 차고 뒤로' : side ? (side > 0 ? '왼쪽 위로 뛰기' : '오른쪽 위로 뛰기') : '위로 뛰기');
   }
   if (K.push) { if (!inp.jump) K.push.held = false; if ((K.push.t += dt) > CL.PUSH_T || !K.push.held) { const P = K.push; K.push = null; note(S, 'pushEnd', null, 0, '', { dv: +b.vel.clone().sub(P.v0).length().toFixed(2), vel: b.vel.toArray() }); } }

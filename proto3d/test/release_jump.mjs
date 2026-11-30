@@ -3,7 +3,7 @@
 //   도약 힘주기(push)가 시작됐나 · 몸의 가장 큰 위 속도 · 0.8초 뒤의 자리 변화 · 끝의 상태(벽·땅·공중) · 놓은 손이 다시 잡혔나/예약됐나 · 지상 점프가 났나 · 골반이 한 걸음에 크게 옮겨 갔나
 // 지지 상태: hf2 = 두 손 + 두 발(발판) · hf1 = 두 손 + 한 발 · h = 두 손 + 발은 바닥(낮은 벽이라 발을 떼도 바닥에 닿는다) · hang = 높은 홀드에 두 손만(발이 뜸) · floor = 바닥에 선 채 두 손
 //   land = 바닥에 선 채 놓은 뒤 · fall = 높은 홀드에서 놓아 떨어진 뒤 착지하고 LAND걸음 뒤
-// 입력 순서: same = 두 손 놓기와 Space를 같은 걸음 · relThen = 두 손 놓기 → 다음 걸음 Space · jumpThen = Space → 다음 걸음 두 손 놓기 · jump = Space만 · rel = 두 손 놓기만 · back = S+Space(벽을 차고 뒤로)
+// 입력 순서: jumpLate = Space → 0.1초 뒤 왼손 놓기 → 0.07초 뒤 오른손 놓기(실제 키 이벤트에서 본 순서) · same = 두 손 놓기와 Space를 같은 걸음 · relThen = 두 손 놓기 → 다음 걸음 Space · jumpThen = Space → 다음 걸음 두 손 놓기 · jump = Space만 · rel = 두 손 놓기만 · back = S+Space(벽을 차고 뒤로)
 // 사용: WALL=벽.json [COURSE=first_steps] [SUP=hf2,hf1,h,hang,floor,land,fall] [LAND=0] [ORD=same,relThen,jumpThen,jump,rel] [MODE=clip] [드리는 설정의 스위치들] [VERB=1] node test/release_jump.mjs
 import { prov, provLine, provOptLine } from './provenance.mjs';
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
@@ -47,7 +47,7 @@ for (const sup of SUPS) for (const ord of ORDS) { if ((sup === 'land' || sup ===
   const s0 = prep(sup), K = sim.climb, k0 = K.log.length, p0 = sim.body.pos.clone(), t0 = sim.tick; let vyMax = -9, hopMax = 0, hp = hip(), pushAt = -1, rjAt = -1, gJump = -1, regrab = 0, reArm = 0;
   const relBoth = [rel('hand', 0), rel('hand', 1)], J = ord === 'back' ? { jump: true, cy: -1 } : { jump: true };
   // 첫 걸음
-  if (ord === 'same') { inp = J; step(1, relBoth); } else if (ord === 'relThen' || ord === 'rel') { inp = {}; step(1, relBoth); if (ord === 'relThen') { inp = J; step(1); } } else if (ord === 'jumpThen') { inp = J; step(1); step(1, relBoth); } else { inp = J; step(1); }
+  if (ord === 'same') { inp = J; step(1, relBoth); } else if (ord === 'relThen' || ord === 'rel') { inp = {}; step(1, relBoth); if (ord === 'relThen') { inp = J; step(1); } } else if (ord === 'jumpThen') { inp = J; step(1); step(1, relBoth); } else if (ord === 'jumpLate') { inp = J; step(12); step(1, [rel('hand', 0)]); step(7); step(1, [rel('hand', 1)]); } else { inp = J; step(1); }
   // Space는 0.25초 누르고 있다가 뗀다(벽 도약은 누르는 동안 힘을 준다)
   for (let k = sim.tick - t0; k < 96; k++) { if (k >= 30) inp = {}; step(1); const h = hip(); hopMax = Math.max(hopMax, h.distanceTo(hp)); if (E.VERB === '2' && k < 40) { const b = sim.body; console.log(`      ${k} 골반 ${f2(h.y)} Δ${(h.distanceTo(hp) * 100).toFixed(1)}cm 몸 ${f2(b.pos.y)} vy ${f2(b.vel.y)} ${K.on ? '벽' : b.onGround ? '땅' : '공중'} push ${b.push ? f2(b.push.t) : '-'} crouch ${f2(b.crouch ?? 0)} land ${f2(b.landT ?? 0)} ${sim.clip && sim.clip.act ? `act ${sim.clip.act.kind} w ${f2(sim.clip.act.w)} tt ${f2(sim.clip.act.tt)} tt0 ${f2(sim.clip.act.tt0)} xf ${f2(sim.clip.act.xf)} drop ${f2(sim.clip.drop ?? 0)} hipW ${f2(sim.clip.hipW ?? 0)} lim ${f2(sim.clip.lim ?? 0)}` : ''}`); } hp = h; vyMax = Math.max(vyMax, sim.body.vel.y);
     if (gJump < 0 && !K.on && sim.body.push) gJump = sim.tick - t0; }

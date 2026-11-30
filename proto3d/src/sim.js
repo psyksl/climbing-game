@@ -36,8 +36,13 @@ export function makeSim(rig, world, clips = null, acts = null) {
     // 받은 동작으로 꼭대기에 올라선 직후(clipact.js가 K.walkHold를 켠다): 누르고 있던 이동 키는 한 번 뗄 때까지 걷기로 읽지 않는다(점프는 그대로)
     if (K.walkHold) { if (K.on || !((inp.mx || 0) || (inp.mz || 0) || (inp.cx || 0) || (inp.cy || 0))) K.walkHold = false; else inp = { ...inp, mx: 0, mz: 0 }; }
     // p3d-0.17.3 두 손 놓고 발로 뛰기(옵션 relJump): 명령 다음, 벽·지상 계산 전에. 뛰면 벽에서 나간 몸이 이 걸음부터 공중 계산을 탄다(뜬 속도는 공중 동작의 '뜸'으로 알린다)
-    const rj = relJumpTick(S, inp); if (rj && K.exited) ground();
-    if (K.on) { stepClimb(S, inp, PHY.DT); if (K.exited) ground(); }
+    // p3d-0.17.3: 벽에서 지상으로 넘어갈 때 지상의 점프 누름 기록(b.jumpHeld)을 앞 걸음의 Space로 맞춘다 — 벽 계산은 그 값을 고치지 않아, Space를 누른 채 벽에서 떨어지면
+    //   착지하는 걸음에 새로 누른 것으로 읽혀 저절로 뛰었다(실제 키 이벤트: 두 손 놓기 + Space → 0.24m 아래 바닥에 내려서자마자 위 속도 2.94). 같은 걸음에 누른 Space는 그대로 새 누름이다(바닥에 선 채 놓고 뛰기). OLDJUMPHELD = 전처럼
+    //   0.15초 안에 새로 누른 Space도 새 누름으로 둔다(Space를 손 놓기보다 한 걸음 먼저 눌러도 바닥에 선 채 뛴다 — 순서에 따라 무반응이 되지 않게).
+    const jPrev = !!S.jPrev; if (inp.jump && !jPrev) S.jPressK = S.tick; S.jPrev = !!inp.jump;
+    const toGround = () => { ground(); if (!globalThis.OLDJUMPHELD) S.body.jumpHeld = jPrev && S.tick - (S.jPressK ?? -999) > 18; };
+    const rj = relJumpTick(S, inp); if (rj && K.exited) { ground(); S.body.jumpHeld = true; }
+    if (K.on) { stepClimb(S, inp, PHY.DT); if (K.exited) toGround(); }
     // B3: 웅크린 채 점프도 0.08초에 뜬다. 자작 모션은 p3d-0.8.0, 캡처 모션은 p3d-0.8.2(엉덩이 오름을 늦추는 처리, clipmotion.js)에서 풀었다
     else { stepBody(S.body, inp, view); if (rj) S.body.events.push({ type: 'takeoff', t: S.body.t, vy: rj.vy }); stepMotion(S.motion, S.body, inp, view, groundAt, PHY.DT); if (S.clip) stepClip(S.clip, S.motion, S.body, inp, PHY.DT, S.useClip); }
     pose(PHY.DT); fingStep(PHY.DT); S.tick++;

@@ -140,8 +140,9 @@ function readInput() {
   let mx = fx * f + rx * r, mz = fz * f + rz * r; const l = Math.hypot(mx, mz); if (l > 1) { mx /= l; mz /= l; }
   // 벽 문맥: 몸 옮기기. 좌우는 화면에서 보이는 쪽(cxSign), 위아래는 그대로. 문맥이 다르면 isDown이 거짓이라 0이다
   // reach = 누르는 동안 뻗는 손이 지금 겨누는 점(손 조작 2번)
+  // jump(p3d-0.17.3): 화면 한 장 사이에 눌렀다 뗀 Space도 그 장에서는 누른 것으로 읽는다(화면이 느릴 때 짧게 누른 Space가 통째로 사라졌다 — 실제 키 이벤트 시험 3번 가운데 1번). OLDJUMPTAP = 전처럼
   const a = aim.world ? aim.world.toArray() : null, ah = handPoint() ? handPoint().toArray() : null;
-  return { mx, mz, run: input.isDown('run'), crouch: input.isDown('crouch'), jump: input.isDown('jump'), cx: (input.isDown('bodyR') ? 1 : 0) - (input.isDown('bodyL') ? 1 : 0), cy: (input.isDown('bodyU') ? 1 : 0) - (input.isDown('bodyD') ? 1 : 0), bu: OPT.bodyKeys ? { hip: input.isDown('useHip') ? 1 : 0, lean: input.isDown('useLean') ? 1 : 0, tw: (input.isDown('useTwL') ? 1 : 0) - (input.isDown('useTwR') ? 1 : 0) } : null, cxSign, reach: [aim.held[0] && ah, aim.held[1] && ah], look: a, aimHand: ah, pickI: aim.pick[0] ? 0 : aim.pick[1] ? 1 : null };
+  return { mx, mz, run: input.isDown('run'), crouch: input.isDown('crouch'), jump: input.isDown('jump') || (!globalThis.OLDJUMPTAP && input.wasPressed('jump')), cx: (input.isDown('bodyR') ? 1 : 0) - (input.isDown('bodyL') ? 1 : 0), cy: (input.isDown('bodyU') ? 1 : 0) - (input.isDown('bodyD') ? 1 : 0), bu: OPT.bodyKeys ? { hip: input.isDown('useHip') ? 1 : 0, lean: input.isDown('useLean') ? 1 : 0, tw: (input.isDown('useTwL') ? 1 : 0) - (input.isDown('useTwR') ? 1 : 0) } : null, cxSign, reach: [aim.held[0] && ah, aim.held[1] && ah], look: a, aimHand: ah, pickI: aim.pick[0] ? 0 : aim.pick[1] ? 1 : null };
 }
 // 겨눈 곳: 마우스 자리에서 화면 안쪽으로 쏜 선이 지형에 처음 닿는 점(없으면 null)
 const ray = new THREE.Raycaster();
