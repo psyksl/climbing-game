@@ -1697,6 +1697,9 @@ export function relJumpTick(S, inp) { const K = S.climb, b = S.body, press = !!i
   const v = back ? sn.out.clone().multiplyScalar(CL.RJ_BACK[0]).add(V(0, CL.RJ_BACK[1], 0)) : V(0, CL.RJ_V, 0).addScaledVector(sn.out, CL.RJ_OUT).addScaledVector(sn.left, side * CL.RJ_SIDE);
   v.multiplyScalar(k); K.rjSnap = null; K.push = null;
   for (const F of K.feet) if (F.st === 'plant' || F.st === 'move') liftFoot(S, F.i, '뛰며 발을 뗌');
+  // p3d-0.17.4: 벽 문맥의 몸 자리는 웅크리면 바닥보다 낮을 수 있다(디딘 발판이 낮을 때 −0.2m) — 그 채로 공중으로 넘기면 지상 계산이 바닥을 찾지 못해 끝없이 떨어졌다
+  //   (막 누르기에 "두 손 놓기 + Space"를 섞은 시험 MASHRJ=1: 80번 가운데 10번이 바닥을 뚫음). 보통의 나가기(stepClimb 끝)처럼 몸 아래의 땅 위로 먼저 올린다. OLDRJFLOOR = 전처럼
+  if (K.on && !globalThis.OLDRJFLOOR) { const g = groundAt(S.world, b.pos.x, b.pos.z, b.pos.y + DIM.hipY - 0.2, 0, 0); if (g.box && b.pos.y < g.y + 1e-4) b.pos.y = g.y + 1e-4; }
   if (K.on) exit(S, false, null); b.vel.copy(v); b.onGround = false; b.jumpHeld = true; b.push = null;
   note(S, 'rjump', null, 0, `두 손 놓고 발로 뛰기(${back ? '뒤로' : side ? (side > 0 ? '왼쪽 위로' : '오른쪽 위로') : '위로'} · 발 ${sn.nF}개${sn.pre ? ' · Space 먼저' : ''})`, { vel: v.toArray() });
   return { vy: v.y }; }
