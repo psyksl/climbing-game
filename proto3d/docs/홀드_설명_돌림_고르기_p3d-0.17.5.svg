@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="980" viewBox="0 0 1200 980" font-family="WenQuanYi Zen Hei, sans-serif">
+<defs>
+ <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#d6452b"/></marker>
+ <marker id="ag" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#333"/></marker>
+ <g id="hold">
+  <rect x="-62" y="-32" width="124" height="64" rx="16" fill="#e9b949" stroke="#8a6512" stroke-width="2"/>
+  <path d="M-52,-30 Q0,-44 52,-30" fill="none" stroke="#5b3f06" stroke-width="9" stroke-linecap="round"/>
+  <rect x="-26" y="-58" width="52" height="30" rx="10" fill="#f2c7a5" stroke="#9c6b48" stroke-width="2"/>
+  <line x1="0" y1="8" x2="0" y2="74" stroke="#d6452b" stroke-width="6" marker-end="url(#ar)"/>
+ </g>
+</defs>
+<rect width="1200" height="980" fill="#fbfaf7"/>
+<text x="40" y="52" font-size="30" font-weight="bold" fill="#222">④ 돌린 홀드 — 같은 홀드를 돌려 붙이면 잡는 법이 바뀐다</text>
+<text x="40" y="88" font-size="19" fill="#555">진한 테두리 = 손가락을 거는 입술 · 살구색 = 손 · 빨간 화살표 = 몸이 당기는 방향 (그림은 벽을 정면에서 본 것, 개념도)</text>
+<rect x="40" y="110" width="1120" height="330" rx="14" fill="#e8eef2"/>
+<g transform="translate(180,250)"><use href="#hold"/></g>
+<text x="180" y="365" font-size="21" text-anchor="middle" font-weight="bold">0° 저그·엣지</text>
+<text x="180" y="395" font-size="17" text-anchor="middle" fill="#444">위 입술을 걸고 아래로 당김</text>
+<text x="180" y="420" font-size="17" text-anchor="middle" fill="#444">(지금 엔진이 아는 유일한 방향)</text>
+<g transform="translate(460,255) rotate(-90)"><use href="#hold"/></g>
+<text x="460" y="365" font-size="21" text-anchor="middle" font-weight="bold">90° 사이드풀</text>
+<text x="460" y="395" font-size="17" text-anchor="middle" fill="#444">옆 입술을 걸고 옆으로 당김</text>
+<text x="460" y="420" font-size="17" text-anchor="middle" fill="#444">→ 몸을 반대쪽으로 기울여 버팀</text>
+<g transform="translate(740,230) rotate(180)"><use href="#hold"/></g>
+<text x="740" y="365" font-size="21" text-anchor="middle" font-weight="bold">180° 언더클링</text>
+<text x="740" y="395" font-size="17" text-anchor="middle" fill="#444">아래 입술을 걸고 위로 당김</text>
+<text x="740" y="420" font-size="17" text-anchor="middle" fill="#444">→ 발을 높이 디뎌야 버팀</text>
+<g transform="translate(1020,245)">
+ <rect x="-82" y="-74" width="164" height="148" fill="none" stroke="#2b6cb0" stroke-width="3" stroke-dasharray="9 7"/>
+ <g transform="rotate(-38)"><rect x="-62" y="-32" width="124" height="64" rx="16" fill="#e9b949" stroke="#8a6512" stroke-width="2"/><path d="M-52,-30 Q0,-44 52,-30" fill="none" stroke="#5b3f06" stroke-width="9" stroke-linecap="round"/></g>
+ <g stroke="#d6452b" stroke-width="6" stroke-linecap="round"><line x1="44" y1="-62" x2="70" y2="-36"/><line x1="70" y1="-62" x2="44" y2="-36"/></g>
+</g>
+<text x="1020" y="365" font-size="21" text-anchor="middle" font-weight="bold">주의할 점</text>
+<text x="1020" y="395" font-size="17" text-anchor="middle" fill="#444">파란 점선 상자로 판정하면</text>
+<text x="1020" y="420" font-size="17" text-anchor="middle" fill="#444">빨간 ✕(빈 공간)도 잡혀 버림</text>
+<text x="40" y="480" font-size="19" fill="#333">→ 모양 하나를 돌려 쓰기만 해도 종류가 늘어난다. 대신 잡히는 곳은 돌린 모양 그대로 따진다(점선 상자는 후보 찾기에만).</text>
+
+<text x="40" y="560" font-size="30" font-weight="bold" fill="#222">③ 고르기와 잡기를 나누기 — 겨눔은 너그럽게, 잡힘은 정직하게</text>
+<rect x="40" y="585" width="1120" height="355" rx="14" fill="#eef2e8"/>
+<g transform="translate(150,740)">
+ <rect x="-90" y="-110" width="180" height="220" fill="#d9d3c7"/>
+ <rect x="-30" y="-8" width="60" height="16" rx="4" fill="#5aa469" stroke="#2f6b3a" stroke-width="2"/>
+ <rect x="-50" y="-80" width="100" height="22" rx="6" fill="#c45b8f" stroke="#7e2f5a" stroke-width="2"/>
+ <g stroke="#111" stroke-width="3"><circle cx="20" cy="22" r="11" fill="none"/><line x1="20" y1="4" x2="20" y2="40"/><line x1="2" y1="22" x2="38" y2="22"/></g>
+ <text x="0" y="140" font-size="17" text-anchor="middle" fill="#444">작은 초록 홀드 근처를</text>
+ <text x="0" y="162" font-size="17" text-anchor="middle" fill="#444">조금 빗나가게 클릭</text>
+</g>
+<line x1="270" y1="740" x2="340" y2="740" stroke="#333" stroke-width="4" marker-end="url(#ag)"/>
+<rect x="355" y="625" width="360" height="245" rx="12" fill="#fff" stroke="#5aa469" stroke-width="3"/>
+<text x="535" y="662" font-size="22" font-weight="bold" text-anchor="middle" fill="#2f6b3a">1단계 고르기 (너그럽게)</text>
+<text x="375" y="700" font-size="17" fill="#333">· 화면에 보이고 가까운 홀드가</text>
+<text x="375" y="725" font-size="17" fill="#333">  하나로 분명하면 그 홀드로 맞춤</text>
+<text x="375" y="755" font-size="17" fill="#333">· 작은 홀드도 후보가 됨</text>
+<text x="375" y="780" font-size="17" fill="#333">  (지금은 12cm보다 짧은 모서리를</text>
+<text x="375" y="805" font-size="17" fill="#333">   아예 빼서 작은 홀드를 못 고름)</text>
+<text x="375" y="840" font-size="17" fill="#555">→ 겨눔이 대충이어도 됨</text>
+<line x1="725" y1="740" x2="795" y2="740" stroke="#333" stroke-width="4" marker-end="url(#ag)"/>
+<rect x="810" y="625" width="330" height="245" rx="12" fill="#fff" stroke="#c45b4f" stroke-width="3"/>
+<text x="975" y="662" font-size="22" font-weight="bold" text-anchor="middle" fill="#9b3a2f">2단계 잡기 (정직하게)</text>
+<text x="830" y="700" font-size="17" fill="#333">· 손이 거기까지 닿는가</text>
+<text x="830" y="728" font-size="17" fill="#333">· 손가락이 들어갈 깊이·틈이 있나</text>
+<text x="830" y="756" font-size="17" fill="#333">· 당기는 방향이 맞는가</text>
+<text x="830" y="796" font-size="17" fill="#333">안 되면: 까닭을 알려 주고</text>
+<text x="830" y="821" font-size="17" fill="#333">옆 홀드를 대신 잡지 않음</text>
+<text x="830" y="856" font-size="17" fill="#555">→ 어려움은 홀드 모양에서</text>
+<text x="40" y="975" font-size="15" fill="#888">개념도(개발 쪽 설명용, 화면 디자인 아님) · p3d-0.17.5 뒤</text>
+</svg>
