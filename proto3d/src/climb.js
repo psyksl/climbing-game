@@ -64,6 +64,11 @@ export const CL = {
   //   PUSH_A·PUSH_T = 벽에서 뛰기의 미는 가속과 시간(손발이 낼 수 있는 힘 안에서만 난다 — 디딘 발이 없으면 팔로 당기는 만큼만). 오르는 중에 떼면 밀기가 그때 끝난다
   //   FOLD = 팔이 다 접힌 거리(어깨~손목). 몸이 그보다 손에 가까워진 채 올라가면 그 손은 놓인다
   SWIVEL_ACC: 300, SWING_A: 1.3, HANG_DAMP: 0.12, PUSH_A: 17, PUSH_T: 0.20, RJ_WIN: 0.15, OVER_LEG: 0.96, RJ_V: 2.6, RJ_ONE: 0.8, RJ_OUT: 0.5, RJ_SIDE: 1.0, RJ_BACK: [1.8, 1.4], FOLD: 0.24, ARM_BURST: 0.85, // ARM_BURST = 뛰는 동안(0.2초) 한 팔이 순간적으로 낼 수 있는 당기는 힘(몸무게 배). 평소 버티는 힘은 ARM_F
+  // p3d-0.17.8 손가락 → 손바닥 누르기(옵션 palmPress — GPT 손목 검토 G1·G2, 사용자 결정 ⑧): 어깨가 잡은 자리보다 PALM_LO(아래) ~ PALM_HI(위)를 지나는 동안 손목 자리를 잡는 자리에서 윗면 위의 누르는 자리로 잇는다(첫 실험값 −10 ~ +25cm · 나갈 때 PALM_HYS만큼 늦게).
+  //   PALM_V = 그 길(0 → 1)을 초당 · PALM_UP = 누르는 손목의 윗면 위 높이(손바닥 겉이 뼈 축에서 3cm — 메시에서 잰 값) · PALM_DW = 모서리에서 안쪽으로(손바닥 폭 ±4cm가 윗면에 들게) · PALM_MIN = 손바닥을 놓을 윗면의 가장 얕은 깊이 · PALM_PM = 모서리를 비켜 가는 경유점(앞면 밖) · PALM_WRIST = 누르는 손의 손목 한계(팔꿈치 고르기 — 팔굽혀펴기의 90°에 가까운 값). 모두 실험값
+  PALM_LO: -0.10, PALM_HI: 0.25, PALM_HYS: 0.03, PALM_V: 1.2, PALM_UP: 0.03, PALM_DW: 0.045, PALM_MIN: 0.06, PALM_PM: 0.04, PALM_WRIST: 95 * deg,
+  // FR_TOL = 접촉 틀의 몸 자리(frameRoom): 손목 공(팔뚝 끝 반지름)이 제 몸(머리·가슴·골반)에 이만큼까지 든 자리는 그대로 쓴다. 0 = 들지 않는 자리(1.5cm로 두었더니 가슴 앞면에 1.4cm 든 다시 디디기 시작 홀드의 왼손이 끝내 못 갔다 — 옛 손목 자리는 첫발에서 2.0cm 들었지만 가슴 상자 위 모서리라 비켜 갔다). 실험값
+  FR_TOL: 0, PALM_PITCH: 76 * deg, // PALM_PITCH = 첫 토막 끝(경유점)에서 손이 모서리 둘레로 넘어간 각(잡는 손의 세움 14°에서 손바닥이 아래를 볼 때까지)
 };
 
 // ── 지형: 잡을 수 있는 모서리(상자 윗면의 가장자리)와 디딜 수 있는 면 ──
@@ -127,6 +132,16 @@ const GRIP_OUT = DIM.armR.fore[1] + 0.004;
 const GRIP_OLD = { down: Math.sqrt(DIM.palm * DIM.palm - GRIP_OUT * GRIP_OUT), out: GRIP_OUT }, GRIP_NEW = DIM.grip ? (() => { const G = DIM.grip, t = G.tilt * Math.PI / 180; return { down: G.L * Math.cos(t) - G.kU, out: G.kN + G.L * Math.sin(t) }; })() : GRIP_OLD;
 export const gripD = () => (globalThis.GRIP_FRAME && !globalThis.OLDGRIP ? GRIP_NEW : GRIP_OLD), palmLen = () => Math.hypot(gripD().down, gripD().out); // palmLen = 제어 뼈대의 손목 → 잡는 점(모서리) 거리(손바닥 점을 잴 때)
 const anchorOf = g => { const D = gripD(); return g.p.clone().add(V(0, -D.down, 0)).addScaledVector(g.n, D.out); };
+// p3d-0.17.8 접촉 틀의 몸 자리(frameRoom — 접촉 틀(grip=frame)이 켜졌을 때만, OLDFRAMEROOM = 끔): 접촉 틀의 손목(모서리 10.7cm 아래 · 7cm 앞)은 매달린 팔의 자리다. 벽 가까이 서서 가슴 높이 홀드를 잡으면 그 자리가 가슴 상자 앞 1.5cm라
+//   손목이 끝내 못 갔다(첫발 시작 홀드 — 훈련벽 두 벽의 코스 시작 6손 가운데 5손, 클라이밍장 노랑·빨강·하양 두 손이 "몸에 막혀 닿지 않음"). 그런 때는 손목이 손바닥 누르기와 같은 길(잡는 자리 → 앞면 밖 경유점)을 따라
+//   몸에 들지 않는 첫 자리까지 올라간다(손이 모서리 위로 넘어가며 세워진다 — 옛 손목 자리 둘레). 미리보기·뻗기·잡은 손이 같은 함수를 쓴다(잡은 손은 걸음마다 다시 재서 자리가 나면 내려온다 — palmTick)
+const frameRoomOn = () => !!globalThis.GRIP_FRAME && !globalThis.OLDGRIP && !globalThis.OLDFRAMEROOM && DIM.boxCollide;
+function gripPath0(g) { const n = g.n.clone().setY(0).normalize(); return { G0: anchorOf(g), Pm: g.p.clone().addScaledVector(n, CL.PALM_PM).add(V(0, CL.PALM_UP, 0)) }; }
+// 잡는 자리 G0 → 경유점 Pm 사이에서 손목 공이 제 몸에 FR_TOL보다 깊이 들지 않는 첫 몫(0~1, 2.5%마다 + 그 사이를 곧게). 다 들면 가장 덜 드는 몫
+function roomU(S, i, G0, Pm) { const B = selfShapes(S, i); if (!B) return 0; const TOL = globalThis.FR_TOL ?? CL.FR_TOL, RW = ARM_R.fore[1], dep = u => { const h = selfHits(B, G0.clone().lerp(Pm, u), RW, false, RW, 0, null, false).body; return h ? h.d : 0; };
+  let prev = dep(0), best = 0, bd = prev; if (prev <= TOL) return 0;
+  for (let k = 1; k <= 40; k++) { const u = k / 40, d = dep(u); if (d <= TOL) return u - (TOL - d < 1e-9 ? 0 : (1 / 40) * (TOL - d) / Math.max(prev - d, 1e-9)); if (d < bd) { bd = d; best = u; } prev = d; } return best; }
+const anchorAt = (S, i, g) => { if (!g || !frameRoomOn()) return anchorOf(g); const { G0, Pm } = gripPath0(g), u = roomU(S, i, G0, Pm); return u > 0 ? G0.lerp(Pm, u) : G0; };
 // 발을 디딜 면: 윗면(올라서는 면) 또는 옆면(벽에 대고 누르는 면). 얇은 턱은 앞면을 겨눠도 윗면으로 본다
 // only = 발은 발판만(옵션 footHolds): 손 홀드(kind 'ledge')는 고르지 않고 옆면(벽에 대는 발)도 고르지 않는다 — 윗면만(바닥·발판·볼륨·벽 꼭대기)
 export function resolveFoot(world, pt, yaw, only = false) {
@@ -317,6 +332,8 @@ function selfHits(B, p, r, headOnly = false, rHead = Math.min(r, 0.01), rArm = r
 //          팔을 몸 옆에 붙인 보통 자세가 걸리지 않게 실제 굵기가 아니라 줄기로 잰다(test/arm_mesh.mjs의 검사와 같은 뜻)
 //   arm  = 이 팔(팔뚝 전체와 위팔의 팔꿈치 쪽 절반, **실제 굵기**)이 다른 팔의 위팔·팔뚝에 겹친 가장 깊은 곳(p3d-0.8.6)
 const SELF_R = 0.02;
+// 시험용(p3d-0.17.8): 점 p(반지름 r)가 제 몸(머리·가슴·골반·다른 팔)에 겹친 곳 — 읽기만
+export function selfProbe(S, i, p, r) { const B = selfShapes(S, i); if (!B) return null; const h = selfHits(B, V(...p), r, false, r, r, null, false); return { body: h.body ? { d: h.body.d, n: h.body.n.toArray(), head: !!h.body.head } : null, arm: h.arm ? { d: h.arm.d } : null, boxes: B.boxes.map(x => ({ c: x.c.toArray(), h: x.h.toArray() })), head: { c: B.head.c.toArray(), r: B.head.r } }; }
 function armSelf(B, ik, sh = null, extra = 0, xa = 0) { if (!B) return null; let body = null, arm = null; const up = (h, t) => { if (h.body && (!body || h.body.d > body.d)) body = { ...h.body, t }; if (h.arm && (!arm || h.arm.d > arm.d)) arm = { ...h.arm, t }; };
   for (const [t, r] of ARM_PTS) up(selfHits(B, ik.mid.clone().lerp(ik.end, t), SELF_R + extra, t < 0.15, 0.01 + extra, r + extra + xa, null, true), t);
   if (sh) for (const t of [0.4, 0.55, 0.7, 0.85]) up(selfHits(B, sh.clone().lerp(ik.mid, t), SELF_R, true, 0.01 + extra, t >= 0.55 ? lerp(ARM_R.upper[0], ARM_R.upper[1], t) + extra + xa : 0, null, true), -1);
@@ -379,7 +396,7 @@ const snapV = (v, d) => (v && (v.isVector3 || v.isQuaternion) ? v.clone() : Arra
 function snapO(o, d = 0) { const r = {}; for (const k in o) r[k] = k === 'edge' || k === 'box' || k === 'leftBox' ? o[k] : snapV(o[k], d); return r; }
 const poleKeys = s => ['el' + s, 'el' + s + 'p', 'el' + s + 'w'];
 function dryOpen(S, i, pt) { const K = S.climb, H = K.hands[i], g = resolveGrip(S.worldAll || S.world, pt); if (!g || S.dry || H.st === 'reach') return null;
-  const goal = anchorOf(g), held = H.st === 'hold', shift = held ? reachShift(S, i, goal) : V(), keepH = snapO(H), PS = S.poleS || (S.poleS = {});
+  const goal = anchorAt(S, i, g), held = H.st === 'hold', shift = held ? reachShift(S, i, goal) : V(), keepH = snapO(H), PS = S.poleS || (S.poleS = {});
   const c = { i, g, goal, shift, k: 0, blk: 0, res: null, D: { end: '', why: '', kind: '', sh: V(), wout: K.wout || 0, room: 0 }, wout0: K.wout || 0, PD: poleKeys(H.s).map(k => [k, PS[k] && PS[k].clone ? PS[k].clone() : PS[k], k in PS]) };
   S.dry = c.D;
   try { // 명령(눌러 보내기)과 같은 준비
@@ -488,7 +505,9 @@ export const optEffect = opt => { const o = opt || {}, poseAssist = (!!o.poseAss
   const fh = (!!o.footHolds || !!globalThis.FOOTHOLDS) && !globalThis.NOFOOTHOLDS, fsnap = (!!o.footSnap || !!globalThis.FOOTSNAP) && !globalThis.NOFOOTSNAP;
   // rjump = 두 손 놓고 발로 뛰기(p3d-0.17.3, 옵션 relJump — RELJUMP·NORELJUMP, GPT 통합 전달문 3절): 두 손 놓기와 Space가 RJ_WIN 안에 함께 오면(어느 쪽이 먼저든) 디딘 발판에서 한 번에 뛴다(relJumpTick)
   const rjump = (!!o.relJump || !!globalThis.RELJUMP) && !globalThis.NORELJUMP;
-  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys, side, back, knee, over, top, topc, fh, fsnap, rjump }; };
+  // palmp = 손가락 → 손바닥 누르기(p3d-0.17.8, 옵션 palmPress — PALMPRESS·NOPALMPRESS, GPT 손목 검토 G1·G2·P2): 누르기 켬 + 디딘 발이 있을 때, 어깨가 잡은 자리 위로 올라가면 손목 자리를 윗면 위로 옮긴다(palmTick)
+  const palmp = (!!o.palmPress || !!globalThis.PALMPRESS) && !globalThis.NOPALMPRESS;
+  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys, side, back, knee, over, top, topc, fh, fsnap, rjump, palmp }; };
 const footOnly = S => optEffect(S.opt).fh;
 // 높은 발의 범위를 관절 모듈에 적는다(판정·IK·전신 풀이가 같은 범위를 읽는다). 걸음·명령·미리보기의 들머리에서 부른다
 const syncHS = S => { const on = optEffect(S.opt).high, G = globalThis; HS.hip = on ? (G.HS_HIP ?? CL.HS_HIP) * deg : 0; HS.tw = on ? (G.HS_TW ?? CL.HS_TW) * deg : 0; HS.line = on ? (G.HS_LINE ?? CL.HS_LINE) * deg : 0; };
@@ -873,9 +892,9 @@ function* planDecideG(S, i, goal, sn) { const a = yield* planReachG(S, i, goal, 
   return { act: 'go', a, g, after: true }; }
 export function planDecide(S, i, goal) { const sn = planSnap(S, i, goal); return sn ? planDrive(planDecideG(S, i, goal, sn)) : { act: 'go', a: null }; }
 // 시험·진단용: 겨눈 점 pt를 명령과 같은 식으로 턱에 맞춘 뒤 두 후보(그대로 / 버티는 팔을 지키며)를 굴려 본다
-export function planHand(S, i, pt) { const g = resolveGrip(S.worldAll || S.world, pt); if (!g) return null; const goal = anchorOf(g); return { a: planReach(S, i, goal, false), b: planReach(S, i, goal, true) }; }
+export function planHand(S, i, pt) { const g = resolveGrip(S.worldAll || S.world, pt); if (!g) return null; const goal = anchorAt(S, i, g); return { a: planReach(S, i, goal, false), b: planReach(S, i, goal, true) }; }
 // 시험·진단용: 지금 상태에서 저장된 답·진행 중인 계산을 쓰지 않고 처음부터 새로 내린 결정(상태를 바꾸지 않는다)
-export function planFresh(S, i, pt) { const g = resolveGrip(S.worldAll || S.world, pt); return g ? planDecide(S, i, anchorOf(g)) : null; }
+export function planFresh(S, i, pt) { const g = resolveGrip(S.worldAll || S.world, pt); return g ? planDecide(S, i, anchorAt(S, i, g)) : null; }
 const planApplies = (S, H) => planOn(S) && S.climb.on && H.st !== 'reach' && !jumping(S) && S.body.vel.length() < 0.3;
 const planBox = K => K.plan || (K.plan = { res: [null, null], job: null });
 // 지금 상태에 유효한 답(없으면 null). 계산하지 않는다 — 미리보기와 명령이 함께 읽는다
@@ -901,10 +920,10 @@ function planTick(S, inp) { const K = S.climb, G = globalThis;
   // 겨눈 목표(누르기 전): 두 손 가운데 아직 답이 없는 쪽부터
   //   겨눈 점 = 손 명령이 쓸 점(inp.aimHand — 쉬운 조작의 조준 맞춤을 거친 자리. 화면이 넘긴다). 없으면 inp.look(스크립트 입력은 겨눈 점과 명령의 점이 같다). 처음에는 look만 봤는데 화면에서는 맞춘 자리와 달라 미리 계산한 답이 명령의 목표와 어긋났다
   //   겨눈 점이 그대로면 턱을 다시 찾지 않는다(걸음마다 지형 전체에서 찾으면 평소 한 걸음이 4ms대 → 6ms대가 됐다)
-  if (!want && inp && (inp.aimHand || inp.look)) { const ap = inp.aimHand || inp.look, A = P.aim; let g; if (A && Math.abs(A.p[0] - ap[0]) + Math.abs(A.p[1] - ap[1]) + Math.abs(A.p[2] - ap[2]) < 1e-4) g = A.g; else { g = resolveGrip(S.worldAll || S.world, V(...ap)); P.aim = { p: ap.slice(), g }; } if (g) { const goal = anchorOf(g);
+  if (!want && inp && (inp.aimHand || inp.look)) { const ap = inp.aimHand || inp.look, A = P.aim; let g; if (A && Math.abs(A.p[0] - ap[0]) + Math.abs(A.p[1] - ap[1]) + Math.abs(A.p[2] - ap[2]) < 1e-4) g = A.g; else { g = resolveGrip(S.worldAll || S.world, V(...ap)); P.aim = { p: ap.slice(), g }; } if (g) { const goalOf = j => anchorAt(S, j, g);
       //   어느 손으로 누를지 모른다 → 답이 없는(또는 더 오래된) 손부터 번갈아. 답이 느슨한 범위(PLAN_LOOSE) 안에 있으면 다시 계산하지 않는다 — 좁은 범위로 보면 숨·가만히 있을 때의 작은 움직임만으로 답이 낡아 겨누는 내내 되풀이 계산했다(평소 한 걸음 4ms대 → 6.5ms). 문턱 근처의 답은 어차피 누른 순간에 다시 계산한다
-      let best = null; for (const H of K.hands) { if (dryOn(S) && inp.pickI !== undefined && inp.pickI !== null && H.i !== inp.pickI) continue; if (!planApplies(S, H) || !K.hands.some(h => h.i !== H.i && h.st === 'hold') || (H.st === 'hold' && g.p.distanceTo(H.grip) < 0.04)) continue; const r = P.res[H.i]; if (planGet(S, H.i, goal, G.PLAN_LOOSE ?? 4)) continue; const age = r && r.goal.distanceToSquared(goal) < 1e-6 ? r.tick : -1; if (!best || age < best.age) best = { i: H.i, age }; }
-      if (best) { const J = P.job; want = J && !J.cmd && J.goal.distanceToSquared(goal) < 1e-6 && J.sig.key === planKey(S, J.i, J.goal) ? { i: J.i, goal, cmd: false, pt: ap } : { i: best.i, goal, cmd: false, pt: ap }; } } }
+      let best = null; for (const H of K.hands) { if (dryOn(S) && inp.pickI !== undefined && inp.pickI !== null && H.i !== inp.pickI) continue; if (!planApplies(S, H) || !K.hands.some(h => h.i !== H.i && h.st === 'hold') || (H.st === 'hold' && g.p.distanceTo(H.grip) < 0.04)) continue; const r = P.res[H.i], goal = goalOf(H.i); if (planGet(S, H.i, goal, G.PLAN_LOOSE ?? 4)) continue; const age = r && r.goal.distanceToSquared(goal) < 1e-6 ? r.tick : -1; if (!best || age < best.age) best = { i: H.i, age }; }
+      if (best) { const J = P.job, goal = goalOf(best.i); want = J && !J.cmd && J.goal.distanceToSquared(goal) < 1e-6 && J.sig.key === planKey(S, J.i, J.goal) ? { i: J.i, goal, cmd: false, pt: ap } : { i: best.i, goal, cmd: false, pt: ap }; } } }
   if (!want) { P.job = null; return; }
   // 손 미리 보내 보기(p3d-0.15.9): 겨누는 동안 하던 같은 손·같은 목표의 작업은 명령이 이어받는다(버리고 다시 시작하지 않는다 — 미리 돌려 보기는 0.1~0.4초가 걸린다. 답이 그때의 상태에도 맞는지는 아래에서 본다)
   let J = P.job; if (J && want.cmd && !J.cmd && dryOn(S) && J.i === want.i && J.goal.distanceToSquared(want.goal) < 1e-6) J.cmd = true;
@@ -928,14 +947,14 @@ function planTick(S, inp) { const K = S.climb, G = globalThis;
 // 미리보기도 같은 검사를 거친다(옵션 켬에서만): 눌렀을 때 손을 떼지 않고 거부될 자리는 "현재 자세에서 막힘"으로 보인다(미리보기와 실제 판정은 같은 함수).
 //   p3d-0.15.6: 계산하지 않고 유효한 답만 읽는다. 답이 아직 없으면 planWait = true(화면이 "자세 확인 중"을 보일 수 있다)
 export function probeHand(S, i, pt) { const r = probeHand0(S, i, pt);
-  if (r.ok && planApplies(S, S.climb.hands[i])) { const g = resolveGrip(S.worldAll || S.world, pt), goal = g ? anchorOf(g) : null, pl = goal ? planGet(S, i, goal, globalThis.OLDPLANCACHE ? 1 : (globalThis.PLAN_LOOSE ?? 4)) : null; if (pl && pl.act === 'deny') { r.ok = false; r.why = pl.why; r.plan = pl.kind; } else if (pl && pl.dry && pl.dry.end === 'reject' && dryOn(S)) { r.ok = false; r.why = pl.dry.why || '닿지 않음'; r.plan = 'dry'; } else if (goal && !pl && S.climb.hands.some(h => h.i !== i && h.st === 'hold')) r.planWait = true; }
+  if (r.ok && planApplies(S, S.climb.hands[i])) { const g = resolveGrip(S.worldAll || S.world, pt), goal = g ? anchorAt(S, i, g) : null, pl = goal ? planGet(S, i, goal, globalThis.OLDPLANCACHE ? 1 : (globalThis.PLAN_LOOSE ?? 4)) : null; if (pl && pl.act === 'deny') { r.ok = false; r.why = pl.why; r.plan = pl.kind; } else if (pl && pl.dry && pl.dry.end === 'reject' && dryOn(S)) { r.ok = false; r.why = pl.dry.why || '닿지 않음'; r.plan = 'dry'; } else if (goal && !pl && S.climb.hands.some(h => h.i !== i && h.st === 'hold')) r.planWait = true; }
   r.verdict = r.ok ? 'reach' : r.short !== undefined ? 'near' : r.grip ? 'block' : 'none'; return r; }
 function probeHand0(S, i, pt) {
   const g = resolveGrip(S.worldAll || S.world, pt), H = S.climb.hands[i];
   if (!g) return { ok: false, why: '잡을 수 있는 턱이 아님', sure: true };
   // p3d-0.13.1: 잡고 있는 손을 옮길 때의 닿는 거리는 **손을 놓고 뻗은 자세의 어깨**로 잰다(reachShift — 전신 자세 풀이를 "이 손이 그 턱으로 뻗는 중"으로 바꿔 풀어 본 어깨의 옮겨 감).
   //   0.13.0까지는 잡은 채의 어깨로 재서, 눌러 보면 잡히는 자리를 18~34cm "모자람"으로 보였다(윗몸이 뻗는 쪽으로 돌고 기우는 몫을 몰랐다). OLDPROBE = 전처럼
-  const goal = anchorOf(g), sh = joints(S).sh[i].clone().add(reachShift(S, i, goal)), d = sh.distanceTo(goal), sure = S.body.vel.length() < 0.3, base = { grip: g.p.toArray(), name: g.edge.box.name, sure };
+  const goal = anchorAt(S, i, g), sh = joints(S).sh[i].clone().add(reachShift(S, i, goal)), d = sh.distanceTo(goal), sure = S.body.vel.length() < 0.3, base = { grip: g.p.toArray(), name: g.edge.box.name, sure };
   if (handPathBlocked(S.world, H, goal, g)) return { ...base, ok: false, why: '손이 가는 길이 막힘' };
   // p3d-0.11.5: 미리보기도 잡기 보정과 같은 판정(정지 ASSIST_S + 목표 쪽으로 움직이는 빠르기만큼). 0.11.4는 미리보기가 보정을 몰라 잡히는 거리에서도 "조금 더 가까이"라고 보였다
   const u = goal.clone().sub(sh).normalize(), A = assistOn(S) ? Math.min(CL.ASSIST_MAX, CL.ASSIST_S + CL.ASSIST_D * Math.min(Math.max(0, S.body.vel.dot(u)), 2)) : 0, far = d - CL.ARM;
@@ -978,7 +997,7 @@ export function bodyTry(S, limb, i, pt, adj = {}, place = true, mg = 0) {
   const K = S.climb, b = S.body, fb = K.fb, c = fb && fb.ctx; if (!K.on || !fbOn(K) || !c || !K.T) return null;
   const Wd = S.worldAll || S.world, yaw = b.yaw, left = V(Math.cos(yaw), 0, -Math.sin(yaw)), o = outDir(S), a3 = v => [v.x, v.y, v.z];
   let goal = null, gn = null, ank = null, ftop = null;
-  if (limb === 'hand') { const g = resolveGrip(Wd, pt); if (!g) return { ok: false, why: '잡을 수 있는 턱이 아님', others: [] }; goal = anchorOf(g); gn = g.n; }
+  if (limb === 'hand') { const g = resolveGrip(Wd, pt); if (!g) return { ok: false, why: '잡을 수 있는 턱이 아님', others: [] }; goal = anchorAt(S, i, g); gn = g.n; }
   else if (limb === 'foot') { const g = resolveFoot(Wd, pt, yaw, footOnly(S)); if (!g) return { ok: false, why: '디딜 수 있는 면이 아님', others: [] }; ank = footGeom(g.p, g.n, g.q).ank; ftop = g.kind === 'top' ? g.p : null; }
   // 몸 전체를 빼는 것은 받치는 발(이 발 말고 디딘 발)이 있을 때만 할 수 있다 — 손에만 매달린 몸은 깊이를 고를 수 없다(골반·상체·틀기는 된다)
   if ((adj.out || 0) > 0 && !K.feet.some(f => f.st === 'plant' && !(limb === 'foot' && f.i === i))) return { ok: false, why: '받치는 발이 없어 몸을 뺄 수 없음', far: 0, others: [] };
@@ -1096,6 +1115,62 @@ function mtPalm(S, dt) { const K = S.climb, M = K.mt, Tn = K.T;
     const inT = M && M.ph === 'over' && Tn ? clamp(-(Tn.sh[h.i].clone().sub(h.grip).dot(h.edge.n)) - 0.02, CL.MT_PALM_IN, 0.30) : CL.MT_PALM_IN; h.mtIn = (h.mtIn ?? CL.MT_PALM_IN) + clamp(inT - (h.mtIn ?? CL.MT_PALM_IN), -0.5 * dt, 0.5 * dt);
     const u = mj(clamp(h.mtU, 0, 1)), palm = h.grip.clone().add(V(0, CL.MT_PALM_UP, 0)).addScaledVector(h.edge.n, -h.mtIn); h.goal.copy(h.goal0).lerp(palm, u); h.w.copy(h.goal);
     if (h.mtU <= 0) { h.goal.copy(h.goal0); h.w.copy(h.goal); h.goal0 = null; } } }
+// p3d-0.17.8 손가락 → 손바닥 누르기(옵션 palmPress — GPT 손목 검토 G1·G2·P2, 사용자 결정 ⑧ "밑에서 잡을 땐 오른쪽인데 위로 올라가면 모양이 바뀌어야겠지"):
+//   누르기 켬 + 발판을 디딘 발이 있을 때(P2), 어깨가 잡은 자리보다 PALM_LO 위로 올라가면 손목 자리를 "잡는 자리"(anchorOf — 잡을 때 정함)에서 "손바닥으로 누르는 자리"(윗면 위 PALM_UP · 모서리 안쪽 PALM_DW)로 잇는다.
+//   길은 모서리를 비켜 간다: 잡는 자리 → 앞면 밖 PALM_PM · 윗면 위 PALM_UP의 경유점 → 누르는 자리(곧게 이으면 접촉 틀의 손목이 모서리 바로 위를 지나갔다 — 계산).
+//   얼마나 옮기는가(h.palmS 0~1) = 어깨 높이(PALM_LO ~ PALM_HI)의 부드러운 계단, 초당 PALM_V까지. 늘리는 것은 W를 누르거나 몸이 오르는 중이고, 팔이 닿고(어깨–새 자리 < 팔 길이), 다른 손이 옮기는 중이 아닐 때만(GPT: 두 손을 함께 옮기지 않는다).
+//   막히면 그 자리에 머문다(h.palmWhy). 디딘 발이 없어지거나 어깨가 PALM_LO − PALM_HYS 아래로 내려가면 같은 빠르기로 잡는 자리로 돌아간다(누르는 힘은 누르기 규칙대로 디딘 발이 있을 때만 — 그대로).
+//   손바닥을 놓을 윗면이 좁거나(PALM_MIN) 위가 막히면 그 홀드에서는 하지 않는다(GPT G1). 손가락이 가리키는 쪽은 들어갈 때 한 번 정한다(palmChoose — 홀드 틀의 값, 그림이 읽는다). OLDPALM… 대신 옵션 끔 = 0.17.7과 같다
+const palmOn = S => optEffect(S.opt).palmp && pressOn(S) && DIM.boxCollide;
+function palmFrame(h) { const n = h.n.clone().setY(0).normalize(), t = UP.clone().cross(n).normalize(), b = h.edge.box, D = Math.abs(n.x) > 0.5 ? b.max.x - b.min.x : b.max.z - b.min.z; return { n, t, D }; }
+// 손가락 쪽 고르기: 모서리를 따라 옆(안쪽 · 바깥쪽) × 벽 쪽으로 튼 각(−30 · 0 · 20 · 40°) + 벽 쪽(90°). 값 = 손목(팔굽혀펴기처럼 손바닥을 댄 손 — 펴짐 85° · 척측 30° · 요측 20° 넘는 만큼) + 손바닥이 윗면 밖으로 나간 몫 + 손끝이 벽·다른 상자에 듦 + 다른 손과 겹침 − 안쪽·벽 쪽 조금.
+//   손목은 어깨를 팔뚝이 오는 쪽으로 어림한다: 지금 어깨와, 같은 앞뒤 자리에서 잡은 자리 30cm 위로 올라간 어깨(누를 때)
+function palmChoose(S, h, n, t, D, W0) { const K = S.climb, Wd = S.worldAll || S.world, box = h.edge.box, b = S.body, left = V(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), sh = K.T.sh[h.i].clone(), inS = Math.sign((h.i ? left : left.clone().negate()).dot(t)) || 1, o = K.hands[1 - h.i], top = box.max.y;
+  const shs = [[sh, 0.3], [V(sh.x, Math.max(sh.y, h.grip.y + 0.30), sh.z), 1]], N = V(0, -1, 0), deg1 = Math.PI / 180, sq = x => x * x, cand = [];
+  const oPts = o && o.st === 'hold' && o.grip && o.grip.distanceTo(h.grip) < 0.40 ? (o.palmGeo && o.palmGeo.ok && o.palmS > 0.02 ? [0.03, 0.07, 0.11, 0.15].map(d => o.palmGeo.P2.clone().addScaledVector(o.palmGeo.f, d)) : [o.grip.clone(), o.w.clone()]) : [];
+  for (const sg of [1, -1]) for (const th of [-30, 0, 20, 40, 90]) { if (th === 90 && sg < 0) continue; const f = t.clone().multiplyScalar(sg * Math.cos(th * deg1)).addScaledVector(n, -Math.sin(th * deg1)).normalize(), A = (h.i ? f.clone().cross(N) : N.clone().cross(f)).normalize();
+    let cw = 0; for (const [p, w] of shs) { const e = p.clone().sub(W0).normalize(), ext = Math.atan2(e.y, -e.dot(f)) / deg1, uln = Math.asin(clamp(e.dot(A), -1, 1)) / deg1; cw += w * (sq(Math.max(0, ext - 85) / 10) + sq(Math.max(0, uln - 30) / 10) + sq(Math.max(0, -uln - 20) / 10)); }
+    let out = 0, wall = 0, hang = 0, near = 0; for (const d of [0.03, 0.07, 0.11]) for (const a of [-0.03, 0, 0.03]) { const q = W0.clone().addScaledVector(f, d).addScaledVector(A, a); if (q.x < box.min.x || q.x > box.max.x || q.z < box.min.z || q.z > box.max.z) out++; if (oPts.some(x => x.distanceTo(q) < 0.06)) near++; }
+    for (const d of [0.14, 0.18]) { const q = W0.clone().addScaledVector(f, d); q.y = top + 0.015; if (insideAny(Wd, q, box)) wall++; else if (q.x < box.min.x || q.x > box.max.x || q.z < box.min.z || q.z > box.max.z) hang++; if (oPts.some(x => x.distanceTo(q) < 0.06)) near++; }
+    const cost = cw + 3 * out / 9 + 6 * wall + 0.3 * hang + 2 * near - (sg === inS && th !== 90 ? 0.3 : 0) - (wall ? 0 : 0.15 * Math.max(0, Math.sin(th * deg1)));
+    cand.push({ sg: th === 90 ? 0 : sg, th, cost: +cost.toFixed(3), cw: +cw.toFixed(2), out, wall, hang, near, f }); }
+  cand.sort((x, y) => x.cost - y.cost); const c = cand[0]; return { f: c.f, a: c.f.dot(t), b: -c.f.dot(n), sg: c.sg, th: c.th, cost: c.cost, cand: cand.map(x => [x.sg, x.th, x.cost, x.cw, x.out, x.wall, x.hang, x.near]) }; }
+// 잡은 손의 길(손마다 잡을 때 한 번): G0 = 잡는 자리(anchorOf) → Pm 경유점 → P2 누르는 자리. sA = 첫 토막이 길에서 차지하는 몫. ok = 손바닥을 놓을 수 있는가(아니면 길은 Pm까지만 — 몸 자리용). f = 손바닥 손가락 쪽(들어갈 때 palmChoose)
+function palmGeo(S, h) { const Wd = S.worldAll || S.world, { n, t, D } = palmFrame(h), box = h.edge.box, g = { p: h.grip, n: h.n }, { G0, Pm } = gripPath0(g);
+  const dW = Math.min(CL.PALM_DW, D / 2), P2 = h.grip.clone().addScaledVector(n, -dW).add(V(0, CL.PALM_UP, 0)), L1 = G0.distanceTo(Pm), L2 = Pm.distanceTo(P2), sA = L1 / Math.max(L1 + L2, 1e-6);
+  let ok = true, why = ''; if (D < CL.PALM_MIN - 1e-6) { ok = false; why = `손바닥을 놓을 윗면이 좁음(${(D * 100).toFixed(1)}cm)`; }
+  else for (const up of [0.015, 0.045]) for (const dd of [0.005, Math.min(D - 0.005, 0.08)]) for (const lt of [-0.06, 0, 0.06]) if (ok && insideAny(Wd, h.grip.clone().addScaledVector(n, -dd).addScaledVector(t, lt).add(V(0, up, 0)), box)) { ok = false; why = '손바닥을 놓을 자리가 막힘'; }
+  return { ok, why, n, t, D, dW, G0, Pm, P2, L1, L2, sA, f: null }; }
+function palmPath(h, s) { const G = h.palmGeo, u = clamp(s, 0, 1) * (G.L1 + G.L2); return u <= G.L1 ? G.G0.clone().lerp(G.Pm, G.L1 > 1e-6 ? u / G.L1 : 1) : G.Pm.clone().lerp(G.P2, G.L2 > 1e-6 ? (u - G.L1) / G.L2 : 1); }
+// 길의 몫 s에서 손의 방향(손목 → 손가락 쪽): 첫 토막은 잡는 손의 방향을 모서리 축 둘레로 PALM_PITCH × (s/sA)만큼 넘기고, 둘째 토막은 고른 손가락 쪽(f)으로 돌린다. k = 손바닥 누르기의 몫(손목 한계를 섞는 데)
+//   그림(human.js)도 같은 몫·같은 축으로 손을 돌린다
+export function palmHandDir(h, fd0) { const G = h.palmGeo, s = h.palmS || 0, k1 = clamp(s / Math.max(G.sA, 1e-6), 0, 1), fd = fd0.clone().applyAxisAngle(G.t, -CL.PALM_PITCH * mj(k1)); let k = 0;
+  if (G.f && s > G.sA) { k = mj(clamp((s - G.sA) / Math.max(1 - G.sA, 1e-6), 0, 1)); fd.lerp(G.f, k).normalize(); } return { fd, k, k1 }; }
+function palmReset(h) { if (h.palmGeo && h.palmS > 0) { h.goal.copy(h.palmGeo.G0); h.w.copy(h.goal); } h.palmS = 0; h.goalG = null; h.palmOn = false; h.palmWhy = ''; }
+// 걸음마다(누르는 힘을 풀기 전): 잡은 손마다 길의 몫 palmS를 정해 손목 자리(h.goal)를 그 길 위에 둔다.
+//   목표 = max(손바닥 누르기(palmPress — 어깨 높이·디딘 발·손바닥 자리), 몸 자리(frameRoom — 손목이 몸에 들지 않는 첫 몫, 첫 토막까지)). 늘리는 것은 PALM_V까지, 팔이 닿을 때만.
+//   손바닥 누르기로 늘리는 것은 누르려는 움직임(W·오름)이 있고 다른 손이 옮기는 중이 아닐 때만 — 몸 자리로 늘리는 것은 몸이 손으로 다가온 것이라 기다리지 않는다
+function palmTick(S, inp, planted, dt) { const K = S.climb, Tn = K.T, b = S.body; if (!Tn) return;
+  const pOn = palmOn(S) && !K.mt && !K.act, rOn = frameRoomOn() && !K.mt && !K.act, stable = planted.some(f => f.kind === 'top' && f.box && f.box.kind !== 'floor'), want = (inp && (inp.cy || 0) > 0) || b.vel.y > 0.02;
+  if (K.palmLock != null) { const L = K.hands[K.palmLock]; if (!L || L.st !== 'hold' || !(L.palmS > 0.02 && L.palmS < 0.98) || K.tick - (L.palmMove ?? -1e9) > 36) K.palmLock = null; }
+  for (const h of K.hands) {
+    if (h.st !== 'hold' || !h.edge || !(pOn || rOn)) { if (h.palmS > 0 || h.goalG) palmReset(h); if (h.st !== 'hold') h.palmGeo = null; continue; }
+    if (!h.palmGeo || h.palmGeo.tick !== h.grabTick) { const G0 = h.palmGeo; h.palmGeo = palmGeo(S, h); h.palmGeo.tick = h.grabTick; if (!G0) { const Gn = h.palmGeo, d = h.goal.distanceTo(Gn.G0); h.palmS = d > 1e-4 && Gn.L1 > 1e-6 ? clamp(d / Gn.L1, 0, 1) * Gn.sA : 0; } h.goalG = h.palmGeo.G0; }
+    const G = h.palmGeo, dy = Tn.sh[h.i].y - h.grip.y;
+    if (pOn) { if (!h.palmOn && G.ok && stable && dy > CL.PALM_LO) h.palmOn = true; else if (h.palmOn && (!stable || dy < CL.PALM_LO - CL.PALM_HYS)) h.palmOn = false; } else h.palmOn = false;
+    const tP = h.palmOn ? mj(clamp((dy - CL.PALM_LO) / (CL.PALM_HI - CL.PALM_LO), 0, 1)) : 0, tR = rOn ? roomU(S, h.i, G.G0, G.Pm) * G.sA : 0, tgt = Math.max(tP, tR), s0 = h.palmS || 0;
+    let s1 = s0 + clamp(tgt - s0, -CL.PALM_V * dt, CL.PALM_V * dt), why = '';
+    if (s1 > s0) { const byPalm = tP > tR + 1e-6 && s1 > tR;
+      if (byPalm && !want) why = '누르려는 움직임 없음'; else if (byPalm && K.palmLock != null && K.palmLock !== h.i) why = '다른 손이 옮기는 중'; else if (palmPath(h, s1).distanceTo(Tn.sh[h.i]) > CL.ARM - 0.005) why = '팔이 닿지 않음';
+      if (why) s1 = byPalm ? Math.max(s0, Math.min(s1, tR)) : s0; else if (byPalm) K.palmLock = h.i; }
+    else if (pOn && !G.ok && dy > CL.PALM_LO && stable) why = G.why;
+    if (s1 > G.sA + 1e-6 && !G.f) { const c = palmChoose(S, h, G.n, G.t, G.D, G.P2); G.f = c.f; G.fa = c.a; G.fb = c.b; G.sg = c.sg; G.th = c.th; G.cost = c.cost; G.cand = c.cand; }
+    if (why && why !== h.palmWhy && why !== '누르려는 움직임 없음') note(S, 'palmWait', 'hand', h.i, why, { s: +s0.toFixed(2) });
+    h.palmWhy = why; if (s1 !== s0) h.palmMove = K.tick;
+    if (s0 < 0.02 && s1 >= 0.02) note(S, 'palm', 'hand', h.i, tP > tR ? '손바닥 누르기 시작' : '몸에 막혀 손목을 올림', { dy: +dy.toFixed(3), tR: +tR.toFixed(3) });
+    else if (s0 < 0.98 && s1 >= 0.98) note(S, 'palm', 'hand', h.i, '손바닥으로 누름', { dy: +dy.toFixed(3), f: G.f ? [+G.fa.toFixed(2), +G.fb.toFixed(2)] : null, th: G.th, sg: G.sg });
+    else if (s0 >= 0.02 && s1 < 0.02) note(S, 'palm', 'hand', h.i, '잡는 손으로 돌아옴', { dy: +dy.toFixed(3), stable });
+    h.palmS = s1; h.goal.copy(s1 > 0 ? palmPath(h, s1) : G.G0); h.w.copy(h.goal); } }
 // 걸음마다(stepClimb의 처음): 올라서기의 상태 K.mt = { box, n(모서리가 보는 쪽), lipY, ph('pull' 당김·누름 | 'foot' 발을 올리는 중 | 'stand' 윗면의 발로 일어서는 중), k(숙임 0~1), hipMax(골반이 모서리 위로 오를 한계 — 발이 거부되면 조금씩 올린다) }
 function mantleTick(S, inp, held, planted, left, fwd, dt) { const K = S.climb, b = S.body, Tn = K.T; let M = K.mt || null; K.mtInfo = ''; // K.mtInfo = 화면에 알릴 것(읽기만): 'ready' 올라설 수 있는 모서리를 두 손으로 잡고 있음 · 'stuck' 올라서다 멈춤
   if (!(topOn(S) || topClipOn(S)) || K.push || !Tn) { K.mt = null; return; }
@@ -1199,7 +1274,7 @@ export function command(S, c) {
     const H = K.hands[c.i], g = resolveGrip(S.worldAll || S.world, pt);
     if (kneePendTry(S, c, 'hand', H.st === 'hold' && !!c.pick && !c.useAdj && !c.back && !c.armed && !c.planned)) return;
     // 계산을 기다리는 명령(p3d-0.15.6): 같은 목표를 또 누른 것은 한 명령으로 본다. 다른 명령이 오면 기다리던 것을 버린다
-    if (H.planWait && !c.planned) { if (!c.hold && g && anchorOf(g).distanceToSquared(H.planWait.goal) < 1e-6) return; H.planWait = null; }
+    if (H.planWait && !c.planned) { if (!c.hold && g && anchorAt(S, c.i, g).distanceToSquared(H.planWait.goal) < 1e-6) return; H.planWait = null; }
     H.arm = null;
     if (!c.useAdj) H.pickTok = (H.pickTok || 0) + 1;
     if (!c.armed && !c.planned && !c.useAdj) note(S, 'try', 'hand', c.i, '', { p: c.p, hold: !!c.hold });
@@ -1214,7 +1289,7 @@ export function command(S, c) {
     }
     // 눌러 보내기(손 조작 1번): 갈 수 없는 목표를 누르면 거부만 하고 지금 잡고 있는 손은 그대로 둔다(GPT의 p3d-0.5.0 검토 3장. 전에는 거부가 잡은 손까지 풀어 그 걸음에 떨어졌다)
     if (!g) { deny(S, H, 'hand', '잡을 수 있는 턱이 아님'); return; }
-    const goal = anchorOf(g);
+    const goal = anchorAt(S, c.i, g);
     if (H.st === 'hold' && g.p.distanceTo(H.grip) < 0.04) { deny(S, H, 'hand', '이미 잡고 있는 자리'); return; }
     // p3d-0.16.3: 떼어 보냈다가 돌아가는 손(pickReturn의 c.back)은 곧은 길이 막혀 보여도 보내 본다 — 그 손은 방금 그 자리에서 왔고, 막혔다고 거부하면 빈손으로 남는다(노랑 4·5 · 한 발: 돌아가지 못한 뒤 0.5초에 남은 발도 떨어졌다). 가는 길은 뻗기가 찾는다. OLDBACKPATH = 전처럼
     if (!(c.back && (H.pickSrc || H.pickGo) && !globalThis.OLDBACKPATH) && handPathBlocked(S.world, H, goal, g)) { deny(S, H, 'hand', '손이 가는 길이 막힘'); return; }
@@ -1318,7 +1393,7 @@ export function command(S, c) {
 // 누르는 동안 뻗는 손의 목표: 겨눈 곳 가까이에 턱이 있으면 그 턱의 잡을 자리, 없으면 겨눈 점 앞(허공)
 function aimHand(S, H, pt) {
   const g = resolveGrip(S.world, pt);
-  if (g) { H.edge = g.edge; H.goal.copy(anchorOf(g)); H.grip.copy(g.p); H.n.copy(g.n); }
+  if (g) { H.edge = g.edge; H.goal.copy(anchorAt(S, H.i, g)); H.grip.copy(g.p); H.n.copy(g.n); }
   else { H.edge = null; const sh = joints(S).sh[H.i]; H.goal.copy(pt).addScaledVector(sh.clone().sub(pt).normalize(), 0.07); }
 }
 // 거부: 새 명령을 받아들이지 않을 뿐, 지금의 접촉·움직임은 그대로 둔다
@@ -1413,7 +1488,8 @@ function limbsStep(S, dt, only = null) {
         //   0.11.1에서 모든 뻗기의 바닥을 20~30cm로 넓혔을 때는 턱 A를 돌아가지 못해 7장면이 거부됐다(위 주석) — 이번에는 아래에서 위로 넘어가는 구간에만, 다른 손 너머로 건너가는 교차에는 쓰지 않는다. OLDCOMF = 14cm 그대로
         //   이 구간에서는 아래의 "바깥으로 쳐들며 돌기"를 쓰지 않는다(COMFDETOUR = 씀): 바깥 호와 함께 쓰면 손이 어깨 바깥 30cm로 돌 때 팔꿈치를 아래·뒤로 두는 답이 위팔 비틀림 범위 밖이 되어 팔꿈치가 어깨보다 27cm 위로 들렸다. 쓰지 않으면 팔꿈치가 어깨 높이 아래·뒤에 머물다 뻗을 때 따라 올라간다
         const crossing0 = (() => { const oL = V(Math.cos(S.body.yaw), 0, -Math.sin(S.body.yaw)).multiplyScalar(H.i ? -1 : 1), oth = K.hands[1 - H.i]; return oth.st === 'hold' && aimT.clone().sub(oth.goal).dot(oL) < 0.02; })();
-        const rF0 = DIM.boxCollide && !globalThis.OLDCOMF && K.on && H.w.y < sh.y + 0.10 && aimT.y > sh.y - 0.05 && !crossing0 ? CL.WRIST_COMF : CL.WRIST_MIN;
+        // p3d-0.17.8: 바깥 호의 바닥은 목표가 어깨에서 떨어진 거리보다 크지 않다 — 접촉 틀(grip=frame)의 손목 자리는 잡는 자리가 5cm 낮아, 어깨 높이 둘레(이 구간)에 어깨에서 21cm로 왔다(첫발 시작 홀드에 서서): 30cm 바닥이 손목을 목표에 끝내 못 가게 해 두 손 모두 "몸에 막혀 닿지 않음". OLDCOMFGOAL = 늘 30cm
+        const comf = DIM.boxCollide && !globalThis.OLDCOMF && K.on && H.w.y < sh.y + 0.10 && aimT.y > sh.y - 0.05 && !crossing0, rF0 = comf ? (globalThis.OLDCOMFGOAL ? CL.WRIST_COMF : clamp(aimT.distanceTo(sh) - 0.01, CL.WRIST_MIN, CL.WRIST_COMF)) : CL.WRIST_MIN;
         const floorStep = (stp, rF) => {
         if (DIM.boxCollide && !globalThis.NOWFLOOR) { const r0v = H.w.clone().sub(sh), L0 = r0v.length(); if (L0 > 1e-4) { const ur = r0v.multiplyScalar(1 / L0), vr = stp.dot(ur), vMin = L0 >= rF ? rF - L0 : Math.min(rF - L0, 0.012);
           if (vr < vMin) { const lost = vMin - vr; stp.addScaledVector(ur, lost); const tgt = aimT.clone().sub(sh); tgt.addScaledVector(ur, -tgt.dot(ur)); if (!globalThis.FLOORIN) { const o = V(Math.cos(S.body.yaw), 0, -Math.sin(S.body.yaw)).multiplyScalar(H.i ? -1 : 1); o.addScaledVector(ur, -o.dot(ur)); const inw = -tgt.dot(o); if (inw > 0 && o.lengthSq() > 1e-6) tgt.addScaledVector(o.normalize(), inw); } if (tgt.lengthSq() < 1e-6) { tgt.copy(fwdW).multiplyScalar(0.5).add(V(Math.cos(S.body.yaw), 0, -Math.sin(S.body.yaw)).multiplyScalar(H.i ? -1 : 1)); tgt.addScaledVector(ur, -tgt.dot(ur)); }
@@ -1423,14 +1499,14 @@ function limbsStep(S, dt, only = null) {
               //   0.11.1은 "가슴 앞쪽으로" 돌게 했는데, 벽을 보는 몸에서 가슴 앞은 어깨와 벽 사이(자리가 없다)라 손목이 벽과 어깨 사이에 끼여 멈췄다("닿지 않음 55cm")
               //   다른 손이 잡은 자리 너머로 건너가는 교차에는 쓰지 않는다(바깥으로 쳐든 팔이 건너가며 머리를 지나가 다 편 교차가 "팔이 머리를 지나감 → 놓침"이 됐다 — 교차는 0.8.6의 벽 쪽 경유점이 맡는다)
               const oL = V(Math.cos(S.body.yaw), 0, -Math.sin(S.body.yaw)).multiplyScalar(H.i ? -1 : 1), oth = K.hands[1 - H.i], crossing = oth.st === 'hold' && aimT.clone().sub(oth.goal).dot(oL) < 0.02;
-              if (H.w.y < sh.y + 0.04 && aimT.y > sh.y && !crossing && !globalThis.OLDDETOUR && (rF !== CL.WRIST_COMF || globalThis.COMFDETOUR)) { const oT = oL.addScaledVector(ur, -oL.dot(ur)).add(UP.clone().addScaledVector(ur, -ur.y)); if (oT.lengthSq() > 1e-6) tgt.addScaledVector(oT.normalize(), 0.8 * Math.max(tgt.length(), 0.1)); } }
+              if (H.w.y < sh.y + 0.04 && aimT.y > sh.y && !crossing && !globalThis.OLDDETOUR && (!(comf && rF === rF0) || globalThis.COMFDETOUR)) { const oT = oL.addScaledVector(ur, -oL.dot(ur)).add(UP.clone().addScaledVector(ur, -ur.y)); if (oT.lengthSq() > 1e-6) tgt.addScaledVector(oT.normalize(), 0.8 * Math.max(tgt.length(), 0.1)); } }
             if (tgt.lengthSq() > 1e-8) stp.addScaledVector(tgt.normalize(), lost); H.shFloor = (H.shFloor || 0) + 1; } } }
         };
         // 30cm 호는 그 걸음의 손목 자리가 지금 자리보다 지형(손목 둘레 + 3cm)에 더 들지 않을 때만 쓴다(쉬는 손이 벽 가까이 있어도 출발할 수 있게 — 처음에는 닿기만 해도 껐더니 foot2가 첫 걸음에 꺼졌다). 한 번 닿으면 이 뻗기 동안은 14cm 바닥으로 간다(걸음마다 오가지 않게) — 한 손 매달림에서 다른 손을 옆에 모을 때 30cm 호가 손을 잡은 턱 밑(벽 쪽)으로 데려가 팔이 턱에 걸렸다(play_fix_check 손 모으기)
         { const key = H.goal.x.toFixed(3) + ',' + H.goal.y.toFixed(3) + ',' + H.goal.z.toFixed(3); if (H.comfKey !== key) { H.comfKey = key; H.comfOff = false; }
-          if (rF0 === CL.WRIST_COMF && !H.comfOff) { const sC = stp.clone(); floorStep(sC, rF0); const q = H.w.clone().add(sC), dep = p => { let m = 0; for (const x of S.world.boxes) { if (x.kind === 'floor') continue; const h = sphereBox(p, ARM_R.fore[1] + ARM_PAD + 0.03, x); if (h) m = Math.max(m, h.d); } return m; };
+          if (comf && !H.comfOff) { const sC = stp.clone(); floorStep(sC, rF0); const q = H.w.clone().add(sC), dep = p => { let m = 0; for (const x of S.world.boxes) { if (x.kind === 'floor') continue; const h = sphereBox(p, ARM_R.fore[1] + ARM_PAD + 0.03, x); if (h) m = Math.max(m, h.d); } return m; };
             if (dep(q) > dep(H.w) + 0.003) { H.comfOff = true; floorStep(stp, CL.WRIST_MIN); } else stp.copy(sC); }
-          else floorStep(stp, rF0 === CL.WRIST_COMF ? CL.WRIST_MIN : rF0); }
+          else floorStep(stp, comf ? CL.WRIST_MIN : rF0); }
         // p3d-0.10.3(사람형 몸): 어깨 둘레를 도는 빠르기의 한계(어깨 관절의 각속도 SH_OMEGA). 손목이 어깨 가까이를 지날 때 같은 손 빠르기로도 어깨→손목 축이 한 걸음에 43° 돌아 팔꿈치가 뒤집혔다(reach3, 팔뚝 초속 3,002°).
         //   p3d-0.10.4: 받쳐진 채 가만히 뻗을 때 8rad/s, 뛰는 중·떠 있는 중에는 12rad/s(SH_OMEGA_DYN — 손의 빠르기 곡선과 같은 calm으로 가른다. 실험값. 8로 두면 어깨를 돌아가는 길 때문에 뛰어 잡기가 지연 0초에서만 됐다)
         //   p3d-0.10.4: 한계는 실제 각속도다(옆으로 가는 거리 ≤ SH_OMEGA × 지금 거리 × dt). 0.10.3은 거리 대신 max(거리, 14cm)를 써서 어깨 3.5cm 안에서는 8rad/s가 지켜지지 않았다(GPT 지적. 축 4,608°/s)
@@ -1439,11 +1515,12 @@ function limbsStep(S, dt, only = null) {
     // p3d-0.10.3(사람형 몸, 실험·기본 끔 WMIN=1 — 교차 장면의 팔 줄기 시험을 깨뜨려 기본에서 뺐다): 손목은 어깨에서 WRIST_MIN보다 가까이 가지 않는다(팔을 다 접어도 손목은 어깨에서 14cm쯤 — 위팔·팔뚝 27cm, 팔꿈치 가장 작은 각 약 30°). 0.10.2까지는 뻗는 손목의 길이 어깨 3.5cm 안을 지났다(reach3)
     if (DIM.boxCollide && globalThis.WMIN) { const d0 = H.w.clone().sub(sh), L0 = d0.length(); if (L0 < CL.WRIST_MIN) H.w.copy(sh).addScaledVector(L0 > 1e-4 ? d0.multiplyScalar(1 / L0) : fwdW.clone(), CL.WRIST_MIN); }
     // p3d-0.12.0 자세 보조: 머리에 닿은 손목은 아래·벽 쪽으로는 밀어내지 않는다(고개가 비킨다 — 아래 K.hg). 밀어내면 얼굴 앞의 턱으로 가던 손이 턱 밑·벽 쪽에 끼여 "팔이 턱에 걸려"로 거부됐다
-    if (SB) for (let it = 0; it < 2; it++) { const hh = selfHits(SB, H.w, RW, false, RW, RW, hn); keepN(hh); if (!hh.body && !hh.arm) break; if (hh.body) { const nn = hh.body.n; if (hh.body.head && poseAssistOn(S)) { if (nn.y < 0) nn.y = 0; const tw = nn.dot(fwdW); if (tw > 0) nn.addScaledVector(fwdW, -tw); } H.w.addScaledVector(nn, Math.min(hh.body.d, 0.02 + shMv)); selfTouch = true; } if (hh.arm) { H.w.addScaledVector(hh.arm.n, Math.min(hh.arm.d, 0.02 + shMv)); armTouch = true; } }
+    if (SB) for (let it = 0; it < 2; it++) { const hh = selfHits(SB, H.w, RW, false, RW, RW, hn); keepN(hh); if (globalThis.SELFDBG && (hh.body || hh.arm)) globalThis.SELFDBG.push({ k: S.climb.tick, i: H.i, it, w: H.w.toArray().map(x => +x.toFixed(3)), goal: H.goal.toArray().map(x => +x.toFixed(3)), body: hh.body ? { d: +hh.body.d.toFixed(4), n: hh.body.n.toArray().map(x => +x.toFixed(2)), head: !!hh.body.head } : null, arm: hh.arm ? +hh.arm.d.toFixed(4) : null }); if (!hh.body && !hh.arm) break; if (hh.body) { const nn = hh.body.n; if (hh.body.head && poseAssistOn(S)) { if (nn.y < 0) nn.y = 0; const tw = nn.dot(fwdW); if (tw > 0) nn.addScaledVector(fwdW, -tw); } H.w.addScaledVector(nn, Math.min(hh.body.d, 0.02 + shMv)); selfTouch = true; } if (hh.arm) { H.w.addScaledVector(hh.arm.n, Math.min(hh.arm.d, 0.02 + shMv)); armTouch = true; } }
     // p3d-0.10.1(사람형 몸): 뻗는 손목이 머리에 닿아 있는가 — 머리가 비켜 준다(아래 K.hg). 손을 얼굴 앞의 턱에 모으는 자세에서 새 몸(머리 반지름 11.5cm)은 손목이 2~3cm 앞에서 머리에 막혀 되돌려 잡지 못했다
     H.headTouch = null; if (DIM.boxCollide && SB && SB.head) { const dh = H.w.distanceTo(SB.head.c) - SB.head.r - RW - 0.01; if (dh < 0) H.headTouch = { d: -dh, n: H.w.clone().sub(SB.head.c).normalize() }; }
     // 까닭을 고를 때 쓰는 누적(p3d-0.10.1): 흔들려 걸음마다 닿았다 떨어졌다 하면 이어진 시간(selfBlock·armCross)이 0으로 돌아가 까닭이 '닿지 않음(7cm 모자람)'으로 잘못 나왔다
     if (selfTouch || H.stopB) H.selfTot = (H.selfTot || 0) + dt; if (armTouch || H.stopA) H.armTot = (H.armTot || 0) + dt;
+    if (globalThis.REACHDBG) globalThis.REACHDBG.push({ k: S.climb.tick, i: H.i, w: H.w.toArray().map(x => +x.toFixed(3)), dg: +H.w.distanceTo(H.goal).toFixed(3), dsh: +H.w.distanceTo(sh).toFixed(3), gsh: +H.goal.distanceTo(sh).toFixed(3), self: selfTouch, stopB: !!H.stopB, arm: armTouch, lock: !!H.lock });
     H.selfBlock = selfTouch || H.stopB ? (H.selfBlock || 0) + dt : 0; H.armCross = armTouch || H.stopA ? (H.armCross || 0) + dt : 0; H.stopB = false; H.stopA = false;
     const d = H.w.clone().sub(sh); if (d.length() > CL.ARM) H.w.copy(sh).addScaledVector(d.normalize(), CL.ARM);
     // B4: 뻗는 손이 벽·턱 속으로 들어가지 않는다. ① 이 걸음에 간 길(앞 자리 → 새 자리)이 지형을 가로지르면 닿은 데서 멈춘다(얇은 것을 한 걸음에 건너뛰지 않게) ② 그래도 겹치면 들어간 만큼 가장 얕은 쪽으로 빼낸다(손목 둘레 = 팔뚝 끝의 실제 반지름 3.6cm + 여유. p3d-0.8.2까지는 1.5cm여서 그려진 팔뚝 끝이 턱에 들어갔다. 잡을 때의 손목 자리는 턱 앞면에서 4cm 앞이라 막히지 않는다). 손은 겉면을 따라 미끄러져 간다
@@ -1639,7 +1716,7 @@ function limbsStep(S, dt, only = null) {
 }
 function grab(S, H) {
   if (S.dry) { S.dry.end = 'grab'; H.st = 'dry'; return; }
-  const K = S.climb; if (!(H.slack > 0)) H.slack = 0; H.grabTick = K.tick; H.st = 'hold'; H.mtU = 0; H.goal0 = null; H.mtIn = undefined; H.drag = false; H.swivel = false; H.selfBlock = 0; H.armCross = 0; H.pass = 0; H.over = false; H.hn = null; H.w.copy(H.goal); H.load = 0; H.bad = 0; H.jam = 0; H.why = ''; H.F = null;
+  const K = S.climb; if (!(H.slack > 0)) H.slack = 0; H.grabTick = K.tick; H.st = 'hold'; H.mtU = 0; H.goal0 = null; H.mtIn = undefined; H.palmS = 0; H.goalG = null; H.palmOn = false; H.palmGeo = null; H.palmWhy = ''; H.drag = false; H.swivel = false; H.selfBlock = 0; H.armCross = 0; H.pass = 0; H.over = false; H.hn = null; H.w.copy(H.goal); H.load = 0; H.bad = 0; H.jam = 0; H.why = ''; H.F = null;
   note(S, 'grab', 'hand', H.i, '', { box: H.edge.box.name, grip: H.grip.toArray() });
   if (!K.on) enter(S, S.body.onGround ? '서서 잡음' : '공중에서 잡음');
 }
@@ -1822,8 +1899,10 @@ function heldPole(S, s, sh, goal, yaw, sx, qC, nG) {
   // p3d-0.12.0 자세 보조: 팔꿈치를 고를 때 손목도 본다 — 팔뚝이 오는 쪽과 잡는 손의 방향(gripFrame의 fd) 사이가 손목 한계에 가까워지면(한계 − 8°부터) 그만큼 값에 넣는다(WRIST_W).
   //   없으면 꽉 접힌 팔에서 팔꿈치가 손보다 높이·어깨 뒤로 들린 후보가 골라져(위팔 범위·날개 값만 보고) 손목이 91° 꺾여 "손목이 그쪽으로 꺾이지 않음"으로 거부됐다(사용자 영상 v1 30~31.8초: 손이 어깨 위 19cm).
   //   사람은 팔꿈치를 손 아래에 두고 팔뚝을 세운다. nG = 잡는 면의 법선(판정이 넘겨 준다. 그림은 그 손의 상태에서 읽는다 — 같은 값)
-  { const Hh = S.climb.hands[s === 'L' ? 0 : 1]; if (nG === undefined) nG = Hh && Hh.n && Hh.st !== 'free' && Hh.goal && Hh.goal.distanceToSquared(goal) < 4e-4 ? Hh.n : null; }
-  const wOn = nG && poseAssistOn(S) && DIM.boxCollide && DIM.grip && DIM.grip.wristMax && !globalThis.OLDWRIST, wFd = wOn ? gripFrame({ n: nG }).fd : null, wLim = wOn ? (DIM.grip.wristMax + (assistOn(S) ? CL.ASSIST_WRIST : 0) - 8) * deg : 0;
+  const Hh = S.climb.hands[s === 'L' ? 0 : 1], same = Hh && Hh.n && Hh.st !== 'free' && Hh.goal && Hh.goal.distanceToSquared(goal) < 4e-4; if (nG === undefined) nG = same ? Hh.n : null;
+  const wOn = nG && poseAssistOn(S) && DIM.boxCollide && DIM.grip && DIM.grip.wristMax && !globalThis.OLDWRIST; let wFd = wOn ? gripFrame({ n: nG }).fd : null, wLim = wOn ? (DIM.grip.wristMax + (assistOn(S) ? CL.ASSIST_WRIST : 0) - 8) * deg : 0;
+  // p3d-0.17.8: 손바닥으로 누르는 손(palmTick)은 손의 방향 = 고른 손가락 쪽(수평), 손목 한계 = PALM_WRIST — 옮겨 간 몫만큼 섞는다(팔꿈치를 고르는 값이 한 걸음에 바뀌지 않게). 팔꿈치가 손바닥 뒤(손가락 반대쪽)로 가면 손목이 덜 젖혀진다
+  if (wOn && same && Hh.st === 'hold' && Hh.palmS > 0.001 && Hh.palmGeo) { const P = palmHandDir(Hh, wFd); wFd = P.fd; wLim += (CL.PALM_WRIST - DIM.grip.wristMax * deg) * P.k; }
   const wr = ik => (wOn ? WRIST_W * Math.max(0, ik.end.clone().sub(ik.mid).normalize().angleTo(wFd) - wLim) : 0);
   const base = armIK(S.world, sh, goal, yaw, sx, qC), B = selfShapes(S, s === 'L' ? 0 : 1), XA = globalThis.NOYIELD ? 0 : (globalThis.XA ?? 0.06), s0 = armSelf(B, base.ik, sh, 0, XA);
   // p3d-0.8.6: 잡고 있는 팔은 다른 팔이 6cm 안으로 다가오면 팔꿈치를 돌려 미리 자리를 내 준다(뻗는 팔은 겹치기 전에 멈추므로, 겹친 뒤에야 비키면 둘 다 서 버린다)
@@ -1974,6 +2053,7 @@ export function stepClimb(S, inp, dt) {
   // 기울기(편한 기본 자세의 임시 규칙): 발로 버티면 윗몸을 조금 뒤로. 손으로만 매달리면 잡은 손의 어깨가 올라가고 엉덩이가 그 손 아래로 온다(한 손 매달림)
   const left = V(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), fwd = V(Math.sin(b.yaw), 0, Math.cos(b.yaw)), sup = planted.some(f => f.load > 0.1 && f.box.kind !== 'floor');
   mantleTick(S, inp, held, planted, left, fwd, dt); if (topOn(S)) mtPalm(S, dt);
+  palmTick(S, inp, planted, dt);
   // 쉬운 조작 ③ 자동 몸 맞추기(p3d-0.13.0): 예약된 손의 목표가 AUTO_MAX 안으로 모자라고 몸 입력(W·A·S·D·점프)이 없으면, 어깨에서 목표 쪽으로 W·A·D를 누른 것과 같은 입력을 넣는다.
   //   몸은 플레이어가 누를 때와 같은 길로만 움직인다(지금 붙은 손발이 낼 수 있는 힘, 같은 빠르기 한계·멈춤 규칙). 닿게 되면 예약이 손을 보낸다. 닿는 거리가 실제로 느는 보조다 — W를 얼마나 누를지 맞추지 않아도 된다. NOAUTOBODY = 끔
   //   고침: 뻗다가 멈춘 손(H.auto — limbsStep이 정한다)에만 한다. 위아래와 옆 가운데 더 큰 쪽 하나만 누른다(둘을 함께 누르면 한 발로 선 몸이 좌우로 흔들렸다)
@@ -2740,6 +2820,6 @@ export function afterPose(S) {
 }
 export const limbState = K => ({
   on: K.on,
-  hands: K.hands.map(h => ({ s: h.s, st: h.st, armBlock: h.st === 'reach' && (h.blockT || 0) > 0.12, selfBlock: h.st === 'reach' && (h.selfBlock || 0) > 0.12, armCross: h.st === 'reach' && (h.armCross || 0) > 0.12, swivel: h.st === 'reach' && !!h.swivel, up: h.st === 'reach' && h.up ? { d: h.up.d, n: h.up.n.toArray() } : null, load: h.load, act: h.act || 0, pas: h.pas || 0, loadS: h.loadS || 0, cap: h.cap || 0, why: h.why, arm: h.arm ? { p: h.arm.p, short: h.arm.short, t: h.arm.t, tried: !!h.arm.tried } : null, auto: h.st === 'reach' && !!h.auto, grip: h.st === 'free' ? null : h.grip.toArray(), w: h.w.toArray(), box: h.st !== 'free' && h.edge ? h.edge.box.name : '' })),
+  hands: K.hands.map(h => ({ s: h.s, st: h.st, armBlock: h.st === 'reach' && (h.blockT || 0) > 0.12, selfBlock: h.st === 'reach' && (h.selfBlock || 0) > 0.12, armCross: h.st === 'reach' && (h.armCross || 0) > 0.12, swivel: h.st === 'reach' && !!h.swivel, up: h.st === 'reach' && h.up ? { d: h.up.d, n: h.up.n.toArray() } : null, load: h.load, act: h.act || 0, pas: h.pas || 0, loadS: h.loadS || 0, cap: h.cap || 0, why: h.why, arm: h.arm ? { p: h.arm.p, short: h.arm.short, t: h.arm.t, tried: !!h.arm.tried } : null, auto: h.st === 'reach' && !!h.auto, grip: h.st === 'free' ? null : h.grip.toArray(), w: h.w.toArray(), box: h.st !== 'free' && h.edge ? h.edge.box.name : '', ...(h.palmGeo ? { palm: { s: h.palmS || 0, on: !!h.palmOn, why: h.palmWhy || '', ok: h.palmGeo.ok, gwhy: h.palmGeo.why || '', th: h.palmGeo.th, sg: h.palmGeo.sg, D: h.palmGeo.D, goal: h.goal.toArray(), cand: h.palmGeo.cand } } : {}) })),
   feet: K.feet.map(f => ({ s: f.s, st: f.st, load: f.load, loadS: f.loadS || 0, cap: f.cap || 0, ok: f.ok, kind: f.kind, auto: f.auto, why: f.why, p: f.st === 'free' ? null : f.p.toArray(), box: f.st !== 'free' && f.box ? f.box.name : '' })),
 });
