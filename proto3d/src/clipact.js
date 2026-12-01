@@ -17,7 +17,7 @@ import { groundAt } from './world.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0), DOWN = V(0, -1, 0), ZERO = V();
 const sm = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); }, PALM = V(0, -0.08, 0);
-export const ACT = { TB: 0.30, RATE: 1.0, BACK: 1.5, OUT_MAX: 0.32, ATT_D: 0.14, ATT_FADE: 6, PRESS_H: 0.26, PRESS_V: 1.4, PALM_T: 0.022, PALM_IN: 0.07, HAND_L: 0.17, TENT_MAX: 0.14, WRIST: 90 * Math.PI / 180, TILT_MAX: 30 * Math.PI / 180, TILT_V: 4.0, PLANT_W: 0.5, REPLANT_D: 0.20, LIFT: 0.07, PL_T: 0.14, TILT_SOFT: 20 * Math.PI / 180, SHIFT_MAX: 0.12, SHIFT_V: 0.9, TOE_MAX: 25 * Math.PI / 180, TOE_T: 0.025, LOW_H: 1.80, R_HIP: 0.11, R_CHEST: 0.12, R_HEAD: 0.115, R_ANK: 0.05, R_TOE: 0.03, R_KNEE: 0.055,
+export const ACT = { TB: 0.30, RATE: 1.0, BACK: 1.5, OUT_MAX: 0.32, ATT_D: 0.14, ATT_FADE: 6, PRESS_H: 0.26, PRESS_V: 1.4, PALM_T: 0.022, PALM_IN: 0.07, HAND_L: 0.17, TENT_MAX: 0.14, WRIST: 90 * Math.PI / 180, TILT_MAX: 30 * Math.PI / 180, TILT_V: 4.0, PLANT_W: 0.5, REPLANT_D: 0.20, LIFT: 0.07, LIFT_MAX: 0.19, AIR_PITCH: 80 * Math.PI / 180, PL_T: 0.14, TILT_SOFT: 20 * Math.PI / 180, SHIFT_MAX: 0.12, SHIFT_V: 0.9, TOE_MAX: 25 * Math.PI / 180, TOE_T: 0.025, LOW_H: 1.80, R_HIP: 0.11, R_CHEST: 0.12, R_HEAD: 0.115, R_ANK: 0.05, R_TOE: 0.03, R_KNEE: 0.055,
   TOP: { hang: ['Climbing (10)', 'Climbing (11)'], low: ['Braced Hang To Crouch', 'Braced Hang To Crouch (1)'] },
   // 일어서기: 동작 이름 · 이어 붙일 장면을 찾는 범위(f0~f1) · 끝 장면(선 자세) · 앞 동작의 끝 자세와 섞는 시간 · 동작의 발볼이 바닥에서 뜬 만큼 가운데 게임의 선 자세가 갖는 몫
   //   'Stand' = 손을 짚고 웅크린 자세 → 선 자세(두 발이 제자리, 돌지 않음). 장면 0~8은 거의 가만히 웅크린 구간이라 찾는 범위에서 뺐다(낮은 대에서 0.25초 멈춘 듯 보였다). 먼저 고른 'Standing Up (1)'은 일어서며 한 발을 20cm 뒤로 빼서 모서리 끝에서 뒤꿈치가 벽 밖으로 나갔다. EDGE = 발목이 모서리에서 안쪽으로 있어야 하는 거리
@@ -90,7 +90,7 @@ const lerpArr = (a, f) => { const i = clamp(Math.floor(f), 0, a.length - 1), j =
 //   손목(손가락–아래팔)이 105~122° 꺾였다. 지금: 걸음(plantStep)이 손마다 상태를 정한다 —
 //     짚음(on): 동작의 짚는 무게가 PLANT_W를 넘는 걸음의 자리를 **세계에 고정**한다(미끄러지지 않는다). 손가락 쪽은 그때의 동작 손가락 쪽.
 //     뒤쪽 들기(th): 팔이 닿지 않거나 손목이 WRIST(90° — 팔굽혀펴기의 손목)를 넘으면 손끝을 축으로 손바닥 뒤쪽을 든다(TILT_MAX까지 — 손가락으로 밀어내는 모양).
-//     뗌(air): 그래도 안 되면 손을 뗀다 — **다른 유효 지지(모서리를 잡은/짚고 있는 다른 손 · 윗면에 올라온 발)가 있을 때만.** 뗀 손은 윗면 위 LIFT로 들고 손은 아래팔을 따라간다(손등으로 닿지 않는다).
+//     뗌(air): 그래도 안 되면 손을 뗀다 — **다른 유효 지지(모서리를 잡은/짚고 있는 다른 손 · 윗면에 올라온 발)가 있을 때만.** 뗀 손은 윗면 위로 들고(LIFT~LIFT_MAX) 손가락을 짚던 쪽에 둔 채 아래로 늘어뜨린다(손바닥은 아래·뒤 — 손등으로 닿지 않는다 · 손끝은 윗면 위 1.5cm 아래로 내려가지 않는다).
 //       다른 지지가 없으면 떼지 않고 한계 자세로 버틴다(A.plBad에 걸음 수를 센다 — 시험이 실패로 적는다).
 //     다시 짚음: 뗀 뒤 동작의 손바닥이 REPLANT_D 넘게 옮겨 가 있고 평평하게 짚을 수 있을 때.
 //   그리기(poseAct)는 A.pl을 읽기만 한다. OLDACTWRIST = 전처럼(장면마다 붙임)
@@ -194,14 +194,20 @@ export function poseAct(S, rig = S.rig, api = null) { const K = S.climb, A = K.a
     if (w >= 0.01 && pl.st !== 'air') { const N = plantNow(A, e, Hb.localToWorld(PALM.clone()), hq), wf = N.tp.clone().sub(PALM.clone().applyQuaternion(handQuat(N.fd, DOWN))), dv = wf.clone().sub(sh), wa = dv.length() > reach ? sh.clone().addScaledVector(dv, reach / dv.length()) : wf, hov = Math.max(0, wa.y - wf.y), th = Math.asin(clamp(hov / ACT.HAND_L, 0, 0.9));
       wA = w * clamp(1 - (hov - ACT.TENT_MAX) / 0.08, 0, 1) * (1 - ka); goal.lerp(wa, wA); q.slerp(handQuat(N.fd.clone().multiplyScalar(Math.cos(th)).addScaledVector(DOWN, Math.sin(th)), DOWN.clone().multiplyScalar(Math.cos(th)).addScaledVector(N.fd, -Math.sin(th))), wA); }
     // ② 뗀 손: 윗면 위에서는 LIFT만큼 든다. 손의 방향은 팔을 맞춘 뒤 아래팔을 따라가게(아래 ④)
-    if (ka > 0) { const up = wr.clone(); if (face - up.dot(A.n) > -0.03) up.y = Math.max(up.y, A.lipY + ACT.LIFT); goal.lerp(up, ka); }
+    //   짚었던 손(pl.fd)은 손가락을 짚던 쪽에 둔 채 아래로 늘어뜨린다(아래 ④) — 그 숙인 각만큼 손끝이 윗면에 닿지 않게 더 든다(LIFT_MAX까지). 숙인 각은 동작의 아래팔(팔을 맞추기 전)에 맞춘다
+    //   손가락의 수평 쪽은 짚던 쪽에서 아래팔의 수평 쪽으로 따라 돈다(airF — 아래팔이 누울수록 더. 뒤집히지는 않는다: 짚던 쪽과 같은 편) — 팔이 옆에서 오면 손목이 옆으로 36~42° 꺾였다
+    const airF = fa => { const h = fa.clone().setY(0); if (h.dot(pl.fd) < 0) h.negate(); return h.addScaledVector(pl.fd, 0.25).normalize(); }, airP = (fa, fh) => clamp(Math.atan2(-fa.y, fa.dot(fh)), 0, ACT.AIR_PITCH); let aP = -1;
+    if (ka > 0) { const up = wr.clone(), over = face - up.dot(A.n) > -0.03; if (over && pl.fd) { { const fa0 = wr.clone().sub(worldPos(B[`foreArm.${s}`])).normalize(); aP = airP(fa0, airF(fa0)); } up.y = Math.max(up.y, A.lipY + Math.min(ACT.LIFT_MAX, Math.max(ACT.LIFT, 0.015 + ACT.HAND_L * Math.sin(aP)))); } else if (over) up.y = Math.max(up.y, A.lipY + ACT.LIFT); goal.lerp(up, ka); }
     // ③ 짚은 손: 고정한 자리 · 뒤쪽을 든 각
     let G = null; if (k > 0) { G = plantGeom(pl.p, pl.fd, pl.th); goal.lerp(G.wr, k); }
     { const dv = goal.clone().sub(sh); if (dv.length() > reach) goal.copy(sh).addScaledVector(dv, reach / dv.length()); }
     const ik = limbTo(B, `upperArm.${s}`, `foreArm.${s}`, `hand.${s}`, sh, goal, DIM.upperArm, DIM.foreArm, pole);
     // ④ 방향: 뗀 손 = 손가락이 아래팔을 따라가고 손바닥은 아래·몸 쪽(손등으로 윗면에 닿지 않는다)
-    if (ka > 0) { let fa = ik.end.clone().sub(ik.mid).normalize();
-      // 윗면 위에서는 손끝이 윗면 위 1.5cm 아래로 내려가지 않는 만큼만 숙인다(아래팔이 뒤·아래를 향한 채 끌려오는 손의 손끝이 윗면에 8.6cm 들었다)
+    //   짚었던 손이 윗면 위에 있으면: 손가락을 짚던 쪽(pl.fd)에 둔 채 아래팔에 맞춰 숙인다(0~AIR_PITCH — 아래팔이 뒤·아래를 향하면 거의 수직으로 늘어지고 손바닥은 뒤를 본다. 손끝은 윗면 위 1.5cm까지만).
+    //   손바닥 뒤쪽을 들던 것(th)에서 그대로 이어지는 모양이라 손이 옆으로 돌거나 뒤집히지 않는다. (해 본 것 둘: 손가락이 아래팔을 따라가고 손바닥은 늘 아래 — 아래팔이 수직을 넘어 기운 채 떼면 0.14초에 손이 반 바퀴 돌았고 그 사이 옆으로 35~42°.
+    //   옆 축만 지키고 아래팔을 따라감 — 뒤로 끌려가는 손의 손바닥이 위를 봄(손등이 윗면 쪽 7cm 위))
+    if (ka > 0 && aP >= 0) { const fa = ik.end.clone().sub(ik.mid).normalize(), fh = airF(fa), ph = Math.min(airP(fa, fh), Math.asin(clamp((goal.y - A.lipY - 0.015) / ACT.HAND_L, 0, 1))); q.slerp(handQuat(fh.clone().multiplyScalar(Math.cos(ph)).addScaledVector(DOWN, Math.sin(ph)), DOWN.clone().multiplyScalar(Math.cos(ph)).addScaledVector(fh, -Math.sin(ph))), ka); }
+    else if (ka > 0) { let fa = ik.end.clone().sub(ik.mid).normalize();
       if (face - goal.dot(A.n) > -0.05) { const md = clamp((goal.y - A.lipY - 0.015) / ACT.HAND_L, -1, 1); if (-fa.y > md) { const h = fa.clone().setY(0).addScaledVector(A.n, -0.15); if (h.lengthSq() < 1e-6) h.copy(A.n).negate(); fa = h.normalize().multiplyScalar(Math.sqrt(Math.max(0, 1 - md * md))).addScaledVector(DOWN, md).normalize(); } }
       const nr = DOWN.clone().addScaledVector(A.n, 0.5), nv = nr.addScaledVector(fa, -nr.dot(fa)); if (nv.lengthSq() < 1e-6) nv.copy(A.n); q.slerp(handQuat(fa, nv.normalize()), ka); }
     if (G) q.slerp(G.q, k);

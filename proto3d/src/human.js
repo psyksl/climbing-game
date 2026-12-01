@@ -90,7 +90,7 @@ for (const [s, h] of [['L', 'l'], ['R', 'r']]) {
   MAP.push({ o: `toe.${s}`, h: `ball_${h}`, aO: FWD, sO: UP, aH: `ball_leaf_${h}`, sH: 'up' });
 }
 // HAND_TILT = 잡은 손의 기울기: 물리의 손목 자리와 같은 접촉 틀(rig.js DIM.grip)
-const FING_T = 1.5, FINGERS = ['index', 'middle', 'ring', 'pinky'], WRIST_MAX = (DIM.grip && DIM.grip.wristMax ? DIM.grip.wristMax : 70) * Math.PI / 180, HAND_TILT = (DIM.grip ? DIM.grip.tilt : 14) * Math.PI / 180, FINGER_R = 0.009, FINGER_RH = 0.012, SH_R = 0.075, PRON = 80 * Math.PI / 180, SCAP_UP = 28 * Math.PI / 180, SCAP_FWD = 10 * Math.PI / 180;
+const FING_T = 1.5, FINGERS = ['index', 'middle', 'ring', 'pinky'], WRIST_MAX = (DIM.grip && DIM.grip.wristMax ? DIM.grip.wristMax : 70) * Math.PI / 180, HAND_TILT = (DIM.grip ? DIM.grip.tilt : 14) * Math.PI / 180, FINGER_R = 0.009, FINGER_RH = 0.012, SH_R = 0.075, PRON = 80 * Math.PI / 180, PRON_MAX = 85 * Math.PI / 180, SCAP_UP = 28 * Math.PI / 180, SCAP_FWD = 10 * Math.PI / 180;
 
 // 연결기를 만든다. ctrl = rig.js의 제어 뼈대(쉬는 자세에서 만들어야 한다 — 모든 뼈의 쉬는 회전이 단위 회전)
 export function makeRetarget(ctrl, H) {
@@ -184,8 +184,13 @@ export function makeRetarget(ctrl, H) {
           const B = H.bones[lo], ax = V().copy(mL.aHL).applyQuaternion(wq(B)).normalize(), handQ = wq(H.bones[end]);
           const rel = wq(B).invert().multiply(handQ).multiply(H.bindQ[lo].clone().invert().multiply(H.bindQ[end]).invert()), tw = twistAbout(rel, mL.aHL); if (globalThis.__HTW) globalThis.__HTW.push([h, tw * 180 / Math.PI]);
           // p3d-0.11.8: 비틀림이 ±180°를 넘나들면 반으로 나눈 아래팔 몫이 한 걸음에 180° 건너뛰었다(아래팔 21,500°/s, human_check fb·캡처 reach4·h5). 150°를 넘으면 아래팔 몫을 0으로 줄여 간다(손은 세계에서 그대로). OLDTWSPLIT = 전처럼
-          const twK = globalThis.OLDTWSPLIT ? 0.5 : 0.5 * THREE.MathUtils.clamp((Math.PI - Math.abs(tw)) / (Math.PI / 6), 0, 1);
-          setWorld(B, Q().setFromAxisAngle(ax, tw * twK).multiply(wq(B))); setWorld(H.bones[end], handQ);
+          // p3d-0.17.9 손바닥으로 짚은·누르는 손은 비틀림을 아래팔이 다 가져간다(짚는 무게만큼 0.5 → 1): 손목이 90° 가까이 젖혀지면 아래팔 축이 손바닥에 서므로, 손목에 남긴 절반의 비틀림이 손에서는 옆 꺾임으로 보였다
+          //   (정상 a05 오른손: 아래팔이 손에 대해 옆으로 기운 각은 1~8°인데 손목 각의 꺾임은 28~58°로 읽힘). 사람의 손목은 비틀리지 않는다 — 아래팔이 돈다. 손의 자리·방향은 그대로(그림만). OLDTWPALM = 전처럼 절반
+          const iH = h === 'l' ? 0 : 1, HdT = K ? K.hands[iH] : null, twP = globalThis.OLDTWPALM || !HF ? 0 : Math.max(K && K.act && K.act.palm && !globalThis.OLDACTPALM ? HF.sm((K.act.palm[iH] - 0.1) / 0.4) : 0, HdT && HdT.st === 'hold' && HdT.palmS > 0.001 && HdT.palmGeo && HdT.palmGeo.f ? palmHandDir(HdT, V(0, 1, 0)).k : 0);
+          const twK = (globalThis.OLDTWSPLIT ? 0.5 : 0.5 * THREE.MathUtils.clamp((Math.PI - Math.abs(tw)) / (Math.PI / 6), 0, 1)) * (1 + twP);
+          // 아래팔이 위팔에 대해 돈 각(쉬는 자세에서)이 PRON_MAX를 넘지 않는 데까지만 더 가져간다(절반 몫보다 줄이지는 않는다 — 전과 같게)
+          let twA = tw * twK; if (twP > 0) { const un = `upperarm_${h}`, tF0 = twistAbout(H.bindQ[un].clone().invert().multiply(H.bindQ[lo]).invert().multiply(wq(H.bones[un]).invert().multiply(wq(B))), mL.aHL), half = tw * twK / (1 + twP), lim = THREE.MathUtils.clamp(tF0 + twA, -PRON_MAX, PRON_MAX) - tF0; twA = Math.abs(lim) < Math.abs(half) || lim * half < 0 ? half : lim; }
+          setWorld(B, Q().setFromAxisAngle(ax, twA).multiply(wq(B))); setWorld(H.bones[end], handQ);
           // 놓인 손: 손바닥이 몸 쪽을 보게 아래팔째 돌린다(PRON). 손목 = 아래팔과 같은 만큼 → 비틀림이 손목에 몰리지 않는다
           const pr = pron[h === 'l' ? 0 : 1] * PRON * (h === 'l' ? 1 : -1);
           if (pr) { const tq = Q().setFromAxisAngle(ax, pr * 0.6); setWorld(B, tq.clone().multiply(wq(B))); setWorld(H.bones[end], Q().setFromAxisAngle(ax, pr).multiply(handQ)); }

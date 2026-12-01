@@ -66,7 +66,7 @@ export const CL = {
   SWIVEL_ACC: 300, SWING_A: 1.3, HANG_DAMP: 0.12, PUSH_A: 17, PUSH_T: 0.20, RJ_WIN: 0.15, OVER_LEG: 0.96, RJ_V: 2.6, RJ_ONE: 0.8, RJ_OUT: 0.5, RJ_SIDE: 1.0, RJ_BACK: [1.8, 1.4], FOLD: 0.24, ARM_BURST: 0.85, // ARM_BURST = 뛰는 동안(0.2초) 한 팔이 순간적으로 낼 수 있는 당기는 힘(몸무게 배). 평소 버티는 힘은 ARM_F
   // p3d-0.17.8 손가락 → 손바닥 누르기(옵션 palmPress — GPT 손목 검토 G1·G2, 사용자 결정 ⑧): 어깨가 잡은 자리보다 PALM_LO(아래) ~ PALM_HI(위)를 지나는 동안 손목 자리를 잡는 자리에서 윗면 위의 누르는 자리로 잇는다(첫 실험값 −10 ~ +25cm · 나갈 때 PALM_HYS만큼 늦게).
   //   PALM_V = 그 길(0 → 1)을 초당 · PALM_UP = 누르는 손목의 윗면 위 높이(손바닥 겉이 뼈 축에서 3cm — 메시에서 잰 값) · PALM_DW = 모서리에서 안쪽으로(손바닥 폭 ±4cm가 윗면에 들게) · PALM_MIN = 손바닥을 놓을 윗면의 가장 얕은 깊이 · PALM_PM = 모서리를 비켜 가는 경유점(앞면 밖) · PALM_WRIST = 누르는 손의 손목 한계(팔꿈치 고르기 — 팔굽혀펴기의 90°에 가까운 값). 모두 실험값
-  PALM_LO: -0.10, PALM_HI: 0.25, PALM_HYS: 0.03, PALM_V: 1.2, PALM_UP: 0.03, PALM_DW: 0.045, PALM_MIN: 0.06, PALM_PM: 0.04, PALM_WRIST: 95 * deg,
+  PALM_LO: -0.10, PALM_HI: 0.25, PALM_HYS: 0.03, PALM_V: 1.2, PALM_UP: 0.03, PALM_DW: 0.045, PALM_MIN: 0.06, PALM_PM: 0.04, PALM_WRIST: 95 * deg, PRON_IN: 80 * deg, PRON_OUT: 85 * deg, PALM_CW_MAX: 1.0,
   // FR_TOL = 접촉 틀의 몸 자리(frameRoom): 손목 공(팔뚝 끝 반지름)이 제 몸(머리·가슴·골반)에 이만큼까지 든 자리는 그대로 쓴다. 0 = 들지 않는 자리(1.5cm로 두었더니 가슴 앞면에 1.4cm 든 다시 디디기 시작 홀드의 왼손이 끝내 못 갔다 — 옛 손목 자리는 첫발에서 2.0cm 들었지만 가슴 상자 위 모서리라 비켜 갔다). 실험값
   FR_TOL: 0, PALM_PITCH: 76 * deg, PALM_CLR: 0.002,
   // p3d-0.17.8 얕고 좁은 턱(GPT P3): NARROW_MIN = 앞 모서리(홀드가 보는 쪽)가 이보다 짧으면 잡지 않는다(손가락 둘 — 12cm 대신, 옆 모서리는 그대로 12cm) · SHALLOW_MIN = 손끝이 얹히는 윗면 깊이가 이보다 얕으면 잡지 않는다. 실험값
@@ -1142,6 +1142,12 @@ function mtPalm(S, dt) { const K = S.climb, M = K.mt, Tn = K.T;
 //   손바닥을 놓을 윗면이 좁거나(PALM_MIN) 위가 막히면 그 홀드에서는 하지 않는다(GPT G1). 손가락이 가리키는 쪽은 들어갈 때 한 번 정한다(palmChoose — 홀드 틀의 값, 그림이 읽는다). OLDPALM… 대신 옵션 끔 = 0.17.7과 같다
 const palmOn = S => optEffect(S.opt).palmp && pressOn(S) && DIM.boxCollide;
 function palmFrame(h) { const n = h.n.clone().setY(0).normalize(), t = UP.clone().cross(n).normalize(), b = h.edge.box, D = Math.abs(n.x) > 0.5 ? b.max.x - b.min.x : b.max.z - b.min.z; return { n, t, D }; }
+// 아래팔 돌림(p3d-0.17.9 — 회내 +, 회외 −, rad): 손목의 굽음을 편 뒤(손가락 쪽 f → 아래팔 쪽의 가장 짧은 돌림) 엄지 쪽 A가 팔꿈치가 굽는 쪽(아래팔에서 본 어깨 쪽)과 이루는 각, 손바닥 쪽 N의 부호로.
+//   T자로 편 팔의 손바닥이 아래를 볼 때가 0(마네킹의 쉬는 자세 — 그림의 손목·아래팔 비틀림의 합이 이 각). 사람의 범위 ≈ 회내 80° · 회외 85°. 팔이 거의 펴져 굽는 쪽을 알 수 없으면 null
+//   시작 홀드 왼손(GPT 0.17.8 검토 5-2): 손가락을 바깥으로 두고 누르는데 팔꿈치가 그대로라 이 각이 145° — 그림이 남는 몫을 손목에 넘겨 옆 꺾임 52~63°로 보였다
+function pronAng(shP, elP, wrP, f, A, N) { const fa = wrP.clone().sub(elP).normalize(), b = shP.clone().sub(elP); b.addScaledVector(fa, -b.dot(fa)); if (b.length() < 0.25 * DIM.upperArm) return null; b.normalize();
+  const R = new THREE.Quaternion().setFromUnitVectors(f.clone().normalize(), fa); return Math.atan2(-N.clone().applyQuaternion(R).dot(b), A.clone().applyQuaternion(R).dot(b)); }
+const pronOver = a => (a === null ? 0 : Math.max(0, a - CL.PRON_IN) + Math.max(0, -a - CL.PRON_OUT));
 // 손가락 쪽 고르기: 모서리를 따라 옆(안쪽 · 바깥쪽) × 벽 쪽으로 튼 각(−30 · 0 · 20 · 40°) + 벽 쪽(90°). 값 = 손목(팔굽혀펴기처럼 손바닥을 댄 손 — 폄 85° · 척측 30° · 요측 20° 넘는 만큼) + 손바닥이 윗면 밖으로 나간 몫 + 손끝이 벽·다른 상자에 듦 + 다른 손과 겹침 − 안쪽·벽 쪽 조금.
 //   손목은 어깨를 팔뚝이 오는 쪽으로 어림한다: 지금 어깨와, 같은 앞뒤 자리에서 잡은 자리 30cm 위로 올라간 어깨(누를 때)
 function palmChoose(S, h, n, t, D, W0, travel = null) { const K = S.climb, Wd = S.worldAll || S.world, box = h.edge.box, b = S.body, left = V(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), sh = K.T.sh[h.i].clone(), inS = Math.sign((h.i ? left : left.clone().negate()).dot(t)) || 1, o = K.hands[1 - h.i], top = box.max.y;
@@ -1152,17 +1158,17 @@ function palmChoose(S, h, n, t, D, W0, travel = null) { const K = S.climb, Wd = 
   for (const sg of [1, -1]) for (const th of [-30, 0, 20, 40, 90]) { if (th === 90 && sg < 0) continue; const f = t.clone().multiplyScalar(sg * Math.cos(th * deg1)).addScaledVector(n, -Math.sin(th * deg1)).normalize(), A = (h.i ? f.clone().cross(N) : N.clone().cross(f)).normalize();
     // 팔뚝이 오는 쪽: 어깨–손목 거리로 팔꿈치가 놓일 수 있는 원(팔꿈치 고르기 heldPole이 이 원에서 손목을 보고 고른다)에서 손목 값이 가장 작은 곳(팔꿈치가 어깨보다 10cm 넘게 높은 곳은 뺀다)
     //   팔꿈치가 엄지 쪽에 있으면 손은 요측으로 꺾인다(rad > 0, 한계 20°), 새끼 쪽이면 척측(한계 30°)
-    const wcost = e => { const ext = Math.atan2(e.y, -e.dot(f)) / deg1, rad = Math.asin(clamp(e.dot(A), -1, 1)) / deg1; return sq(Math.max(0, ext - 85) / 10) + sq(Math.max(0, rad - 20) / 10) + sq(Math.max(0, -rad - 30) / 10); };
+    const wcost = (e, p) => { const ext = Math.atan2(e.y, -e.dot(f)) / deg1, rad = Math.asin(clamp(e.dot(A), -1, 1)) / deg1, pr = p && !globalThis.OLDPALMPRON ? pronOver(pronAng(p, W0.clone().addScaledVector(e, DIM.foreArm), W0, f, A, N)) / deg1 : 0; return sq(Math.max(0, ext - 85) / 10) + sq(Math.max(0, rad - 20) / 10) + sq(Math.max(0, -rad - 30) / 10) + sq(pr / 10); };
     let cw = 0; for (const [p, w] of shs) { const dv = p.clone().sub(W0), d = dv.length(), u = dv.multiplyScalar(1 / Math.max(d, 1e-6)), L1 = DIM.upperArm, L2 = DIM.foreArm; let best = Infinity;
       if (d >= L1 + L2 - 1e-4) best = wcost(u); else { const a = (d * d + L2 * L2 - L1 * L1) / (2 * d), r = Math.sqrt(Math.max(0, L2 * L2 - a * a)), b1 = (Math.abs(u.y) < 0.9 ? UP : X).clone().cross(u).normalize(), b2 = u.clone().cross(b1);
-        for (let k = 0; k < 16; k++) { const ang = k * Math.PI / 8, E = W0.clone().addScaledVector(u, a).addScaledVector(b1, r * Math.cos(ang)).addScaledVector(b2, r * Math.sin(ang)); if (E.y > p.y + 0.10) continue; best = Math.min(best, wcost(E.sub(W0).normalize())); } }
+        for (let k = 0; k < 16; k++) { const ang = k * Math.PI / 8, E = W0.clone().addScaledVector(u, a).addScaledVector(b1, r * Math.cos(ang)).addScaledVector(b2, r * Math.sin(ang)); if (E.y > p.y + 0.10) continue; best = Math.min(best, wcost(E.sub(W0).normalize(), p)); } }
       cw += w * (Number.isFinite(best) ? best : wcost(u)); }
     let out = 0, wall = 0, hang = 0, near = 0; for (const d of [0.03, 0.07, 0.11]) for (const a of [-0.03, 0, 0.03]) { const q = W0.clone().addScaledVector(f, d).addScaledVector(A, a); if (q.x < box.min.x || q.x > box.max.x || q.z < box.min.z || q.z > box.max.z) out++; if (oPts.some(x => x.distanceTo(q) < 0.06)) near++; }
     for (const d of [0.14, 0.18]) { const q = W0.clone().addScaledVector(f, d); q.y = top + 0.015; if (insideAny(Wd, q, box)) wall++; else if (q.x < box.min.x || q.x > box.max.x || q.z < box.min.z || q.z > box.max.z) hang++; if (oPts.some(x => x.distanceTo(q) < 0.06)) near++; }
     // 손끝이 지형에 드는 쪽은 고르지 않는다(단단한 조건 — 손목 값이 가리지 않게. 다 들면 덜 드는 쪽) · 손바닥이 윗면 밖으로 나간 몫은 무겁게
     const cost = cw + 6 * out / 9 + 100 * wall + 0.3 * hang + 2 * near - (sg === inS && th !== 90 ? 0.3 : 0) - (wall ? 0 : 0.15 * Math.max(0, Math.sin(th * deg1)));
     cand.push({ sg: th === 90 ? 0 : sg, th, cost: +cost.toFixed(3), cw: +cw.toFixed(2), out, wall, hang, near, f }); }
-  cand.sort((x, y) => x.cost - y.cost); const c = cand[0]; return { f: c.f, a: c.f.dot(t), b: -c.f.dot(n), sg: c.sg, th: c.th, cost: c.cost, cand: cand.map(x => [x.sg, x.th, x.cost, x.cw, x.out, x.wall, x.hang, x.near]) }; }
+  cand.sort((x, y) => x.cost - y.cost); const c = cand[0]; return { f: c.f, a: c.f.dot(t), b: -c.f.dot(n), sg: c.sg, th: c.th, cost: c.cost, cw: c.cw, cand: cand.map(x => [x.sg, x.th, x.cost, x.cw, x.out, x.wall, x.hang, x.near]) }; }
 // 잡은 손의 길(손마다 잡을 때 한 번): G0 = 잡는 자리(anchorOf) → Pm 경유점 → P2 누르는 자리. sA = 첫 토막이 길에서 차지하는 몫. ok = 손바닥을 놓을 수 있는가(아니면 길은 Pm까지만 — 몸 자리용). f = 손바닥 손가락 쪽(들어갈 때 palmChoose)
 function palmGeo(S, h) { const Wd = S.worldAll || S.world, { n, t, D } = palmFrame(h), box = h.edge.box, sh = narrowShift(h.i, { edge: h.edge, n: h.n }), g = { p: sh ? h.grip.clone().add(sh) : h.grip, n: h.n }, { G0, Pm } = gripPath0(g);
   const dW = Math.min(CL.PALM_DW, D / 2), P2 = h.grip.clone().addScaledVector(n, -dW).add(V(0, CL.PALM_UP, 0)), L1 = G0.distanceTo(Pm), L2 = Pm.distanceTo(P2), sA = L1 / Math.max(L1 + L2, 1e-6);
@@ -1199,7 +1205,7 @@ function palmTick(S, inp, planted, dt) { const K = S.climb, Tn = K.T, b = S.body
     if (!h.palmGeo || h.palmGeo.tick !== h.grabTick) { const G0 = h.palmGeo; h.palmGeo = palmGeo(S, h); h.palmGeo.tick = h.grabTick; if (!G0) { const Gn = h.palmGeo, d = h.goal.distanceTo(Gn.G0); h.palmS = d > 1e-4 && Gn.L1 > 1e-6 ? clamp(d / Gn.L1, 0, 1) * Gn.sA : 0; } h.goalG = h.palmGeo.G0; }
     const G = h.palmGeo, dy = Tn.sh[h.i].y - h.grip.y;
     if (pOn) { if (!h.palmOn && G.ok && stable && dy > CL.PALM_LO) h.palmOn = true; else if (h.palmOn && (!stable || dy < CL.PALM_LO - CL.PALM_HYS)) h.palmOn = false; } else h.palmOn = false;
-    const tP = h.palmOn ? mj(clamp((dy - CL.PALM_LO) / (CL.PALM_HI - CL.PALM_LO), 0, 1)) : 0, tR = rOn ? roomU(S, h.i, G.G0, G.Pm) * G.sA : 0, tgt = Math.max(tP, tR), s0 = h.palmS || 0;
+    const tP0 = h.palmOn ? mj(clamp((dy - CL.PALM_LO) / (CL.PALM_HI - CL.PALM_LO), 0, 1)) : 0, tP = G.half ? Math.min(tP0, G.sA) : tP0, tR = rOn ? roomU(S, h.i, G.G0, G.Pm) * G.sA : 0, tgt = Math.max(tP, tR), s0 = h.palmS || 0;
     let s1 = s0 + clamp(tgt - s0, -CL.PALM_V * dt, CL.PALM_V * dt), why = ''; h.palmTgt = tP;
     // 뻗기 전 검사가 손 명령을 붙잡고 있는 동안(planWait)은 두 손의 몫을 멈춘다 — 잡은 손목이 길을 따라 움직이면 검사의 답이 늘 낡아 "자세 확인이 끝나지 않아 취소됨"(짧은 구간, 손바닥 누르기·접촉 틀). OLDPALMPLAN = 전처럼
     if (!globalThis.OLDPALMPLAN && K.hands.some(x => x.planWait)) s1 = s0;
@@ -1207,7 +1213,11 @@ function palmTick(S, inp, planted, dt) { const K = S.climb, Tn = K.T, b = S.body
       if (byPalm && !want) why = '누르려는 움직임 없음'; else if (byPalm && K.palmLock != null && K.palmLock !== h.i) why = '다른 손이 옮기는 중'; else if (palmPath(h, s1).distanceTo(Tn.sh[h.i]) > CL.ARM - 0.005) why = '팔이 닿지 않음';
       if (why) s1 = byPalm ? Math.max(s0, Math.min(s1, tR)) : s0; else if (byPalm) K.palmLock = h.i; }
     else if (pOn && !G.ok && dy > CL.PALM_LO && stable) why = G.why;
-    if (s1 > G.sA + 1e-6 && !G.f) { const c = palmChoose(S, h, G.n, G.t, G.D, G.P2); G.f = c.f; G.fa = c.a; G.fb = c.b; G.sg = c.sg; G.th = c.th; G.cost = c.cost; G.cand = c.cand; }
+    // p3d-0.17.9: 고른 손가락 쪽에서도 손목이 한계(폄 85° · 요측 20° · 척측 30° · 아래팔 돌림)를 PALM_CW_MAX 넘게 벗어나면 손바닥까지 넘기지 않는다(G.half) — 길의 첫 토막 끝(손목이 모서리 앞·위, 손가락이 윗면에 얹힘)에서 멈춰 손가락으로 누른다.
+    //   시작 홀드 왼손(GPT 0.17.8 검토 5-2): 얕은 홀드에서 어깨가 손보다 32cm 밖·40cm 위 — 손가락을 옆으로 둔 손바닥은 어느 팔꿈치에서도 손목이 옆으로 27~47° 꺾이거나 아래팔이 145° 돌아야 했다. 잡는 동안 한 번 정한다(걸음마다 다시 고르지 않는다). OLDPALMCW = 전처럼 넘김
+    if (s1 > G.sA + 1e-6 && !G.f && !G.half) { const c = palmChoose(S, h, G.n, G.t, G.D, G.P2); G.cand = c.cand; G.cw = c.cw;
+      if (!globalThis.OLDPALMCW && c.cw > CL.PALM_CW_MAX) { G.half = true; note(S, 'palmWait', 'hand', h.i, '손목이 꺾이는 한계라 손가락으로 누름', { cw: c.cw, sg: c.sg, th: c.th }); } else { G.f = c.f; G.fa = c.a; G.fb = c.b; G.sg = c.sg; G.th = c.th; G.cost = c.cost; } }
+    if (G.half) s1 = Math.min(s1, Math.max(s0, G.sA));
     if (why && why !== h.palmWhy && why !== '누르려는 움직임 없음') note(S, 'palmWait', 'hand', h.i, why, { s: +s0.toFixed(2) });
     h.palmWhy = why; if (s1 > s0 + 1e-5) h.palmMove = K.tick;
     if (s0 < 0.02 && s1 >= 0.02) note(S, 'palm', 'hand', h.i, tP > tR ? '손바닥 누르기 시작' : '몸에 막혀 손목을 올림', { dy: +dy.toFixed(3), tR: +tR.toFixed(3) });
@@ -1951,7 +1961,7 @@ function heldPole(S, s, sh, goal, yaw, sx, qC, nG) {
   //   손바닥으로 누르는 손(pK > 0)은 손목의 폄(85°)과 좌우 꺾임(요측 20° · 척측 30°)을 따로 본다 — 한 각(손가락 쪽과 팔뚝 사이)만 보면 팔꿈치가 손의 옆에 와도 값이 거의 없어 손목이 척측으로 46~60° 꺾였다(첫발 시작 홀드, 왼손)
   const wr = ik => { if (!wOn) return 0; const fa = ik.end.clone().sub(ik.mid).normalize(); let c = WRIST_W * Math.max(0, fa.angleTo(wFd) - wLim);
     if (pD > 0) { const e = fa.clone().negate(), N = globalThis.OLDPALMDEV ? V(0, -1, 0) : pN, A = (s === 'R' ? wFd.clone().cross(N) : N.clone().cross(wFd)).normalize(), ext = Math.atan2(-e.dot(N), -e.dot(wFd)), rad = Math.asin(clamp(e.dot(A), -1, 1));
-      c = c * (1 - pD) + pD * WRIST_W * (Math.max(0, ext - 85 * deg) + Math.max(0, rad - 20 * deg) + Math.max(0, -rad - 30 * deg)); } return c; };
+      c = c * (1 - pD) + pD * WRIST_W * (Math.max(0, ext - 85 * deg) + Math.max(0, rad - 20 * deg) + Math.max(0, -rad - 30 * deg) + (globalThis.OLDPALMPRON ? 0 : pronOver(pronAng(sh, ik.mid, ik.end, wFd, A, N)))); } return c; };
   const base = armIK(S.world, sh, goal, yaw, sx, qC), B = selfShapes(S, s === 'L' ? 0 : 1), XA = globalThis.NOYIELD ? 0 : (globalThis.XA ?? 0.06), s0 = armSelf(B, base.ik, sh, 0, XA);
   // p3d-0.8.6: 잡고 있는 팔은 다른 팔이 6cm 안으로 다가오면 팔꿈치를 돌려 미리 자리를 내 준다(뻗는 팔은 겹치기 전에 멈추므로, 겹친 뒤에야 비키면 둘 다 서 버린다)
   // p3d-0.11.4(사용자 영상 0.11.3 v2 29.9초·v3 45초·v4 3초): 당겨 올라가 손이 어깨 위 30cm 안에 오면 기본 후보(바깥·아래)가 팔뚝을 수평으로 눕혀 팔꿈치가 손 높이까지 들렸다(닭 날개, 한 팔이면 머리 위로 접힘).
@@ -2868,6 +2878,6 @@ export function afterPose(S) {
 }
 export const limbState = K => ({
   on: K.on,
-  hands: K.hands.map(h => ({ s: h.s, st: h.st, armBlock: h.st === 'reach' && (h.blockT || 0) > 0.12, selfBlock: h.st === 'reach' && (h.selfBlock || 0) > 0.12, armCross: h.st === 'reach' && (h.armCross || 0) > 0.12, swivel: h.st === 'reach' && !!h.swivel, up: h.st === 'reach' && h.up ? { d: h.up.d, n: h.up.n.toArray() } : null, load: h.load, act: h.act || 0, pas: h.pas || 0, loadS: h.loadS || 0, cap: h.cap || 0, why: h.why, arm: h.arm ? { p: h.arm.p, short: h.arm.short, t: h.arm.t, tried: !!h.arm.tried } : null, auto: h.st === 'reach' && !!h.auto, grip: h.st === 'free' ? null : h.grip.toArray(), w: h.w.toArray(), box: h.st !== 'free' && h.edge ? h.edge.box.name : '', ...(h.palmGeo ? { palm: { s: h.palmS || 0, on: !!h.palmOn, why: h.palmWhy || '', ok: h.palmGeo.ok, gwhy: h.palmGeo.why || '', th: h.palmGeo.th, sg: h.palmGeo.sg, D: h.palmGeo.D, goal: h.goal.toArray(), cand: h.palmGeo.cand } } : {}) })),
+  hands: K.hands.map(h => ({ s: h.s, st: h.st, armBlock: h.st === 'reach' && (h.blockT || 0) > 0.12, selfBlock: h.st === 'reach' && (h.selfBlock || 0) > 0.12, armCross: h.st === 'reach' && (h.armCross || 0) > 0.12, swivel: h.st === 'reach' && !!h.swivel, up: h.st === 'reach' && h.up ? { d: h.up.d, n: h.up.n.toArray() } : null, load: h.load, act: h.act || 0, pas: h.pas || 0, loadS: h.loadS || 0, cap: h.cap || 0, why: h.why, arm: h.arm ? { p: h.arm.p, short: h.arm.short, t: h.arm.t, tried: !!h.arm.tried } : null, auto: h.st === 'reach' && !!h.auto, grip: h.st === 'free' ? null : h.grip.toArray(), w: h.w.toArray(), box: h.st !== 'free' && h.edge ? h.edge.box.name : '', ...(h.palmGeo ? { palm: { s: h.palmS || 0, on: !!h.palmOn, why: h.palmWhy || '', ok: h.palmGeo.ok, gwhy: h.palmGeo.why || '', th: h.palmGeo.th, sg: h.palmGeo.sg, D: h.palmGeo.D, goal: h.goal.toArray(), cand: h.palmGeo.cand, half: !!h.palmGeo.half, cw: h.palmGeo.cw } } : {}) })),
   feet: K.feet.map(f => ({ s: f.s, st: f.st, load: f.load, loadS: f.loadS || 0, cap: f.cap || 0, ok: f.ok, kind: f.kind, auto: f.auto, why: f.why, p: f.st === 'free' ? null : f.p.toArray(), box: f.st !== 'free' && f.box ? f.box.name : '' })),
 });
