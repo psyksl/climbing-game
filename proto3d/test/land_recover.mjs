@@ -1,7 +1,7 @@
 // 착지 뒤 회복(p3d-0.17.4 뒤, GPT 재답변 순서 2): 같은 시작 자세(시작 홀드 두 손 + 발판 둘)에서 같은 입력을 넣고 두 손 놓고 발로 뛰기 켬·끔(RELJUMP=1 / 없음)을 맞댄다.
 // **스크립트 입력이다(사람 손 아님).** 놓은 걸음부터: 뛰었나 · 첫 바닥 접촉 · 안정 지지(땅에 서서 골반 속도 0.1m/s 아래가 0.25초 이어지고 골반이 선 키의 90% 넘게) · 이동 입력이 먹는 때
 //   (첫 바닥 접촉부터 벽 바깥쪽으로 걷기를 누르고, 그 방향 속도가 0.5m/s를 넘는 걸음) · 골반의 가장 낮은 높이와 골반 0.5m 아래(주저앉음 높이)에 머문 시간 · 벽에 다시 붙었나.
-// 입력 ORD: same = 두 손 놓기 + Space(같은 걸음, 0.25초 누름) · relThen = 놓고 8걸음 뒤 Space · rel = 놓기만. 발판 FEET: low(가장 낮은 둘) · mid(둘째 줄).
+// 입력 ORD: same = 두 손 놓기 + Space(같은 걸음, 0.25초 누름) · relThen = 놓고 8걸음 뒤 Space · rel = 놓기만. 발판 FEET: low(가장 낮은 둘, 기본) · mid(둘째 줄 — 선 자리에서 바로 보내면 디디지 못해 준비가 안 될 수 있다).
 // 사용: WALL=벽.json [COURSE=first_steps,side_shift] [ORD=same,relThen,rel] [FEET=low,mid] [MODE=clip] [RELJUMP=1] [드리는 설정의 스위치] node test/land_recover.mjs
 import { prov, provLine, provOptLine } from './provenance.mjs';
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
@@ -18,11 +18,11 @@ function run(courseId, ord, feet) {
   let keys = {}; const step = cmd => sim.step({ mx: 0, mz: 0, cxSign: 1, ...keys, reach: [null, null], cmd: cmd || [] }), hipY = () => rig.bones.hips.getWorldPosition(V(0, 0, 0)).y - floorY();
   for (let k = 0; k < 30; k++) step(); const hip0 = hipY();
   const st = C.holds.filter(h => h.role === 'start'), sx = C.startPos[0];
-  for (const i of [0, 1]) { const h = st[Math.min(i, st.length - 1)], p = front(h).addScaledVector(V(n.z, 0, -n.x), st.length > 1 ? 0 : (i ? -0.12 : 0.12)); step([{ type: 'hand', i, p: p.toArray() }]); for (let k = 0; k < 200 && sim.climb.hands[i].st !== 'hold'; k++) step(); }
+  for (const i of [0, 1]) { const h = st[Math.min(i, st.length - 1)], p = st.length > 1 ? front(h) : front(h).setX(h.min.x + (h.max.x - h.min.x) * (i ? 0.75 : 0.25)); step([{ type: 'hand', i, p: p.toArray() }]); for (let k = 0; k < 200 && sim.climb.hands[i].st !== 'hold'; k++) step(); }
   const side = s => C.footholds.filter(b => ((b.min.x + b.max.x) / 2 - sx) * s > 0).sort((a, b) => a.max.y - b.max.y)[feet === 'mid' ? 1 : 0], F = [side(-1), side(1)];
   for (const i of [0, 1]) { step([{ type: 'foot', i, p: front(F[i]).add(V(0, -0.012, 0)).toArray() }]); for (let k = 0; k < 200 && sim.climb.feet[i].st !== 'plant'; k++) step(); }
   keys = { cy: 1 }; for (let k = 0; k < 30; k++) step(); keys = {}; for (let k = 0; k < 60; k++) step();
-  const K = sim.climb, b = sim.body, ready = K.on && K.hands.every(h => h.st === 'hold') && K.feet.every(f => f.st === 'plant' && f.box && f.box.kind !== 'floor');
+  const K = sim.climb, b = sim.body, ready = K.on && K.hands.every(h => h.st === 'hold') && K.feet.every(f => f.st === 'plant' && f.box && f.box.kind !== 'floor'); if (!ready && E.LOG) console.log('    준비 상태', K.on, K.hands.map(h => h.st).join('/'), K.feet.map(f => f.st + ':' + (f.box ? f.box.kind + ' ' + f.box.name : '-')).join(' / '));
   const R = { course: courseId, ord, feet, ready, 발판: F.map(x => x.name + '@' + f2(x.max.y)).join('·'), 뛰기: false, 첫접촉: null, 안정: null, 이동먹음: null, 골반최저: 9, 낮은시간: 0, 다시벽: false };
   const t0 = sim.tick, logK = K.log.length; let calm = 0, moveOn = false;
   for (let k = 0; k < 4 * 120; k++) { const cmd = [];
@@ -49,7 +49,7 @@ function runNoMove(courseId, ord, feet) {
   let keys = {}; const step = cmd => sim.step({ mx: 0, mz: 0, cxSign: 1, ...keys, reach: [null, null], cmd: cmd || [] }), hipY = () => rig.bones.hips.getWorldPosition(V(0, 0, 0)).y - floorY();
   for (let k = 0; k < 30; k++) step(); const hip0 = hipY();
   const st = C.holds.filter(h => h.role === 'start'), sx = C.startPos[0];
-  for (const i of [0, 1]) { const h = st[Math.min(i, st.length - 1)], p = front(h).addScaledVector(V(n.z, 0, -n.x), st.length > 1 ? 0 : (i ? -0.12 : 0.12)); step([{ type: 'hand', i, p: p.toArray() }]); for (let k = 0; k < 200 && sim.climb.hands[i].st !== 'hold'; k++) step(); }
+  for (const i of [0, 1]) { const h = st[Math.min(i, st.length - 1)], p = st.length > 1 ? front(h) : front(h).setX(h.min.x + (h.max.x - h.min.x) * (i ? 0.75 : 0.25)); step([{ type: 'hand', i, p: p.toArray() }]); for (let k = 0; k < 200 && sim.climb.hands[i].st !== 'hold'; k++) step(); }
   const side = s => C.footholds.filter(b => ((b.min.x + b.max.x) / 2 - sx) * s > 0).sort((a, b) => a.max.y - b.max.y)[feet === 'mid' ? 1 : 0], F = [side(-1), side(1)];
   for (const i of [0, 1]) { step([{ type: 'foot', i, p: front(F[i]).add(V(0, -0.012, 0)).toArray() }]); for (let k = 0; k < 200 && sim.climb.feet[i].st !== 'plant'; k++) step(); }
   keys = { cy: 1 }; for (let k = 0; k < 30; k++) step(); keys = {}; for (let k = 0; k < 60; k++) step();
@@ -63,7 +63,7 @@ function runNoMove(courseId, ord, feet) {
   return { 첫접촉: first === null ? null : +first.toFixed(3), 안정: stable === null ? null : +stable.toFixed(3), 골반최저: +hmin.toFixed(2), 낮은시간: +lowT.toFixed(2), 다시벽: wall, 끝: K.on ? '벽' : b.onGround ? '땅' : '공중' };
 }
 const out = [];
-for (const c of (E.COURSE || 'first_steps,side_shift').split(',')) for (const fe of (E.FEET || 'low,mid').split(',')) for (const o of (E.ORD || 'same,relThen,rel').split(',')) {
+for (const c of (E.COURSE || 'first_steps,side_shift').split(',')) for (const fe of (E.FEET || 'low').split(',')) for (const o of (E.ORD || 'same,relThen,rel').split(',')) {
   const r = run(c, o, fe), q = runCalm(c, o, fe); r.멈춘채 = q; out.push(r);
   console.log(`${c} ${fe}(${r.발판}) ${o}: 준비 ${r.ready ? 'O' : 'X'} · 뜀 ${r.뛰기 ? 'O' : '-'} · 첫 바닥 접촉 ${r.첫접촉 ?? '-'}초(${r.첫접촉상태 || ''}) · 이동 먹음 ${r.이동먹음 ?? '-'}초 · [이동 없이] 첫 접촉 ${q.첫접촉 ?? '-'} · 안정 지지 ${q.안정 ?? '-'}초 · 골반 최저 ${q.골반최저}m · 0.5m 아래 ${q.낮은시간}초 · 다시 벽 ${q.다시벽 ? 'O' : '-'} · 끝 ${q.끝}`);
   if (E.LOG) console.log('    ' + r.기록.join(' / ')); }
