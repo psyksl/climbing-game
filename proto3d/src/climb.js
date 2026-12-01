@@ -1169,6 +1169,9 @@ function palmGeo(S, h) { const Wd = S.worldAll || S.world, { n, t, D } = palmFra
   let ok = true, why = ''; if (D < CL.PALM_MIN - 1e-6) { ok = false; why = `손바닥을 놓을 윗면이 좁음(${(D * 100).toFixed(1)}cm)`; }
   else for (const up of [0.015, 0.045]) for (const dd of [0.005, Math.min(D - 0.005, 0.08)]) for (const lt of [-0.06, 0, 0.06]) if (ok && insideAny(Wd, h.grip.clone().addScaledVector(n, -dd).addScaledVector(t, lt).add(V(0, up, 0)), box)) { ok = false; why = '손바닥을 놓을 자리가 막힘'; }
   return { ok, why, n, t, D, dW, G0, Pm, P2, L1, L2, sA, f: null }; }
+// 당기는(누르는) 방향을 재는 점: 첫 토막(손가락이 아직 모서리에 걸림 — 몸 자리·누르기의 처음)에는 잡던 자리. 옮겨 간 손목 자리로 재면 막 잡은 손이 몸 자리로 손목을 올린 뒤 다른 손을 떼자 0.08초 만에
+//   "당기는 방향이 턱에서 벗어남"으로 미끄러졌다(짧은 구간 길 d·g, 접촉 틀). 둘째 토막(손바닥이 윗면)은 옮겨 간 자리 그대로. OLDPALMPULL = 늘 옮겨 간 자리
+const pullAt = h => (!globalThis.OLDPALMPULL && h.palmGeo && h.palmS > 0 && h.palmS <= h.palmGeo.sA) ? h.palmGeo.G0 : h.goal;
 function palmPath(h, s) { const G = h.palmGeo, u = clamp(s, 0, 1) * (G.L1 + G.L2); return u <= G.L1 ? G.G0.clone().lerp(G.Pm, G.L1 > 1e-6 ? u / G.L1 : 1) : G.Pm.clone().lerp(G.P2, G.L2 > 1e-6 ? (u - G.L1) / G.L2 : 1); }
 // 길의 몫 s에서 손의 방향(손목 → 손가락 쪽): 첫 토막은 잡는 손의 방향을 모서리 축 둘레로 PALM_PITCH × (s/sA)만큼 넘기고, 둘째 토막은 고른 손가락 쪽(f)으로 돌린다. k = 손바닥 누르기의 몫(손목 한계를 섞는 데)
 //   그림(human.js)도 같은 몫·같은 축으로 손을 돌린다
@@ -2432,7 +2435,7 @@ export function stepClimb(S, inp, dt) {
   const prsF = pressOn(S) && planted.some(f => f.kind === 'top' && f.box && f.box.kind !== 'floor');
   const linkF = linkOn(S) && prsF && !K.push && !globalThis.OLDARMLINE;
   const softF = optEffect(S.opt).soft;
-  for (const h of held) { const uh = h.goal.clone().sub(T.sh[h.i]).normalize(), pk = prsF && !K.push ? clamp((-uh.y - 0.25) / 0.35, 0, 1) : 0; h.pressK = pk; h.cone = false; h.mt = false;
+  for (const h of held) { const uh = pullAt(h).clone().sub(T.sh[h.i]).normalize(), pk = prsF && !K.push ? clamp((-uh.y - 0.25) / 0.35, 0, 1) : 0; h.pressK = pk; h.cone = false; h.mt = false;
     if (K.mt) { h.mt = true; h.cone = true; C.push({ hand: true, f0: h.F, n: UP, mu: Math.tan(CL.GRIP_ANG), w: UP, cap: CL.MT_F * BW, perp: CL.MT_F * BW, eps: 0.1, r: h.goal.clone().sub(com) }); who.push(h); continue; }
     if (linkF && h.low) { const d = T.sh[h.i].distanceTo(h.goal); h.cone = true; C.push({ hand: true, f0: h.F, n: UP, mu: Math.tan(CL.GRIP_ANG), w: uh.y >= 0 ? uh : uh.clone().negate(), cap: CL.ARM_F * BW, perp: CL.ARM_TQ * BW / Math.max(d, 0.20), eps: 0.3, r: h.goal.clone().sub(com) }); who.push(h); continue; }
     if (pk > 0) { C.push({ arm: true, f0: null, u: uh.clone().negate(), cap: CL.PRESS_F * BW * pk, r: h.goal.clone().sub(com) }); who.push(h); continue; }
@@ -2477,7 +2480,7 @@ export function stepClimb(S, inp, dt) {
   K.accS.lerp(b.vel.clone().sub(v0).multiplyScalar(1 / dt).clampLength(0, 25), 1 - Math.exp(-30 * dt));
   // 손: 당겨지는 방향이 턱이 버티는 범위를 벗어나거나 충격이 크면 미끄러진다
   for (const h of held) {
-    const pull = K.T.sh[h.i].clone().sub(h.goal).normalize(), down = -pull.y, out = Math.max(0, pull.dot(h.n)), lat = pull.clone().addScaledVector(h.n, -pull.dot(h.n)).setY(0).length();
+    const pull = K.T.sh[h.i].clone().sub(pullAt(h)).normalize(), down = -pull.y, out = Math.max(0, pull.dot(h.n)), lat = pull.clone().addScaledVector(h.n, -pull.dot(h.n)).setY(0).length();
     // 잡기 보정(p3d-0.11.4): 막 잡은 손(NEW_T 안)은 몸이 그 손 아래로 흔들려 오는 동안 당기는 방향의 한계를 ASSIST_GRIP_ANG까지 넓힌다(다른 손을 놓고 흔들려 오는 첫 0.3~0.5초에 각이 커서 곧바로 놓쳤다)
     const gAng = assistOn(S) && K.tick - (h.grabTick ?? -1e9) < CL.NEW_T / dt ? CL.ASSIST_GRIP_ANG : CL.GRIP_ANG;
     const bad = h.mt || h.load < CL.GRIP_MIN || (h.cone && (!lim.includes(h) || (softF && !globalThis.NOSOFTCONE))) ? '' : h.pressK > 0 ? (Math.hypot(pull.x, pull.z) / Math.max(pull.y, 1e-3) > Math.tan(CL.GRIP_ANG) ? '누르는 방향이 턱에서 벗어남' : '') : down <= 0.05 ? '위로는 당길 수 없음(어깨가 턱보다 위)' : Math.hypot(out, lat) / down > Math.tan(gAng) ? '당기는 방향이 턱에서 벗어남' : '';
