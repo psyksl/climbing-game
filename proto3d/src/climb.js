@@ -68,7 +68,9 @@ export const CL = {
   //   PALM_V = 그 길(0 → 1)을 초당 · PALM_UP = 누르는 손목의 윗면 위 높이(손바닥 겉이 뼈 축에서 3cm — 메시에서 잰 값) · PALM_DW = 모서리에서 안쪽으로(손바닥 폭 ±4cm가 윗면에 들게) · PALM_MIN = 손바닥을 놓을 윗면의 가장 얕은 깊이 · PALM_PM = 모서리를 비켜 가는 경유점(앞면 밖) · PALM_WRIST = 누르는 손의 손목 한계(팔꿈치 고르기 — 팔굽혀펴기의 90°에 가까운 값). 모두 실험값
   PALM_LO: -0.10, PALM_HI: 0.25, PALM_HYS: 0.03, PALM_V: 1.2, PALM_UP: 0.03, PALM_DW: 0.045, PALM_MIN: 0.06, PALM_PM: 0.04, PALM_WRIST: 95 * deg,
   // FR_TOL = 접촉 틀의 몸 자리(frameRoom): 손목 공(팔뚝 끝 반지름)이 제 몸(머리·가슴·골반)에 이만큼까지 든 자리는 그대로 쓴다. 0 = 들지 않는 자리(1.5cm로 두었더니 가슴 앞면에 1.4cm 든 다시 디디기 시작 홀드의 왼손이 끝내 못 갔다 — 옛 손목 자리는 첫발에서 2.0cm 들었지만 가슴 상자 위 모서리라 비켜 갔다). 실험값
-  FR_TOL: 0, PALM_PITCH: 76 * deg, // PALM_PITCH = 첫 토막 끝(경유점)에서 손이 모서리 둘레로 넘어간 각(잡는 손의 세움 14°에서 손바닥이 아래를 볼 때까지)
+  FR_TOL: 0, PALM_PITCH: 76 * deg,
+  // p3d-0.17.8 얕고 좁은 턱(GPT P3): NARROW_MIN = 앞 모서리(홀드가 보는 쪽)가 이보다 짧으면 잡지 않는다(손가락 둘 — 12cm 대신, 옆 모서리는 그대로 12cm) · SHALLOW_MIN = 손끝이 얹히는 윗면 깊이가 이보다 얕으면 잡지 않는다. 실험값
+  NARROW_MIN: 0.035, SHALLOW_MIN: 0.006, NARROW_TWO: 0.07, FING_HALF: 0.0095, // NARROW_TWO·FING_HALF = 이보다 짧은 앞 모서리는 손가락 둘이 가운데에 오게 손을 옮긴다(손가락 사이 1.9cm의 절반 — 마네킹에서 잰 값의 어림) // PALM_PITCH = 첫 토막 끝(경유점)에서 손이 모서리 둘레로 넘어간 각(잡는 손의 세움 14°에서 손바닥이 아래를 볼 때까지)
 };
 
 // ── 지형: 잡을 수 있는 모서리(상자 윗면의 가장자리)와 디딜 수 있는 면 ──
@@ -88,13 +90,17 @@ export function gripEdges(world) {
 }
 const insideAny = (world, p, skip) => world.boxes.some(b => b !== skip && p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z);
 // 손이 들어갈 틈: 모서리 바로 앞(아래·위)과 윗면 위가 다른 상자로 막혀 있지 않아야 한다
-const openAt = (world, e, p) => !insideAny(world, p.clone().addScaledVector(e.n, 0.05).add(V(0, -0.04, 0)), e.box) && !insideAny(world, p.clone().addScaledVector(e.n, 0.05).add(V(0, 0.04, 0)), null) && !insideAny(world, p.clone().addScaledVector(e.n, -0.03).add(V(0, 0.04, 0)), e.box);
+//   p3d-0.17.8: 윗면 위 점(모서리 뒤 3cm)은 그 턱 윗면의 깊이까지만 본다(얕은 턱은 3cm 뒤가 벽 속이라 늘 막혔다 — gripDepth). OLDSHALLOW = 늘 3cm
+const openAt = (world, e, p) => { const back = globalThis.OLDSHALLOW ? 0.03 : Math.min(0.03, Math.max(0.002, gripDepth({ edge: e, n: e.n }) - 0.003)); return !insideAny(world, p.clone().addScaledVector(e.n, 0.05).add(V(0, -0.04, 0)), e.box) && !insideAny(world, p.clone().addScaledVector(e.n, 0.05).add(V(0, 0.04, 0)), null) && !insideAny(world, p.clone().addScaledVector(e.n, -back).add(V(0, 0.04, 0)), e.box); };
+// p3d-0.17.8(GPT P3 "고정 12cm 폭 제한을 유효 폭·방향 검사로"): 12cm보다 짧은 모서리는 홀드가 보는 쪽(앞 모서리)이고 NARROW_MIN 넘을 때만 잡는다 — 손은 가운데로(끝 5cm 여유 대신 4mm). 옆 모서리는 그대로 12cm(옆 끝을 새 잡을 곳으로 만들지 않게). OLDNARROW = 늘 12cm
+const edgeOk = (world, e, len) => len >= 0.12 || (!globalThis.OLDNARROW && DIM.boxCollide && len >= CL.NARROW_MIN - 1e-6 && e.box.kind !== 'wall' && e.box.kind !== 'floor' && boxFacing(world, e.box, e.n).dot(e.n) > 0.9);
+const edgeT = (len, raw) => { const m = Math.min(0.05, len / 2 - 0.004); return clamp(raw, m / len, 1 - m / len); };
 export function resolveGrip(world, pt) {
   let best = null;
   for (const e of gripEdges(world)) {
     const ab = e.b.clone().sub(e.a), len = ab.length();
-    if (len < 0.12) continue;
-    const t = clamp(pt.clone().sub(e.a).dot(ab) / (len * len), 0.05 / len, 1 - 0.05 / len), p = e.a.clone().addScaledVector(ab, t), d = p.distanceTo(pt);
+    if (!edgeOk(world, e, len)) continue;
+    const t = edgeT(len, pt.clone().sub(e.a).dot(ab) / (len * len)), p = e.a.clone().addScaledVector(ab, t), d = p.distanceTo(pt);
     // 겨눈 점이 그 턱(얇은 상자)의 겉에 있으면 모서리에서 조금 멀어도 그 턱의 모서리로 본다(아래에서 올려다보면 턱의 밑면을 겨누게 된다)
     const b = e.box, on = b.max.y - b.min.y < 0.12 && pt.x > b.min.x - 0.03 && pt.x < b.max.x + 0.03 && pt.y > b.min.y - 0.03 && pt.y < b.max.y + 0.03 && pt.z > b.min.z - 0.03 && pt.z < b.max.z + 0.03;
     if ((d <= CL.SNAP || (on && d <= 0.30)) && (!best || d < best.d) && openAt(world, e, p) && handFits(world, { p, n: e.n, edge: e })) best = { d, edge: e, p, n: e.n };
@@ -114,9 +120,9 @@ export function aimGrip(world, o, d, hit, avoid = null) {
   const onBox = (x, q) => q.x > x.min.x - 0.002 && q.x < x.max.x + 0.002 && q.y > x.min.y - 0.002 && q.y < x.max.y + 0.002 && q.z > x.min.z - 0.002 && q.z < x.max.z + 0.002;
   if (g0 && ((facing(g0.edge) && (globalThis.OLDAIMON || onBox(g0.edge.box, hit))) || globalThis.OLDAIMSIDE)) return { p: g0.p, edge: g0.edge, d: 0, exact: true };
   const sHit = hit ? hit.clone().sub(o).dot(d) : Infinity; let best = g0 && !facing(g0.edge) ? { p: g0.p, edge: g0.edge, d: 0, cost: CL.AIM_SIDE, exact: true } : null, fall = g0;
-  for (const e of gripEdges(world)) { const ab = e.b.clone().sub(e.a), len = ab.length(); if (len < 0.12) continue;
-    // 시선(반직선)과 모서리(선분, 끝 5cm는 뺀다)의 가장 가까운 두 점
-    const u = ab.clone().multiplyScalar(1 / len), w0 = o.clone().sub(e.a), b = d.dot(u), dd = d.dot(w0), e2 = u.dot(w0), den = 1 - b * b; let t = den < 1e-6 ? e2 : (e2 - b * dd) / den; t = clamp(t, 0.05, len - 0.05);
+  for (const e of gripEdges(world)) { const ab = e.b.clone().sub(e.a), len = ab.length(); if (!edgeOk(world, e, len)) continue;
+    // 시선(반직선)과 모서리(선분, 끝 5cm는 뺀다 — 짧은 앞 모서리는 가운데)의 가장 가까운 두 점
+    const u = ab.clone().multiplyScalar(1 / len), w0 = o.clone().sub(e.a), b = d.dot(u), dd = d.dot(w0), e2 = u.dot(w0), den = 1 - b * b; let t = den < 1e-6 ? e2 : (e2 - b * dd) / den; t = edgeT(len, t / len) * len;
     const p = e.a.clone().addScaledVector(u, t), s = Math.max(0, p.clone().sub(o).dot(d)), dist = p.distanceTo(o.clone().addScaledVector(d, s));
     if (dist > CL.AIM_SNAP || s > sHit + 0.40) continue; // avoid = 지금 손이 잡고 있는 자리들: 그 6cm 안의 후보는 벌점(어느 손을 보내도 "이미 잡고 있는 자리"거나 다른 손과 겹친다 — 12단계: 턱 D의 10cm 아래를 눌렀는데 오른손이 잡고 있는 턱 B의 그 자리로 맞췄다)
     const cost = dist + (globalThis.OLDAIMSIDE ? (e.n.dot(d) < -0.5 ? 0 : 0.06) : facing(e) ? 0 : CL.AIM_SIDE) + (avoid && avoid.some(a => a.distanceTo(p) < 0.06) ? 0.10 : 0);
@@ -141,7 +147,10 @@ function gripPath0(g) { const n = g.n.clone().setY(0).normalize(); return { G0: 
 function roomU(S, i, G0, Pm) { const B = selfShapes(S, i); if (!B) return 0; const TOL = globalThis.FR_TOL ?? CL.FR_TOL, RW = ARM_R.fore[1], dep = u => { const h = selfHits(B, G0.clone().lerp(Pm, u), RW, false, RW, 0, null, false).body; return h ? h.d : 0; };
   let prev = dep(0), best = 0, bd = prev; if (prev <= TOL) return 0;
   for (let k = 1; k <= 40; k++) { const u = k / 40, d = dep(u); if (d <= TOL) return u - (TOL - d < 1e-9 ? 0 : (1 / 40) * (TOL - d) / Math.max(prev - d, 1e-9)); if (d < bd) { bd = d; best = u; } prev = d; } return best; }
-const anchorAt = (S, i, g) => { if (!g || !frameRoomOn()) return anchorOf(g); const { G0, Pm } = gripPath0(g), u = roomU(S, i, G0, Pm); return u > 0 ? G0.lerp(Pm, u) : G0; };
+// p3d-0.17.8 좁은 턱(앞 모서리 NARROW_TWO보다 짧음): 손을 엄지 반대쪽으로 손가락 사이의 절반(FING_HALF)만큼 옮긴다 — 가운뎃손가락이 가운데면 4cm 턱에 손가락 하나만 얹혔다(검지·가운뎃손가락 둘이 가운데에 오게).
+//   엄지 쪽 = 모서리 틀의 t(위 × 바깥)에서 오른손 −t · 왼손 +t(손바닥이 턱 앞면을 보고 손가락이 위). OLDNARROW = 옮기지 않음
+const narrowShift = (i, g) => { if (globalThis.OLDNARROW || !g.edge || !g.edge.a) return null; const len = g.edge.a.distanceTo(g.edge.b); if (len >= CL.NARROW_TWO) return null; const n = g.n.clone().setY(0).normalize(), t = UP.clone().cross(n).normalize(); return t.multiplyScalar(i ? CL.FING_HALF : -CL.FING_HALF); };
+const anchorAt = (S, i, g) => { if (!g) return anchorOf(g); const sh = narrowShift(i, g), gg = sh ? { ...g, p: g.p.clone().add(sh) } : g; if (!frameRoomOn()) return anchorOf(gg); const { G0, Pm } = gripPath0(gg), u = roomU(S, i, G0, Pm); return u > 0 ? G0.lerp(Pm, u) : G0; };
 // 발을 디딜 면: 윗면(올라서는 면) 또는 옆면(벽에 대고 누르는 면). 얇은 턱은 앞면을 겨눠도 윗면으로 본다
 // only = 발은 발판만(옵션 footHolds): 손 홀드(kind 'ledge')는 고르지 않고 옆면(벽에 대는 발)도 고르지 않는다 — 윗면만(바닥·발판·볼륨·벽 꼭대기)
 export function resolveFoot(world, pt, yaw, only = false) {
@@ -612,9 +621,13 @@ function segSeg(p1, q1, p2, q2) {
 export function gripFrame(g) { const n = g.n.clone().setY(0).normalize(), u = UP.clone(), t = u.clone().cross(n).normalize(), k = (DIM.grip ? DIM.grip.tilt : 14) * Math.PI / 180; return { t, n, u, fd: u.clone().multiplyScalar(Math.cos(k)).addScaledVector(n, -Math.sin(k)).normalize() }; }
 // 손이 들어갈 자리(같은 틀): 손바닥(모서리 아래·면 앞)과 손가락(윗면 위·모서리 뒤)의 자리가 다른 상자에 5mm 넘게 들면 그 자리는 잡을 수 없다(잡는 턱 자신은 뺀다 — 손가락이 윗면에 닿는 것은 정상).
 //   0.10.3까지는 모서리 앞 세 점(openAt)만 봐서, 손 폭(±4.5cm)의 끝이나 손가락이 옆 벽에 드는 자리도 잡았다
-export function handFits(world, g) { const H = DIM.grip && DIM.grip.hand; if (!H || !DIM.boxCollide || globalThis.OLDHANDFIT) return true; const F = gripFrame(g), pts = [];
+// p3d-0.17.8(GPT P3 "고정 3.5cm 검사를 등록된 접촉면의 유효 깊이로"): 손가락 자리는 그 턱 윗면의 깊이(모서리에서 안쪽으로 그 상자가 이어진 만큼 − 3mm)까지만 본다 — 3.5cm를 늘 보아 그보다 얕은 턱은 뒤의 벽에 막혔다.
+//   윗면 깊이가 SHALLOW_MIN보다 얕으면 잡지 않는다. OLDSHALLOW = 늘 3.5cm
+export const gripDepth = g => { const b = g.edge && g.edge.box; if (!b) return 1; const n = g.n; return Math.abs(n.x) > 0.5 ? b.max.x - b.min.x : b.max.z - b.min.z; };
+export function handFits(world, g) { const H = DIM.grip && DIM.grip.hand; if (!H || !DIM.boxCollide || globalThis.OLDHANDFIT) return true; const F = gripFrame(g), pts = [], D = gripDepth(g);
+  if (!globalThis.OLDSHALLOW && D < CL.SHALLOW_MIN - 1e-6) return false; const fb = globalThis.OLDSHALLOW ? H.fingBack : Math.min(H.fingBack, Math.max(D - 0.003, 0.002)), b0 = Math.min(0.008, fb);
   for (const a of [-H.half, 0, H.half]) { for (const dn of [-0.03, -0.07, -H.palmDown]) for (const o of H.palmOut) pts.push(g.p.clone().addScaledVector(F.t, a).addScaledVector(F.u, dn).addScaledVector(F.n, o));
-    for (const b of [0.008, H.fingBack]) for (const up of H.fingUp) pts.push(g.p.clone().addScaledVector(F.t, a).addScaledVector(F.u, up).addScaledVector(F.n, -b)); }
+    for (const b of globalThis.OLDSHALLOW ? [0.008, H.fingBack] : [b0, fb]) for (const up of H.fingUp) pts.push(g.p.clone().addScaledVector(F.t, a).addScaledVector(F.u, up).addScaledVector(F.n, -b)); }
   for (const p of pts) for (const b of world.boxes) { if (b === g.edge.box || b.kind === 'floor') continue; if (Math.min(p.x - b.min.x, b.max.x - p.x, p.y - b.min.y, b.max.y - p.y, p.z - b.min.z, b.max.z - p.z) > 0.005) return false; }
   return true; }
 // 팔이 그 자리에 놓일 수 있는가: 어깨가 돌아가는 방향인지, 팔이 벽·턱이나 제 몸을 지나가지 않는지
@@ -1149,7 +1162,7 @@ function palmChoose(S, h, n, t, D, W0, travel = null) { const K = S.climb, Wd = 
     cand.push({ sg: th === 90 ? 0 : sg, th, cost: +cost.toFixed(3), cw: +cw.toFixed(2), out, wall, hang, near, f }); }
   cand.sort((x, y) => x.cost - y.cost); const c = cand[0]; return { f: c.f, a: c.f.dot(t), b: -c.f.dot(n), sg: c.sg, th: c.th, cost: c.cost, cand: cand.map(x => [x.sg, x.th, x.cost, x.cw, x.out, x.wall, x.hang, x.near]) }; }
 // 잡은 손의 길(손마다 잡을 때 한 번): G0 = 잡는 자리(anchorOf) → Pm 경유점 → P2 누르는 자리. sA = 첫 토막이 길에서 차지하는 몫. ok = 손바닥을 놓을 수 있는가(아니면 길은 Pm까지만 — 몸 자리용). f = 손바닥 손가락 쪽(들어갈 때 palmChoose)
-function palmGeo(S, h) { const Wd = S.worldAll || S.world, { n, t, D } = palmFrame(h), box = h.edge.box, g = { p: h.grip, n: h.n }, { G0, Pm } = gripPath0(g);
+function palmGeo(S, h) { const Wd = S.worldAll || S.world, { n, t, D } = palmFrame(h), box = h.edge.box, sh = narrowShift(h.i, { edge: h.edge, n: h.n }), g = { p: sh ? h.grip.clone().add(sh) : h.grip, n: h.n }, { G0, Pm } = gripPath0(g);
   const dW = Math.min(CL.PALM_DW, D / 2), P2 = h.grip.clone().addScaledVector(n, -dW).add(V(0, CL.PALM_UP, 0)), L1 = G0.distanceTo(Pm), L2 = Pm.distanceTo(P2), sA = L1 / Math.max(L1 + L2, 1e-6);
   let ok = true, why = ''; if (D < CL.PALM_MIN - 1e-6) { ok = false; why = `손바닥을 놓을 윗면이 좁음(${(D * 100).toFixed(1)}cm)`; }
   else for (const up of [0.015, 0.045]) for (const dd of [0.005, Math.min(D - 0.005, 0.08)]) for (const lt of [-0.06, 0, 0.06]) if (ok && insideAny(Wd, h.grip.clone().addScaledVector(n, -dd).addScaledVector(t, lt).add(V(0, up, 0)), box)) { ok = false; why = '손바닥을 놓을 자리가 막힘'; }

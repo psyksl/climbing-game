@@ -84,10 +84,12 @@ export function makeHandFit(H, fingerAxis) {
     const o = {}; let wS = 0; for (const k of keys) o[k] = 0; for (const e of L) { const w = Math.exp(-(e.sc - best.sc) / tau); wS += w; for (const k of keys) o[k] += w * e[k]; }
     for (const k of keys) o[k] /= wS; o.sc = best.sc; o.pen = best.pen; o.gap = best.gap; return o; }
   // 잡은 손: kind = jug | edge. 돌려주는 값 = 손가락마다 지역 회전(01·02·03)과 고른 값
-  function grip(h, kind, box, near, pw, qw, r = 0.012) {
-    const tgt = ANG[KIND_TGT[kind]], out = { kind, f: {} };
-    for (const f of FING) { const c = soft(T.grip[h][kind][f], e => { const s = score(toW(e.pts, pw, qw), near, box, r); e.pen = s.pen; e.gap = s.gap; return s.pen * 4000 + Math.abs(s.gap - 0.003) * 1000 + (Math.abs(e.a - 1) + Math.abs(e.b - 1)) * 2; }, ['a', 'b']);
-      out.f[f] = { ...c, loc: fingerQ(h, f, fingAng(ANG.flat, tgt, f, c.a, c.b)).loc }; }
+  // ext(p3d-0.17.8, 좁은 턱) = { t: 모서리 방향, lo, hi: 모서리 양 끝의 t 자리 } — 기본 쥔 모양에서 패드(끝마디 가운데)가 모서리 끝 4mm 안에 들지 않는 손가락은 턱에 얹지 않고 손바닥 쪽으로 느슨히 접는다(들지만 않게)
+  function grip(h, kind, box, near, pw, qw, r = 0.012, ext = null) {
+    const tgt = ANG[KIND_TGT[kind]], out = { kind, f: {}, on: 0 };
+    for (const f of FING) { let off = false; if (ext) { const L = T.grip[h][kind][f], e1 = L.find(e => e.a === 1 && e.b === 1) || L[L.length - 1], W = toW(e1.pts, pw, qw), sp = W[2].clone().lerp(W[3], 0.5).dot(ext.t); off = sp < ext.lo + 0.004 || sp > ext.hi - 0.004; }
+      const c = soft(T.grip[h][kind][f], e => { const s = score(toW(e.pts, pw, qw), near, off ? null : box, r); e.pen = s.pen; e.gap = s.gap; return off ? s.pen * 4000 + (Math.abs(e.a - 1.2) + Math.abs(e.b - 1.2)) * 2 : s.pen * 4000 + Math.abs(s.gap - 0.003) * 1000 + (Math.abs(e.a - 1) + Math.abs(e.b - 1)) * 2; }, ['a', 'b']);
+      out.f[f] = { ...c, off, loc: fingerQ(h, f, fingAng(ANG.flat, tgt, f, c.a, c.b)).loc }; if (!off) out.on++; }
     // 엄지 패드(끝마디 가운데)를 굽힌 검지의 가운데 마디 옆(엄지 쪽 1.2cm)에 댄다 — p3d-0.17.7 엄지 겨눔과 같은 과녁(사용자 "엄지가 위로·아래로 솟는다")
     //   패드가 굽힌 검지(마디 사이 선분)의 옆이나 홀드 겉 가운데 가까운 쪽에 닿게(손가락 반지름 둘 = 2cm, 홀드는 0.9cm) — 한 점에 겨누면 엄지가 턱에 들어 반쯤 편 채(위로 솟음) 남았다
     //   과녁 = 굽힌 검지의 첫 마디 60% 자리 옆(엄지 쪽 1.8cm — 두 손가락 반지름. 실험값: PIP 옆에 패드를 대면 엄지 끝이 접힌 손가락 위로 1.5cm 솟아 보였다). 엄지 뿌리 쪽은 손바닥 살 속이라 끝 두 마디만 들어감을 보고 3mm까지는 살 눌림으로 본다
