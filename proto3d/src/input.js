@@ -114,6 +114,8 @@ export function makeInput(el) {
   return {
     down, isDown, wasPressed, wasReleased, pressedWith, dragging, tapped, kill, st,
     setMode(m) { st.mode = m; }, setDev(v) { st.dev = !!v; },
+    // 읽기만(p3d-0.17.4 뒤, 입력 계측): 이번 화면 프레임에 새로 눌린·떼어진 키와 그 누름의 문맥·버림 표시
+    peek: () => ({ pressed: [...pressed].map(([k, r]) => [k, r.mode, !!r.dead]), released: [...released.keys()], down: [...down].map(([k, r]) => [k, r.mode, !!r.dead]) }),
     endFrame() { pressed.clear(); released.clear(); st.mdx = 0; st.mdy = 0; st.wheel = 0; st.moved = false; },
   };
 }

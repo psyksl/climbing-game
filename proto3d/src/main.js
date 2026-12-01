@@ -231,7 +231,8 @@ function playSave() { const wallS = WALLDATA ? JSON.stringify(WALLDATA) : '', ha
     end: { tick: sim.tick, limb: limbState(sim.climb), log: sim.climb.log.slice(-800).map(e => ({ k: e.k, t: e.t, type: e.type, limb: e.limb, i: e.i, name: e.name, why: e.why, cause: e.cause })) } };
   const name = `climb_record_${VERSION}_${stamp}.json`, a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   toast(`기록을 저장했어요: ${name} (내려받기 폴더) — 이상한 동작이 나온 직후에 눌러 이 파일을 보내 주세요`); return name; }
-function physStep(inp) { const c = pending.splice(0), x = c.length ? { ...inp, cmd: (inp.cmd || []).concat(c) } : inp; if (REC) REC.push(JSON.parse(JSON.stringify(x))); playStep(x); sim.step(x); playTrace(); }
+function physStep(inp) { const c = pending.splice(0), x = c.length ? { ...inp, cmd: (inp.cmd || []).concat(c) } : inp; if (REC) REC.push(JSON.parse(JSON.stringify(x))); playStep(x); sim.step(x); playTrace();
+  if (globalThis.P3TRACE) { const K = sim.climb, B = sim.body; P3TRACE.push({ f: 'tick', tick: sim.tick, jump: !!x.jump, cmd: (x.cmd || []).map(q => q.type + (q.i ?? '')), on: !!K.on, h: K.hands.map(h => h.st), ft: K.feet.map(f => f.st), snap: K.rjSnap ? K.rjSnap.tick : null, held: !!K.rjHeld, push: K.push ? +K.push.t.toFixed(3) : null, rjPush: K.rjPush ? K.rjPush.tick : null, gnd: !!B.onGround, jh: !!B.jumpHeld, vy: +B.vel.y.toFixed(3) }); } }
 function reset(o) { sim.reset(o || world.spawn); courseReset(gym, sim.tick); syncOpt(); body = sim.body; pending.length = 0; aim.pick[0] = aim.pick[1] = false; aim.held[0] = aim.held[1] = null; playSeg('reset', o || world.spawn || null); }
 playSeg('load', null);
 
@@ -454,7 +455,8 @@ function frame(now) {
   if (input.wasPressed('motionMode') && sim.clipSet) sim.useClip = !sim.useClip;
   if (input.wasPressed('gallery') && GALLERY) galOpen(!gal.on);
   if (gal.on) { if (input.wasPressed('galNext')) galGo(1); if (input.wasPressed('galPrev')) galGo(-1); if (input.wasPressed('galCatNext')) galGo(1, true); if (input.wasPressed('galCatPrev')) galGo(-1, true); if (input.wasPressed('galProps')) gal.props = !gal.props; }
-  if (!paused) frameCore(dtR, readInput()); else draw();
+  // 입력 계측(p3d-0.17.4 뒤, 시험이 globalThis.P3TRACE 배열을 둘 때만 — 읽기만): 이 프레임의 문맥·키 상태·계산에 넘기는 입력
+  if (!paused) { const inpF = readInput(); if (globalThis.P3TRACE) P3TRACE.push({ f: 'frame', now: +now.toFixed(2), raw: +raw.toFixed(4), dtR: +dtR.toFixed(4), acc: +acc.toFixed(4), mode: input.st.mode, focus: document.hasFocus(), keys: input.peek(), jump: !!inpF.jump, tick: sim.tick }); frameCore(dtR, inpF); } else draw();
   // 실행 성능 기록: 게임 계산을 한 프레임만 센다(멈춤·동작 보기는 빼고). 버린 시간 = 프레임 간격이 0.1초를 넘어 계산에 넣지 않은 몫
   if (PERF.cur) { const c = PERF.cur, lost = raw - dtR; PERF.frames++; PERF.real += raw; PERF.sim += c[0]; PERF.drop += lost; PERF.maxMs = Math.max(PERF.maxMs, raw * 1000); if (raw > 0.025) PERF.long++; PERF.stepMs += c[1]; PERF.drawMs += c[2]; PERF.steps += c[3]; PERF.win.push([raw, c[0], c[1], c[2], lost]); if (PERF.win.length > 300) PERF.win.shift(); }
   drawTags(); // 시험이 걸음을 직접 진행하는 동안 화면 쪽 계산은 멈춘다

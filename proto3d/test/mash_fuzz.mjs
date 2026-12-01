@@ -19,7 +19,7 @@ function run(courseId, seed) {
   sim.reset({ pos: C.startPos, yaw: C.startYaw }); Object.assign(sim.opt, { wallRest: false, footAssist: E.FOOT === '1', grabAssist: true, poseAssist: true, posture: 'fb', easy: true, press: true, autoBody: true, linkPose: E.LINK === '1' }); if (!globalThis.__optLine) console.log(globalThis.__optLine = provOptLine(sim));
   const n = V(...C.frame.n), front = b => { const c = b.min.clone().add(b.max).multiplyScalar(0.5); return c.addScaledVector(n, (Math.abs(n.x) * (b.max.x - b.min.x) + Math.abs(n.z) * (b.max.z - b.min.z)) / 2).setY(b.max.y); };
   const floorAt = () => { let y = -9; const p = sim.body.pos; for (const b of world.boxes) if (b.kind === 'floor' && p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z) y = Math.max(y, b.max.y); return y > -9 ? y : 0; };
-  const R = { course: courseId, seed, 묻힘걸음: 0, 묻힘최대cm: 0, 묻힘뼈: '', 주저앉음초: 0, 주저앉음횟수: 0, 튐: 0, 튐최대cm: 0, 숫자깨짐: 0, 끼임: 0, 끝: '', first: {} }, rec = [], ev = [];
+  const R = { sits: [], course: courseId, seed, 묻힘걸음: 0, 묻힘최대cm: 0, 묻힘뼈: '', 주저앉음초: 0, 주저앉음횟수: 0, 튐: 0, 튐최대cm: 0, 숫자깨짐: 0, 끼임: 0, 끝: '', first: {} }, rec = [], ev = [];
   let keys = {}, keyT = 0, drag = [null, null], dragT = [0, 0], sitT = 0, sitOn = false, sDownT = 9, logK = 0, lastP = rig.bones.hips.getWorldPosition(V(0, 0, 0)), mark = (k, d) => { if (!(k in R.first)) R.first[k] = `${f2(sim.tick / 120)}초 ${d}`; const l = `${f2(sim.tick / 120)} !! ${k} ${d}`; if (ev[ev.length - 1] !== l && !(ev.length && ev[ev.length - 1].includes(`!! ${k}`) && k !== '튐')) ev.push(l); };
   const step = cmd => { const x = { mx: 0, mz: 0, cxSign: 1, ...keys, reach: [drag[0], drag[1]], aimHand: drag[0] || drag[1] || null, cmd }; rec.push(JSON.parse(JSON.stringify(x))); sim.step(x);
     const b = sim.body, K = sim.climb, fy = floorAt();
@@ -30,9 +30,12 @@ function run(courseId, seed) {
     if (low < -0.04) { R.묻힘걸음++; R[K.on ? '묻힘벽' : '묻힘땅'] = (R[K.on ? '묻힘벽' : '묻힘땅'] || 0) + 1; if (-low * 100 > R.묻힘최대cm) { R.묻힘최대cm = Math.round(-low * 100); R.묻힘뼈 = lowN; } mark(K.on ? '묻힘(벽)' : '묻힘(땅·공중)', `${lowN} ${Math.round(-low * 100)}cm`); }
     sDownT = (keys.cy || 0) < 0 ? 0 : sDownT + 1 / 120;
     const hipY = rig.bones.hips.getWorldPosition(V(0, 0, 0)).y - fy, sit = K.on && hipY < SIT_H && sDownT > 0.5;
-    if (sit) { sitT += 1 / 120; if (sitT > 1.5) { R.주저앉음초 += 1 / 120; if (!sitOn) { sitOn = true; R.주저앉음횟수++; mark('주저앉음', `골반 ${f2(hipY)}m · 손 ${K.hands.map(h => h.st).join('/')} · 발 ${K.feet.map(f => f.st + (f.box ? ':' + f.box.kind : '')).join('/')}`); } } } else { sitT = 0; sitOn = false; }
+    if (sit) { sitT += 1 / 120; if (sitT > 1.5) { R.주저앉음초 += 1 / 120; if (sitOn) R.sits[R.sits.length - 1].dur += 1 / 120; if (!sitOn) { sitOn = true; R.주저앉음횟수++; R.sits.push(sitWhy(sitT)); mark('주저앉음', `골반 ${f2(hipY)}m · 손 ${K.hands.map(h => h.st).join('/')} · 발 ${K.feet.map(f => f.st + (f.box ? ':' + f.box.kind : '')).join('/')}`); } } } else { sitT = 0; sitOn = false; }
     if (E.HIPAT && Math.abs(sim.tick / 120 - +E.HIPAT) < +(E.HIPW || 0.1)) ev.push(`${(sim.tick / 120).toFixed(3)}    골반 ${hipW.toArray().map(v => v.toFixed(3)).join(',')} · 몸 ${b.pos.toArray().map(v => v.toFixed(3)).join(',')} · ${K.on ? '벽' : b.onGround ? '땅' : '공중'} · crouchK ${(b.crouchK || 0).toFixed(2)} · out ${K.out ? K.out.t.toFixed(3) : '-'} · 착지 ${(b.landImpact || 0).toFixed(2)} 밀기 ${b.push ? b.push.t.toFixed(2) : '-'} 공중 ${(b.airT || 0).toFixed(2)} 동작 ${sim.clip && sim.clip.act ? (sim.clip.act.name || sim.clip.act.kind) + ':' + (sim.clip.act.t ?? 0).toFixed(2) : '-'} 손 ${K.hands.map(h => h.st).join('/')} 키 ${JSON.stringify(keys)}`);
+    for (const e of K.log.slice(logK)) { if (e.type === 'rjump') lastRj = e.t; if (e.type === 'enter') lastEnter = e.t; if (e.type === 'exit') lastExit = e.t; }
     for (const e of K.log.slice(logK)) if (!/^(try|bump)$/.test(e.type)) ev.push(`${f2(e.t)} ${e.type} ${e.name || ''} ${e.why || ''}`); logK = K.log.length; return true; };
+  // 주저앉음마다(p3d-0.17.4 뒤, GPT 재답변 순서 2): 시작한 때(낮아진 때 = 1.5초 전), 그 전의 마지막 발로 뛰기·벽 등반 시작·끝으로부터의 시간 — 뛰고 내려선 뒤의 일인지 가른다
+  let lastRj = -99, lastEnter = -99, lastExit = -99; const sitWhy = tSit => { const t0 = sim.tick / 120 - tSit, K = sim.climb; return { t0: +t0.toFixed(2), dur: tSit, sinceRj: +(t0 - lastRj).toFixed(2), sinceEnter: +(t0 - lastEnter).toFixed(2), sinceExit: +(t0 - lastExit).toFixed(2), hands: K.hands.filter(h => h.st === 'hold').length, feet: K.feet.map(f => f.st === 'plant' ? (f.box ? f.box.kind : '?') : f.st).join('/') }; };
   const pts = (ctr, r) => { const out = []; for (const b of [...C.holds, ...C.footholds]) { const p = front(b); if (p.distanceTo(ctr) < r) out.push(p); } return out; };
   // 시작: 두 손으로 시작 홀드(홀드가 하나면 양옆으로)
   const st = C.holds.filter(h => h.role === 'start'); for (let k = 0; k < 30; k++) step([]);
@@ -59,6 +62,7 @@ function run(courseId, seed) {
   for (let k = 0; k < 360; k++) step([]); const K = sim.climb, b = sim.body, snap = () => `${K.on}|${K.hands.map(h => h.st)}|${K.feet.map(f => f.st)}`, s0 = snap(), y0 = b.pos.y; for (let k = 0; k < 240; k++) step([]);
   const hipY = rig.bones.hips.getWorldPosition(V(0, 0, 0)).y - floorAt();
   if (K.on && snap() === s0 && Math.abs(b.pos.y - y0) < 0.01) { keys = { cy: 1 }; for (let k = 0; k < 240; k++) step([]); keys = {}; const up = b.pos.y - y0; if (K.on && up < 0.03 && hipY < 0.75) { R.끼임 = 1; mark('끼임', `골반 ${f2(hipY)}m · W 2초에 ${Math.round(up * 100)}cm · 손 ${K.hands.map(h => h.st).join('/')} · 발 ${K.feet.map(f => f.st + (f.box ? ':' + f.box.kind : '')).join('/')}`); } }
+  R.sits.forEach(x => { x.dur = +x.dur.toFixed(2); });
   R.끝 = `${K.on ? '벽' : b.onGround ? '땅' : '공중'} y ${f2(b.pos.y)} 골반 ${f2(rig.bones.hips.getWorldPosition(V(0, 0, 0)).y - floorAt())}`; R.주저앉음초 = +R.주저앉음초.toFixed(1);
   R.발로뛰기 = K.log.filter(e => e.type === 'rjump').length; R.두손놓음 = K.log.filter(e => e.type === 'rjSnap').length; // p3d-0.17.4: 두 손 놓고 발로 뛰기가 실제로 불렸는지(옵션 켬·끔의 결과가 같을 때 확인)
   const bad = R.묻힘걸음 || R.주저앉음횟수 || R.튐 || R.숫자깨짐 || R.끼임;
@@ -67,7 +71,11 @@ function run(courseId, seed) {
   return R;
 }
 const courses = (E.COURSE || 'first_steps,side_shift,recover_feet').split(','), tot = { n: 0, 발로뛰기: 0, 두손놓음: 0, 묻힘: 0, 묻힘걸음: 0, 묻힘최대cm: 0, 주저앉음: 0, 주저앉음초: 0, 튐: 0, 튐최대cm: 0, 숫자깨짐: 0, 끼임: 0, 깨끗: 0 };
-for (const c of courses) for (const s of seeds) { const r = run(c, s); tot.n++; tot.묻힘 += r.묻힘걸음 ? 1 : 0; tot.묻힘걸음 += r.묻힘걸음; tot.묻힘벽 = (tot.묻힘벽 || 0) + (r.묻힘벽 || 0); tot.묻힘땅 = (tot.묻힘땅 || 0) + (r.묻힘땅 || 0); tot.묻힘최대cm = Math.max(tot.묻힘최대cm, r.묻힘최대cm); tot.주저앉음 += r.주저앉음횟수 ? 1 : 0; tot.주저앉음초 += r.주저앉음초; tot.튐 += r.튐 ? 1 : 0; tot.튐최대cm = Math.max(tot.튐최대cm, r.튐최대cm); tot.숫자깨짐 += r.숫자깨짐 ? 1 : 0; tot.끼임 += r.끼임;
+const allSits = []; for (const c of courses) for (const s of seeds) { const r = run(c, s); for (const x of r.sits) allSits.push({ course: c, seed: s, ...x }); tot.n++; tot.묻힘 += r.묻힘걸음 ? 1 : 0; tot.묻힘걸음 += r.묻힘걸음; tot.묻힘벽 = (tot.묻힘벽 || 0) + (r.묻힘벽 || 0); tot.묻힘땅 = (tot.묻힘땅 || 0) + (r.묻힘땅 || 0); tot.묻힘최대cm = Math.max(tot.묻힘최대cm, r.묻힘최대cm); tot.주저앉음 += r.주저앉음횟수 ? 1 : 0; tot.주저앉음초 += r.주저앉음초; tot.튐 += r.튐 ? 1 : 0; tot.튐최대cm = Math.max(tot.튐최대cm, r.튐최대cm); tot.숫자깨짐 += r.숫자깨짐 ? 1 : 0; tot.끼임 += r.끼임;
   const bad = r.묻힘걸음 || r.주저앉음횟수 || r.튐 || r.숫자깨짐 || r.끼임; if (!bad) tot.깨끗++; tot.발로뛰기 += r.발로뛰기 || 0; tot.두손놓음 += r.두손놓음 || 0;
   console.log(`${bad ? 'FAIL' : 'PASS'}  ${c} 씨앗 ${s} · 끝 ${r.끝}${bad ? ` · ${Object.entries(r.first).map(([k, v]) => `${k}(처음 ${v})`).join(' · ')} · 묻힘 ${r.묻힘걸음}걸음(최대 ${r.묻힘최대cm}cm ${r.묻힘뼈}) · 주저앉음 ${r.주저앉음횟수}번 ${r.주저앉음초}초 · 튐 ${r.튐}(최대 ${r.튐최대cm}cm) · 끼임 ${r.끼임}` : ''}`); }
 console.log(`[합] ${tot.n}번(${T}초씩) · 깨끗 ${tot.깨끗} · 묻힘 ${tot.묻힘}번(${tot.묻힘걸음}걸음 = 벽 ${tot.묻힘벽 || 0} + 땅·공중 ${tot.묻힘땅 || 0} · 최대 ${tot.묻힘최대cm}cm) · 주저앉음 ${tot.주저앉음}번(${tot.주저앉음초.toFixed(1)}초) · 튐 ${tot.튐}번(최대 ${tot.튐최대cm}cm) · 끼임 ${tot.끼임} · 숫자 깨짐 ${tot.숫자깨짐} · 두 손 놓음(발판 디딤) ${tot.두손놓음}번 · 발로 뛰기 ${tot.발로뛰기}번`);
+// 주저앉음의 갈래(p3d-0.17.4 뒤): 낮아진 때가 앞선 발로 뛰기에서 3초 안 / 벽 등반 시작에서 3초 안 / 그 밖 — 초는 낮아진 때부터의 길이(1.5초 포함, 위 합계의 "주저앉음 초"는 1.5초를 넘긴 몫)
+{ const g = x => x.sinceRj <= 3 ? '뛴 뒤 3초 안' : x.sinceEnter <= 3 ? '벽에 다시 붙은 뒤 3초 안' : '그 밖'; const agg = {}; for (const x of allSits) { const k = g(x); agg[k] = agg[k] || { n: 0, s: 0 }; agg[k].n++; agg[k].s += x.dur; }
+  console.log('[주저앉음 갈래] ' + Object.entries(agg).map(([k, v]) => `${k} ${v.n}번 ${v.s.toFixed(1)}초`).join(' · '));
+  if (E.SITS) fs.writeFileSync(E.SITS, JSON.stringify(allSits, null, 1)); }
