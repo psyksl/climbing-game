@@ -18,7 +18,7 @@ const DEFAULT = [
   // p3d-0.8.3(GPT 답): 이름은 "발 선택". 지상(footGround)과 벽(footMod)은 같은 논리 동작이다. 기본 키는 그대로(지상 X, 벽 Shift)이고, 둘 다 X로 쓰는 시범 프로필은 주소에 ?footx(저장하지 않는다)
   { id: 'footGround', ctx: ['ground'], keys: ['KeyX'], label: '발 선택(누른 채 클릭 = 손 대신 발 · 땅에 서서 발부터 올리기)' },
   { id: 'crouch', ctx: ['ground'], keys: ['KeyC'], label: '웅크리기(누른 채)' },
-  { id: 'jump', ctx: ['ground', 'wall'], keys: ['Space'], label: '점프(오래 누르면 높이). 벽에서는 A/D·W·S로 방향' },
+  { id: 'jump', ctx: ['ground', 'wall'], carry: { wall: 'ground' }, keys: ['Space'], label: '점프(오래 누르면 높이). 벽에서는 A/D·W·S로 방향' },
   { id: 'limbL', ctx: ['ground', 'wall'], keys: ['Mouse0'], contact: true, label: '왼손 보내기(겨눈 턱으로)' },
   { id: 'limbR', ctx: ['ground', 'wall'], keys: ['Mouse2'], contact: true, label: '오른손 보내기(지상에서는 짧게 누르기)' },
   { id: 'relL', ctx: ['ground', 'wall'], keys: ['KeyQ'], contact: true, label: '왼손 놓기' },
@@ -97,10 +97,13 @@ export function makeInput(el) {
   el.addEventListener('contextmenu', e => e.preventDefault());
   el.addEventListener('wheel', e => { e.preventDefault(); st.wheel += Math.sign(e.deltaY); }, { passive: false });
   // 그 키 누름이 이 동작을 일으키는가: 문맥이 맞고, 누른 뒤로 문맥이 바뀌지 않았을 때
-  const active = (b, rec) => !!rec && !rec.dead && (!b.dev || st.dev) && (b.ctx.includes('any') || (b.ctx.includes(st.mode) && rec.mode === st.mode));
+  // p3d-0.17.4 뒤(입력 계측 test/rjump_trace.mjs): 벽에서 새로 누른 점프가 읽히기 전에 문맥이 땅으로 바뀌면(앞 프레임의 계산에서 두 손을 놓아 벽 등반이 끝남) 그 누름이 버려졌다 —
+  //   "두 손 놓기 → 60ms 뒤 Space"의 실제 키 이벤트 5번 가운데 2번. 묶음에 carry({누른 문맥: 읽는 문맥})를 둔 동작은 이번 프레임에 새로 도착한 누름(fresh)만 그 문맥 바뀜을 넘긴다.
+  //   누르고 있는 상태(isDown)는 넘기지 않는다(눌린 채 떨어져 땅에서 저절로 뛰지 않게). OLDJUMPCARRY = 전처럼
+  const active = (b, rec, fresh) => !!rec && !rec.dead && (!b.dev || st.dev) && (b.ctx.includes('any') || (b.ctx.includes(st.mode) && (rec.mode === st.mode || (fresh && b.carry && b.carry[rec.mode] === st.mode && !globalThis.OLDJUMPCARRY))));
   const find = id => BIND.find(q => q.id === id);
   const isDown = id => { const b = find(id); return !!b && b.keys.some(k => active(b, down.get(k))); };
-  const wasPressed = id => { const b = find(id); return !!b && b.keys.some(k => active(b, pressed.get(k))); };
+  const wasPressed = id => { const b = find(id); return !!b && b.keys.some(k => active(b, pressed.get(k), true)); };
   const wasReleased = id => { const b = find(id); return !!b && b.keys.some(k => active(b, released.get(k))); };
   // 이 동작의 키를 누른 순간에 다른 동작(mod)의 키가 눌려 있었는가(p3d-0.8.2). 화면 프레임이 아니라 이벤트 시각으로 본다:
   // 한 프레임 안에 "발 지정 키 누름 → 단추 누름 → 발 지정 키 뗌"이 다 들어오면 프레임 끝의 상태로는 순서를 잃는다(느린 화면에서 발 명령이 손 명령으로 나갔다)

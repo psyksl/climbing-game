@@ -1,7 +1,7 @@
 // 두 손 놓고 발로 뛰기의 입력 계측(p3d-0.17.4 뒤, GPT 재답변 순서 1): rjump_browser와 같은 준비·같은 입력 순서를 **실제 키 이벤트**로 넣고(스크립트 입력, 사람 손 아님)
 // 한 기록에 ① 브라우저 키 이벤트(창에 도착한 시각·포커스·그때의 게임 문맥) ② 화면 프레임마다 게임이 본 키(이번 프레임의 누름·문맥·버림)와 계산에 넘긴 점프 ③ 계산 걸음마다의 뛰기 조건(두 손 놓음 기록·Space 누름 기록·힘주기)을 남긴다.
 // 실패마다 어디서 빠졌는지 가른다: 도착 안 함 / 도착했으나 프레임이 못 봄 / 프레임은 봤으나 점프로 안 넘김(문맥이 바뀐 누름 등) / 점프는 넘겼으나 뛰기 조건이 안 맞음.
-// 사용: BUILD=빌드.html WALL=벽.json [ORD=same,relThen,jumpThen] [N=반복] [Q=주소설정] [OUT=결과.json] node test/rjump_trace.mjs
+// 사용: BUILD=빌드.html WALL=벽.json [ORD=same,relThen,jumpThen] [GAP=놓기를 뗀 뒤 Space까지 ms(relThen, 기본 20 — 놓기 누름 40ms 포함 약 60ms)] [N=반복] [Q=주소설정] [OUT=결과.json] node test/rjump_trace.mjs
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url'; import { createRequire } from 'module';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url), { chromium } = require('playwright'), THREE = await import('three');
 const { makeGymData } = await import(pathToFileURL(path.join(HERE, '../src/world.js')).href);
@@ -27,7 +27,7 @@ for (const ord of plan) { const pg = await b.newPage({ viewport: { width: 1280, 
   const watch = ms => pg.waitForTimeout(ms);
   if (ready) { const rel = async () => { await pg.keyboard.down('KeyQ'); await pg.keyboard.down('KeyE'); await pg.waitForTimeout(40); await pg.keyboard.up('KeyQ'); await pg.keyboard.up('KeyE'); };
     if (ord === 'same') { await pg.keyboard.down('KeyQ'); await pg.keyboard.down('KeyE'); await pg.keyboard.down('Space'); await pg.waitForTimeout(40); await pg.keyboard.up('KeyQ'); await pg.keyboard.up('KeyE'); await watch(210); await pg.keyboard.up('Space'); }
-    else if (ord === 'relThen') { await rel(); await pg.waitForTimeout(20); await pg.keyboard.down('Space'); await watch(250); await pg.keyboard.up('Space'); }
+    else if (ord === 'relThen') { await rel(); await pg.waitForTimeout(+(E.GAP || 20)); await pg.keyboard.down('Space'); await watch(250); await pg.keyboard.up('Space'); }
     else if (ord === 'jumpThen') { await pg.keyboard.down('Space'); await pg.waitForTimeout(60); await rel(); await watch(150); await pg.keyboard.up('Space'); }
     await watch(900); }
   const dom = await P(() => window.__DOMK.slice()), tr = await P(() => { const t = globalThis.P3TRACE; globalThis.P3TRACE = null; return t; });
