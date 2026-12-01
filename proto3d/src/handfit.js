@@ -76,19 +76,19 @@ export function makeHandFit(H, fingerAxis) {
   const toW = (pts, pw, qw) => pts.map(p => p.clone().applyQuaternion(qw).add(pw));
   function score(W, near, box, r, thumb) {
     const pts = thumb === 'tip' ? [W[2], W[3], W[1].clone().lerp(W[2], 0.5), W[2].clone().lerp(W[3], 0.5)] : thumb ? [W[1], W[2], W[3], W[0].clone().lerp(W[1], 0.5)] : [W[1], W[2], W[3], W[0].clone().lerp(W[1], 0.5), W[1].clone().lerp(W[2], 0.5), W[2].clone().lerp(W[3], 0.5)];
-    let pen = 0; for (const p of pts) for (const bx of near) pen = Math.max(pen, inBox(p, bx, r));
-    return { pen, gap: box ? boxGap(W[2].clone().lerp(W[3], 0.5), box) - r : 0 };
+    let pen = 0, pb = null; for (const p of pts) for (const bx of near) { const d = inBox(p, bx, r); if (d > pen) { pen = d; pb = bx.name || bx.kind || '?'; } } // pb = 가장 깊이 든 상자(기록용 — p3d-0.17.9 GPT "어느 손가락이 어느 충돌체에")
+    return { pen, pb, gap: box ? boxGap(W[2].clone().lerp(W[3], 0.5), box) - r : 0 };
   }
   // 격자의 가장 좋은 칸 둘레의 무게 평균(값 차이 tau 안)
   function soft(L, scf, keys, tau = 1.5) { let best = null; for (const e of L) { e.sc = scf(e); if (!best || e.sc < best.sc) best = e; }
     const o = {}; let wS = 0; for (const k of keys) o[k] = 0; for (const e of L) { const w = Math.exp(-(e.sc - best.sc) / tau); wS += w; for (const k of keys) o[k] += w * e[k]; }
-    for (const k of keys) o[k] /= wS; o.sc = best.sc; o.pen = best.pen; o.gap = best.gap; return o; }
+    for (const k of keys) o[k] /= wS; o.sc = best.sc; o.pen = best.pen; o.gap = best.gap; o.pb = best.pb; return o; }
   // 잡은 손: kind = jug | edge. 돌려주는 값 = 손가락마다 지역 회전(01·02·03)과 고른 값
   // ext(p3d-0.17.8, 좁은 턱) = { t: 모서리 방향, lo, hi: 모서리 양 끝의 t 자리 } — 기본 쥔 모양에서 패드(끝마디 가운데)가 모서리 끝 4mm 안에 들지 않는 손가락은 턱에 얹지 않고 손바닥 쪽으로 느슨히 접는다(들지만 않게)
   function grip(h, kind, box, near, pw, qw, r = 0.012, ext = null) {
     const tgt = ANG[KIND_TGT[kind]], out = { kind, f: {}, on: 0 };
     for (const f of FING) { let off = false; if (ext) { const L = T.grip[h][kind][f], e1 = L.find(e => e.a === 1 && e.b === 1) || L[L.length - 1], W = toW(e1.pts, pw, qw), sp = W[2].clone().lerp(W[3], 0.5).dot(ext.t); off = sp < ext.lo + 0.004 || sp > ext.hi - 0.004; }
-      const c = soft(T.grip[h][kind][f], e => { const s = score(toW(e.pts, pw, qw), near, off ? null : box, r); e.pen = s.pen; e.gap = s.gap; return off ? s.pen * 4000 + (Math.abs(e.a - 1.2) + Math.abs(e.b - 1.2)) * 2 : s.pen * 4000 + Math.abs(s.gap - 0.003) * 1000 + (Math.abs(e.a - 1) + Math.abs(e.b - 1)) * 2; }, ['a', 'b']);
+      const c = soft(T.grip[h][kind][f], e => { const s = score(toW(e.pts, pw, qw), near, off ? null : box, r); e.pen = s.pen; e.gap = s.gap; e.pb = s.pb; return off ? s.pen * 4000 + (Math.abs(e.a - 1.2) + Math.abs(e.b - 1.2)) * 2 : s.pen * 4000 + Math.abs(s.gap - 0.003) * 1000 + (Math.abs(e.a - 1) + Math.abs(e.b - 1)) * 2; }, ['a', 'b']);
       out.f[f] = { ...c, off, loc: fingerQ(h, f, fingAng(ANG.flat, tgt, f, c.a, c.b)).loc }; if (!off) out.on++; }
     // 엄지 패드(끝마디 가운데)를 굽힌 검지의 가운데 마디 옆(엄지 쪽 1.2cm)에 댄다 — p3d-0.17.7 엄지 겨눔과 같은 과녁(사용자 "엄지가 위로·아래로 솟는다")
     //   패드가 굽힌 검지(마디 사이 선분)의 옆이나 홀드 겉 가운데 가까운 쪽에 닿게(손가락 반지름 둘 = 2cm, 홀드는 0.9cm) — 한 점에 겨누면 엄지가 턱에 들어 반쯤 편 채(위로 솟음) 남았다

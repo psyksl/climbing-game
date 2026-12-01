@@ -2,7 +2,7 @@
 //   그 앞에 서서 한 손을 앞 모서리 가운데로 보낸다(왼손·오른손 따로, 매번 처음부터) — 스크립트 입력(사람 손 아님).
 //   적는 것: 미리보기(probe)의 판정 · 실제 결과(잡음/거부와 까닭) · 잡은 상자(면 ID = 상자 이름 + 모서리 법선) · 그림의 손 종류(저그/걸기)·턱에 얹은 손가락 수 · 얹은 손가락의 패드–턱 틈(mm) · 손가락이 든 깊이.
 //   덧붙인 표본: 붙어 있는 두 홀드(폭 4cm, 사이 1cm — 겨눈 쪽을 잡는가) · 손이 들어갈 자리가 없는 홀드(윗면 1.2cm 위를 다른 상자가 덮음).
-// 사용: BUILD=빌드.html(벽 자료 없이 — 이 도구가 시험 벽을 넣는다) [Q=...] [OUT=폴더] node test/edge_matrix.mjs
+// 사용: BUILD=빌드.html(벽 자료 없이 — 이 도구가 시험 벽을 넣는다) [Q=...] [OUT=폴더] [SHOT=d8mm_w32cm,d20mm_w32cm] node test/edge_matrix.mjs
 import fs from 'fs'; import path from 'path'; import os from 'os'; import { createRequire } from 'module'; import { pathToFileURL } from 'url';
 const require = createRequire(import.meta.url), { chromium } = require('playwright'), E = process.env;
 const base = JSON.parse(fs.readFileSync(path.resolve('docs/벽_설계_p3d-0.17.1_GPT_수직수정.json'), 'utf8'));
@@ -27,7 +27,9 @@ for (const [bi, B] of batches.entries()) {
     const pr = await P(([i, p]) => { const r = __p3.probe('hand', i, p); return { ok: r.ok, why: r.why || '' }; }, [i, pt]);
     const L0 = (await P(() => __p3.climbLog())).length; await P(c => __p3.cmd(c), { type: 'hand', i, p: pt }); await run(160);
     const R = await P(([i, L0]) => { const L = __p3.climb(), h = L.hands[i], D = __p3.handDbg()[i], lg = __p3.climbLog().slice(L0).filter(e => e.i === i && /reject|grab|deny|release|slip/.test(e.type)).map(e => e.type + ':' + (e.why || '')); return { st: h.st, why: h.why || '', box: h.box, hp: D.hp ? { kind: D.hp.kind, depth: D.hp.depth, on: D.hp.on, f: D.hp.f } : null, log: lg }; }, [i, L0]);
-    const pads = R.hp && R.hp.f ? Object.entries(R.hp.f).filter(([f, v]) => f !== 'thumb' && !v.off).map(([f, v]) => [f, +((v.gap || 0) * 1000).toFixed(1), +((v.pen || 0) * 1000).toFixed(1)]) : [];
+    // SHOT=이름,이름 — 그 턱을 잡은 손을 가까이서(옆 · 위·앞) OUT 폴더에 찍는다(p3d-0.17.9, GPT "기본 8mm 턱의 왼손·오른손")
+    if (E.SHOT && E.OUT && E.SHOT.split(',').includes(name) && R.st === 'hold') { fs.mkdirSync(E.OUT, { recursive: true }); for (const [vn, off, pitch] of [['옆', i ? 1.5708 : -1.5708, 0.12], ['위', i ? 2.5 : -2.5, 0.8]]) { await P(([hc, off, pitch]) => { document.querySelectorAll('body > div').forEach(d => { d.style.visibility = 'hidden'; }); const H = __p3.bonesWorld()[`hand.${hc}`]; __p3.shot({ off, dist: 0.42, pitch, at: [H[0], H[1] + 0.07, H[2] - 0.03], free: true }); }, [i ? 'R' : 'L', off, pitch]); await pg.screenshot({ path: path.join(E.OUT, `${name}_${i ? 'R' : 'L'}_${vn}.jpg`), type: 'jpeg', quality: 85 }); } }
+    const pads = R.hp && R.hp.f ? Object.entries(R.hp.f).filter(([f, v]) => f !== 'thumb' && !v.off).map(([f, v]) => [f, +((v.gap || 0) * 1000).toFixed(1), +((v.pen || 0) * 1000).toFixed(1), ...(v.pb ? [v.pb] : [])]) : [];
     return { case: name, hand: i ? 'R' : 'L', ...extra, 미리보기: pr.ok ? '닿음' : pr.why, 결과: R.st === 'hold' ? '잡음' : (R.log.find(x => /reject|deny/.test(x)) || R.why || R.st), 잡은_상자: R.st === 'hold' ? R.box : '', 겨눈_상자: bx.name, 손: R.hp ? R.hp.kind || '' : '', 얹은_손가락: R.hp ? R.hp.on ?? null : null, 패드_틈_들어감mm: pads }; };
   for (const c of B) { if (c.skip) continue; const bx = boxAt(X0 + c.hold.가로 + 1e-4, c.hold.윗면높이); if (!bx) { out.push({ case: c.id, 결과: '상자 못 찾음' }); continue; } for (const i of [0, 1]) out.push(await one(c.id, bx, i, c.d ? { 깊이cm: +(c.d * 100).toFixed(1), 폭cm: +(c.w * 100).toFixed(0) } : {})); }
   await pg.close(); }
