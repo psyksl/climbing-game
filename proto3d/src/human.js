@@ -8,8 +8,7 @@ import * as THREE from 'three';
 import DATA from './human_data.json' with { type: 'json' };
 import { DIM } from './rig.js';
 import { makeHandFit, EDGE_D } from './handfit.js';
-import { palmHandDir, CL as CLP } from './climb.js';
-const PALM_PITCH = CLP.PALM_PITCH;
+import { palmHandDir } from './climb.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const UP = V(0, 1, 0), FWD = V(0, 0, 1);
@@ -171,8 +170,9 @@ export function makeRetarget(ctrl, H) {
             const gw = gwv ? gwv[h === 'l' ? 0 : 1] : THREE.MathUtils.clamp((fing[h === 'l' ? 0 : 1] - 0.3) / 0.7, 0, 1); setWorld(H.bones[end], wq(H.bones[end]).slerp(alignQ(by[end].aHL, by[end].sHL, fd, n.clone().negate()), gw * gw * (3 - 2 * gw))); }
           // p3d-0.17.8 손바닥 누르기(물리 palmTick의 h.palmS · 고른 손가락 쪽 h.palmGeo.f — 읽기만): 손바닥이 아래, 손가락이 그쪽을 보게 옮겨 간 몫만큼 돌린다. 아래팔 비틀림 나누기 앞에서(손목에 몰리지 않게)
           //   첫 토막(손목이 앞면 밖 경유점까지 오름 — 몸 자리 · 누르기의 처음): 잡은 손을 모서리 축 둘레로 넘긴다(climb.js palmHandDir와 같은 몫·각). 둘째 토막: 손바닥이 아래, 손가락이 고른 쪽
+          //   첫 토막의 끝 = 손바닥이 아래, 손가락이 벽 쪽(수평) — 잡은 손의 방향에서 그 방향으로 섞는다(잡은 손은 손목 한계로 이미 덜 세워져 있을 수 있어 일정한 각만큼 돌리면 손바닥이 기울어 턱에 3cm 들었다)
           if (Hd && Hd.st === 'hold' && Hd.palmS > 0.001 && Hd.palmGeo) { const G = Hd.palmGeo, P = palmHandDir(Hd, V(0, 1, 0)), k1 = P.k1, mjk = k1 * k1 * k1 * (10 - 15 * k1 + 6 * k1 * k1);
-            const qA = Q().setFromAxisAngle(G.t, -PALM_PITCH * mjk).multiply(wq(H.bones[end])); setWorld(H.bones[end], P.k > 0 && G.f ? qA.slerp(alignQ(by[end].aHL, by[end].sHL, G.f, V(0, -1, 0)), P.k) : qA); }
+            const qA = wq(H.bones[end]).slerp(alignQ(by[end].aHL, by[end].sHL, G.n.clone().negate(), V(0, -1, 0)), mjk); setWorld(H.bones[end], P.k > 0 && G.f ? qA.slerp(alignQ(by[end].aHL, by[end].sHL, G.f, V(0, -1, 0)), P.k) : qA); }
           const B = H.bones[lo], ax = V().copy(mL.aHL).applyQuaternion(wq(B)).normalize(), handQ = wq(H.bones[end]);
           const rel = wq(B).invert().multiply(handQ).multiply(H.bindQ[lo].clone().invert().multiply(H.bindQ[end]).invert()), tw = twistAbout(rel, mL.aHL); if (globalThis.__HTW) globalThis.__HTW.push([h, tw * 180 / Math.PI]);
           // p3d-0.11.8: 비틀림이 ±180°를 넘나들면 반으로 나눈 아래팔 몫이 한 걸음에 180° 건너뛰었다(아래팔 21,500°/s, human_check fb·캡처 reach4·h5). 150°를 넘으면 아래팔 몫을 0으로 줄여 간다(손은 세계에서 그대로). OLDTWSPLIT = 전처럼
@@ -279,6 +279,7 @@ export function makeRetarget(ctrl, H) {
     if (wP > 0.001) { const top = edge && edge.box ? edge.box : near.filter(bx => bx.max.y <= pw.y + 0.02).sort((a, b) => b.max.y - a.max.y)[0], P = HF.palm(h, top, near, pw, qP);
       HF.put(H, h, P, wP); dbg.palm = Object.fromEntries(Object.entries(P.f).map(([k, v]) => [k, { m: v.m, t: v.t, pen: v.pen, gap: v.gap }])); }
     if (wPP > 0.001) { const P = HF.palm(h, edge.box, near, pw, wq(hb)); HF.put(H, h, P, wPP); dbg.press = Object.fromEntries(Object.entries(P.f).map(([k, v]) => [k, { m: v.m, t: v.t, pen: v.pen, gap: v.gap }])); dbg.palmPen = HF.palmPen(h, near, pw, wq(hb)); }
+    if (st === 'hold' && Hd.palmS > 0.001 && dbg.palmPen === undefined) dbg.palmPen = HF.palmPen(h, near, pw, wq(hb));
     if (st === 'hold' || wP > 0.001) dbg.wa = wristAng(h);
     (tmp.hp || (tmp.hp = {}))[h] = dbg;
   }

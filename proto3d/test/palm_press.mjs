@@ -13,26 +13,30 @@ const P = (f, a) => pg.evaluate(f, a), run = (n, inp = {}) => P(([n, inp]) => { 
 const top = st.max.y, front = st.max.z, r1 = x => +x.toFixed(1), cm = x => r1(x * 100);
 await P(([p, y]) => { __p3.pause(true); __p3.reset({ pos: p, yaw: y }); }, [C.startPos, C.startYaw]); await run(30);
 for (const [i, t] of [[0, 0.25], [1, 0.75]]) { await P(c => __p3.cmd(c), { type: 'hand', i, p: [st.min.x + (st.max.x - st.min.x) * t, st.max.y, st.max.z] }); await run(150); }
-const pairs = JSON.parse(E.FEET || '[["첫발 발2","첫발 발1"]]');
-for (const pr of pairs) for (const [j, nm] of pr.entries()) { const bx = world.boxes.find(x => x.name === nm); await P(c => __p3.cmd(c), { type: 'foot', i: j === 0 ? 1 : 0, p: [(bx.min.x + bx.max.x) / 2, bx.max.y, bx.max.z - 0.01] }); await run(150); }
+// 발판 짝마다: 두 발을 올리고(직접 보낸 발) W를 WSEC초 — 마지막 짝 뒤에 DOWN초 S. 기록은 W를 누른 시간 줄로 잇는다(짝이 바뀐 때는 사건 'feet')
+const pairs = JSON.parse(E.FEET || '[["첫발 발2","첫발 발1"]]'), feetAt = [];
+//   짝 = [오른발 발판, 왼발 발판]. 왼발을 먼저 옮긴다(오른발을 먼저 들면, 첫 W 동안 왼발이 떨어져 있던 몸이 받칠 발 없이 내려앉았다 — 0.17.7 빌드도 같음)
+const putFeet = async pr => { for (const j of [1, 0]) { const nm = pr[j]; if (!nm) continue; const bx = world.boxes.find(x => x.name === nm); await P(c => __p3.cmd(c), { type: 'foot', i: j === 0 ? 1 : 0, p: [(bx.min.x + bx.max.x) / 2, bx.max.y, bx.max.z - 0.01] }); await run(150); } };
+await putFeet(pairs[0]);
 const log0 = (await P(() => __p3.climbLog())).length, rows = [], shots = JSON.parse(E.SHOTS || '[]'), WSEC = +(E.WSEC || 4), DOWN = +(E.DOWN || 0), HOLDAT = E.HOLDAT ? +E.HOLDAT : null;
 const snap = async t => P(([t, top, front]) => { const L = __p3.climb(), D = __p3.handDbg(), B = __p3.bonesWorld();
-  return { t, hands: L.hands.map((h, i) => ({ st: h.st, box: h.box, palm: h.palm ? { s: +h.palm.s.toFixed(3), on: h.palm.on, why: h.palm.why, ok: h.palm.ok, gwhy: h.palm.gwhy, th: h.palm.th, sg: h.palm.sg, up: +((h.palm.goal[1] - top) * 100).toFixed(1), out: +((h.palm.goal[2] - front) * 100).toFixed(1) } : null,
+  return { t, hands: L.hands.map((h, i) => ({ st: h.st, box: h.box, palm: h.palm ? { s: +h.palm.s.toFixed(3), on: h.palm.on, why: h.palm.why, ok: h.palm.ok, gwhy: h.palm.gwhy, th: h.palm.th, sg: h.palm.sg, cand: h.palm.cand, up: +((h.palm.goal[1] - top) * 100).toFixed(1), out: +((h.palm.goal[2] - front) * 100).toFixed(1) } : null,
     w: [+((h.w[1] - top) * 100).toFixed(1), +((h.w[2] - front) * 100).toFixed(1)], dy: +((B[i ? 'upperArm.R' : 'upperArm.L'][1] - top) * 100).toFixed(1), load: +(h.load || 0).toFixed(2),
-    hp: D[i].hp ? { wF: D[i].hp.wF && +D[i].hp.wF.toFixed(2), pS: D[i].hp.pS || 0, wa: D[i].hp.wa || null, pen: D[i].hp.palmPen !== undefined ? +(D[i].hp.palmPen * 1000).toFixed(1) : null } : null,
+    hp: D[i].hp ? { wF: D[i].hp.wF && +D[i].hp.wF.toFixed(2), pS: D[i].hp.pS || 0, wa: D[i].hp.wa || null, pen: D[i].hp.palmPen !== undefined ? +(D[i].hp.palmPen * 1000).toFixed(1) : null, pK: D[i].hp.pK, press: D[i].hp.press ? Object.fromEntries(Object.entries(D[i].hp.press).map(([k, v]) => [k, [v.m !== undefined ? +v.m.toFixed(1) : +(v.t || 0).toFixed(2), +((v.gap || 0) * 1000).toFixed(1), +((v.pen || 0) * 1000).toFixed(1)]])) : null } : null,
     gw: [+((D[i].wrist[1] - top) * 100).toFixed(1), +((D[i].wrist[2] - front) * 100).toFixed(1)], gm: [+((D[i].mid[1] - top) * 100).toFixed(1), +((D[i].mid[2] - front) * 100).toFixed(1)] })),
     feet: L.feet.map(f => f.st === 'plant' ? f.box : f.st), hip: +B.hips[1].toFixed(3) }; }, [t, top, front]);
-const total = Math.round((WSEC + DOWN) * 120); let shotI = 0;
+const WALL_T = WSEC * pairs.length, total = Math.round((WALL_T + DOWN) * 120); let shotI = 0;
 for (let k = 0; k <= total; k += 12) {
-  const t = k / 120; if (k) await run(12, t <= WSEC ? (HOLDAT !== null && t > HOLDAT ? {} : { cy: 1 }) : { cy: -1 }); rows.push(await snap(+t.toFixed(2)));
-  while (OUT && shotI < shots.length && shots[shotI][0] <= t + 1e-6) { const [ts, nm, off, pitch, dist, at] = shots[shotI++]; const Bw = await P(() => __p3.bonesWorld()); await P(([at, off, pitch, dist]) => __p3.shot({ off, dist, pitch, at }), [Bw[at || 'hand.R'], off, pitch, dist]); await pg.screenshot({ path: path.join(OUT, `${nm}.jpg`), type: 'jpeg', quality: 88 }); }
+  const t = k / 120, pi = Math.floor((t - 1e-6) / WSEC); if (k && pi > 0 && pi < pairs.length && Math.floor((t - 0.1 - 1e-6) / WSEC) < pi) { await putFeet(pairs[pi]); feetAt.push([+t.toFixed(2), pairs[pi].join('+')]); }
+  if (k) await run(12, t <= WALL_T ? (HOLDAT !== null && t > HOLDAT ? {} : { cy: 1 }) : { cy: -1 }); rows.push(await snap(+t.toFixed(2)));
+  while (OUT && shotI < shots.length && shots[shotI][0] <= t + 1e-6) { const [ts, nm, off, pitch, dist, at] = shots[shotI++]; const Bw = await P(() => __p3.bonesWorld()); await P(([at, off, pitch, dist]) => __p3.shot({ off, dist, pitch, at, free: true }), [Bw[at || 'hand.R'], off, pitch, dist]); await pg.screenshot({ path: path.join(OUT, `${nm}.jpg`), type: 'jpeg', quality: 88 }); }
 }
 const ev = (await P(() => __p3.climbLog())).slice(log0).filter(e => /palm|release|slip|reject|grab/.test(e.type)).map(e => ({ t: e.t !== undefined ? e.t : null, type: e.type, i: e.i, why: e.why, s: e.s, th: e.th, sg: e.sg, dy: e.dy }));
 // 단계(손마다): 처음 손바닥 닿음 = 그림의 손바닥 겉이 윗면에서 2mm 안(pen ≥ −) 대신 palmPen이 처음 0보다 크거나 손목이 윗면 위 4cm 안 + pS > 0.5 · 하중 옮김 = palmS 0.5 · 끝 = 0.98
 const stage = [0, 1].map(i => { const f = cond => { const r = rows.find(cond); return r ? r.t : null; }; return { 시작: f(r => r.hands[i].palm && r.hands[i].palm.s >= 0.02), 손바닥_닿음: f(r => r.hands[i].hp && r.hands[i].hp.pS > 0.3 && r.hands[i].hp.pen !== null && r.hands[i].hp.pen > 0), 하중_옮김: f(r => r.hands[i].palm && r.hands[i].palm.s >= 0.5), 끝: f(r => r.hands[i].palm && r.hands[i].palm.s >= 0.98),
   최대_펴짐: Math.min(...rows.map(r => r.hands[i].hp && r.hands[i].hp.wa ? r.hands[i].hp.wa.flex : 0)), 최대_꺾임: Math.max(...rows.map(r => r.hands[i].hp && r.hands[i].hp.wa ? Math.abs(r.hands[i].hp.wa.dev) : 0)), 최대_손바닥_듦mm: Math.max(0, ...rows.map(r => r.hands[i].hp && r.hands[i].hp.pen !== null ? r.hands[i].hp.pen : 0)), 끝_상태: rows[rows.length - 1].hands[i].st }; });
 const lostFeet = rows.some(r => r.feet.some(f => f === 'free'));
-const res = { VERSION: await P(() => __p3.VERSION), Q: E.Q || '', 코스: C.id, 시작홀드: st.name, 발판: pairs, WSEC, DOWN, 단계: stage, 발_뗌: lostFeet, 사건: ev, rows };
+const res = { VERSION: await P(() => __p3.VERSION), Q: E.Q || '', 코스: C.id, 시작홀드: st.name, 발판: pairs, 발판_바꾼_때: feetAt, WSEC, DOWN, 단계: stage, 발_뗌: lostFeet, 사건: ev, rows };
 if (OUT) fs.writeFileSync(path.join(OUT, 'palm_press.json'), JSON.stringify(res, null, 1));
 console.log(JSON.stringify({ VERSION: res.VERSION, Q: res.Q, 단계: stage, 발_뗌: lostFeet, 사건: ev.slice(0, 20) }, null, 0));
 for (const r of rows.filter((_, j) => j % +(E.EVERY || 5) === 0)) console.log(r.t.toFixed(1), r.hands.map(h => `${h.st}${h.palm ? ` s${h.palm.s} ${h.palm.why || ''}` : ''} dy${h.dy} w${h.w} ${h.hp && h.hp.wa ? `굽${h.hp.wa.flex} 꺾${h.hp.wa.dev} 비${h.hp.wa.twW}/${h.hp.wa.twF}` : ''} pen${h.hp ? h.hp.pen : ''}`).join(' | '), r.feet.join('/'), 'hip', r.hip);
