@@ -288,9 +288,10 @@ export function makeRetarget(ctrl, H) {
   //   아래팔 비틀림 = 아래팔 뼈가 위팔에 대해 쉬는 자세에서 돈 각(아래팔 축 둘레) — 그림이 비틀림을 손목·아래팔에 나눠 두므로 둘의 합이 손이 아래팔 축 둘레로 돈 전체다. 그림에서 잰 값(읽기만)
   function wristAng(h) { const lo = `lowerarm_${h}`, hn = `hand_${h}`, un = `upperarm_${h}`, F = HF.S[h].fingF, A = HF.S[h].side, N = HF.S[h].palmN;
     const R = wq(H.bones[lo]).invert().multiply(wq(H.bones[hn])), R0 = H.bindQ[lo].clone().invert().multiply(H.bindQ[hn]), D = R0.clone().invert().multiply(R), tw = twistAbout(D, F);
-    const sw = D.clone().multiply(Q().setFromAxisAngle(F, tw).invert()), f = F.clone().applyQuaternion(sw), dg = 180 / Math.PI;
+    // 굽음(비틀림을 뗀 나머지)을 회전 벡터로: F×N 둘레 = 굽힘(+ 손바닥 쪽), F×A 둘레 = 꺾임(+ 엄지 쪽) — 90° 넘게 젖혀져도 이어지는 값(atan2로 나누면 90° 넘는 폄에서 꺾임이 145°로 뒤집혀 보였다)
+    const sw = D.clone().multiply(Q().setFromAxisAngle(F, tw).invert()); if (sw.w < 0) sw.set(-sw.x, -sw.y, -sw.z, -sw.w); const sa = 2 * Math.acos(Math.min(1, sw.w)), sv = V(sw.x, sw.y, sw.z), sl = sv.length(), rv = sl > 1e-9 ? sv.multiplyScalar(sa / sl) : V(), dg = 180 / Math.PI;
     const RF = wq(H.bones[un]).invert().multiply(wq(H.bones[lo])), RF0 = H.bindQ[un].clone().invert().multiply(H.bindQ[lo]), DF = RF0.clone().invert().multiply(RF), fax = H.bones[hn].position.clone().normalize();
-    return { flex: +(Math.atan2(f.dot(N), f.dot(F)) * dg).toFixed(1), dev: +(Math.atan2(f.dot(A), f.dot(F)) * dg).toFixed(1), twW: +(tw * dg).toFixed(1), twF: +(twistAbout(DF, fax) * dg).toFixed(1) }; }
+    return { flex: +(rv.dot(F.clone().cross(N).normalize()) * dg).toFixed(1), dev: +(rv.dot(F.clone().cross(A).normalize()) * dg).toFixed(1), twW: +(tw * dg).toFixed(1), twF: +(twistAbout(DF, fax) * dg).toFixed(1) }; }
   return { apply, info: tmp };
 }
 // 점이 상자(r만큼 부풀림) 안에 든 깊이(가장 얕은 면까지). 밖이면 0

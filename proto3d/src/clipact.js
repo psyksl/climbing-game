@@ -128,7 +128,7 @@ function stepStand(S, inp, dt, api) { const K = S.climb, b = S.body, A = K.act, 
 export function limbTo(B, up, mid, end, root, goal, l1, l2, pole) { const eq = B[end].getWorldQuaternion(Q()), ik = twoBone(root, goal, l1, l2, pole), dirs = [ik.mid.clone().sub(root).normalize(), ik.end.clone().sub(ik.mid).normalize()];
   [up, mid].forEach((bn, j) => { const base = B[bn].getWorldQuaternion(Q()), cur = DOWN.clone().applyQuaternion(base); setWorldQuat(B[bn], Q().setFromUnitVectors(cur, dirs[j]).multiply(base)); }); setWorldQuat(B[end], eq); return ik; }
 // 그리기: 동작의 자세를 넣고(처음 TB초는 시작할 때의 자세와 섞는다) 손을 실제로 잡은 자리에 붙이고, 다리가 벽·윗면·바닥에 묻히지 않게 발목을 뺀다
-export function poseAct(S, rig = S.rig) { const K = S.climb, A = K.act, P = A.P, B = rig.bones, f = A.f ?? A.t * P.c.fps;
+export function poseAct(S, rig = S.rig, api = null) { const K = S.climb, A = K.act, P = A.P, B = rig.bones, f = A.f ?? A.t * P.c.fps;
   poseRaw(rig, S.acts.bones, P.c, A.t, A.O, A.yaw);
   if (A.w < 1) { const w = sm(A.w), tq = Q(), hw = A.hipW0.clone().lerp(worldPos(B.hips), w); rig.list.forEach((x, i) => { x.quaternion.copy(tq.copy(A.q0[i]).slerp(x.quaternion, w)); }); B.hips.position.set(hw.x - rig.root.position.x, hw.y, hw.z - rig.root.position.z); }
   rig.root.updateMatrixWorld(true);
@@ -143,7 +143,9 @@ export function poseAct(S, rig = S.rig) { const K = S.climb, A = K.act, P = A.P,
   if (P.press && !globalThis.OLDACTPALM) for (const e of [0, 1]) { const w = lerpArr(P.press[e], f) * (1 - sm(A.hw[e] || 0)) * (A.kind === 'stand' ? 1 : sm(A.w)); A.palm[e] = w; if (w < 0.01) continue;
     const s = e ? 'R' : 'L', Hb = B[`hand.${s}`], hq = Hb.getWorldQuaternion(Q()), wr = worldPos(Hb), sh = worldPos(B[`upperArm.${s}`]), el = worldPos(B[`foreArm.${s}`]), tp = Hb.localToWorld(PALM.clone());
     tp.y = A.lipY + ACT.PALM_T; if (A.kind !== 'stand') { const sin = face - tp.dot(A.n); if (sin < ACT.PALM_IN) tp.addScaledVector(A.n, -(ACT.PALM_IN - sin)); }
-    const fd = V(0, -1, 0).applyQuaternion(hq).setY(0), fwd = A.n.clone().negate(); if (fd.length() < 0.45 || (A.kind !== 'stand' && fd.clone().normalize().dot(fwd) < -0.3)) fd.copy(fwd).addScaledVector(V(-fwd.z, 0, fwd.x), e ? -0.35 : 0.35); fd.normalize();
+    let fd = V(0, -1, 0).applyQuaternion(hq).setY(0); const fwd = A.n.clone().negate(); if (fd.length() < 0.45 || (A.kind !== 'stand' && fd.clone().normalize().dot(fwd) < -0.3)) fd.copy(fwd).addScaledVector(V(-fwd.z, 0, fwd.x), e ? -0.35 : 0.35); fd.normalize();
+    // p3d-0.17.8(GPT G4): 짚는 손가락 쪽을 홀드 누르기와 같은 고르기로(climb.js actPalmDir — 짚기 시작에 한 번, 계산 걸음의 몸에서만 정하고 기억한다). 없으면 위의 옛 방식
+    if (api && api.palmDir && rig === S.rig) { A.palmF = A.palmF || [null, null]; if (A.palmF[e] === null || A.palmF[e] === undefined) A.palmF[e] = api.palmDir(S, e, tp, A.n, A.box) || false; if (A.palmF[e]) fd = A.palmF[e].clone(); } else if (A.palmF && A.palmF[e]) fd = A.palmF[e].clone();
     // 팔이 다 펴져도 손목이 윗면에 못 닿으면(어깨가 높다 — 받은 동작의 몸과 우리 몸의 치수가 달라 5~14cm 뜬다) 뜬 만큼 손을 숙여 손가락 끝으로 짚는다(HAND_L = 손목 → 손가락 끝). TENT_MAX보다 더 뜨면 짚기 무게를 뺀다
     const aL = V(0, -1, 0), bL = V(0, 0, 1), mL = new THREE.Matrix4().makeBasis(aL, bL, aL.clone().cross(bL)), quat = (fv, nv) => Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(fv, nv, fv.clone().cross(nv)).multiply(mL.clone().transpose()));
     const wf = tp.clone().sub(PALM.clone().applyQuaternion(quat(fd, DOWN))), dv = wf.clone().sub(sh), reach = (DIM.upperArm + DIM.foreArm) * 0.998, wa = dv.length() > reach ? sh.clone().addScaledVector(dv, reach / dv.length()) : wf, hov = Math.max(0, wa.y - wf.y);

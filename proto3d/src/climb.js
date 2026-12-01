@@ -1088,7 +1088,11 @@ const pressOn = S => optEffect(S.opt).press && fbOn(S.climb);
 const topOn = S => optEffect(S.opt).top && fbOn(S.climb) && DIM.boxCollide;
 // 받은 동작으로 올라서기(옵션 topClip): 동작 자료(S.acts)가 있을 때만. 없으면(저장소의 자작 빌드) 꺼진 것과 같다
 const topClipOn = S => optEffect(S.opt).topc && !!(S.acts && S.acts.clips) && fbOn(S.climb) && DIM.boxCollide;
-const ACT_API = { note: (...a) => note(...a), releaseHand: (...a) => releaseHand(...a), liftFoot: (...a) => liftFoot(...a), exit: (...a) => exit(...a) };
+// 받은 동작으로 올라설 때 짚는 손의 손가락 쪽(p3d-0.17.8, GPT G4 "홀드 누르기와 같은 손바닥 접촉 계산 · 면 방향과 몸의 진행 방향에 맞춰"): 홀드 누르기와 같은 고르기(palmChoose)에 몸이 손 위·윗면 안쪽으로 지나가는 어깨 자리를 더해 본다.
+//   짚기 시작에 한 번 정한다(짚은 손은 돌지 않는다). palmPress 켬에서만 — 끔·OLDPALMACT = 옛 방식(받은 동작의 손가락 쪽, 거의 서 있으면 벽 안쪽 + 옆 0.35)
+function actPalmDir(S, e, tp, n, box) { if (!optEffect(S.opt).palmp || globalThis.OLDPALMACT || !S.climb.T) return null; const nn = n.clone().setY(0).normalize(), t = UP.clone().cross(nn).normalize(), c = palmChoose(S, { i: e, grip: tp.clone(), n: nn, edge: { box } }, nn, t, 1, tp.clone(), nn.clone().negate());
+  note(S, 'palm', 'hand', e, '짚는 손가락 쪽(꼭대기)', { th: c.th, sg: c.sg, cost: c.cost }); return c.f; }
+const ACT_API = { note: (...a) => note(...a), releaseHand: (...a) => releaseHand(...a), liftFoot: (...a) => liftFoot(...a), exit: (...a) => exit(...a), palmDir: (...a) => actPalmDir(...a) };
 // 올라설 수 있는 윗면의 모서리인가: 얇은 턱·발판·기운 면의 계단 조각이 아니고, 윗면이 모서리에서 안쪽으로 MT_DEPTH 넘게 이어지며, 잡은 자리 둘레의 윗면 위(MT_HEAD까지)에 다른 상자가 없다
 //   p3d-0.17.3: 기운 벽은 계단 조각으로 되어 있어 꼭대기의 앞 윗모서리가 **가장 높은 조각**의 모서리다(뒤 받침 상자의 앞선보다 0.88m 앞 — 3.45m 오버행). 전에는 계단 조각을 모두 빼서 기운 벽 꼭대기에서는 올라서기가 시작되지 않았다
 //   (사용자 영상 B 00:35.8 · C 02:52 · D 02:10 — GPT의 통합 전달문 2절). 가운데 조각은 바로 위에 다음 조각이 있어 아래의 "윗면 위에 다른 상자가 없다"에서 걸러진다. OLDSTAIRTOP = 전처럼
@@ -1125,8 +1129,10 @@ const palmOn = S => optEffect(S.opt).palmp && pressOn(S) && DIM.boxCollide;
 function palmFrame(h) { const n = h.n.clone().setY(0).normalize(), t = UP.clone().cross(n).normalize(), b = h.edge.box, D = Math.abs(n.x) > 0.5 ? b.max.x - b.min.x : b.max.z - b.min.z; return { n, t, D }; }
 // 손가락 쪽 고르기: 모서리를 따라 옆(안쪽 · 바깥쪽) × 벽 쪽으로 튼 각(−30 · 0 · 20 · 40°) + 벽 쪽(90°). 값 = 손목(팔굽혀펴기처럼 손바닥을 댄 손 — 폄 85° · 척측 30° · 요측 20° 넘는 만큼) + 손바닥이 윗면 밖으로 나간 몫 + 손끝이 벽·다른 상자에 듦 + 다른 손과 겹침 − 안쪽·벽 쪽 조금.
 //   손목은 어깨를 팔뚝이 오는 쪽으로 어림한다: 지금 어깨와, 같은 앞뒤 자리에서 잡은 자리 30cm 위로 올라간 어깨(누를 때)
-function palmChoose(S, h, n, t, D, W0) { const K = S.climb, Wd = S.worldAll || S.world, box = h.edge.box, b = S.body, left = V(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), sh = K.T.sh[h.i].clone(), inS = Math.sign((h.i ? left : left.clone().negate()).dot(t)) || 1, o = K.hands[1 - h.i], top = box.max.y;
+function palmChoose(S, h, n, t, D, W0, travel = null) { const K = S.climb, Wd = S.worldAll || S.world, box = h.edge.box, b = S.body, left = V(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), sh = K.T.sh[h.i].clone(), inS = Math.sign((h.i ? left : left.clone().negate()).dot(t)) || 1, o = K.hands[1 - h.i], top = box.max.y;
   const shs = [[sh, 0.3], [V(sh.x, Math.max(sh.y, h.grip.y + 0.30), sh.z), 1]], N = V(0, -1, 0), deg1 = Math.PI / 180, sq = x => x * x, cand = [];
+  // travel = 몸이 손 위를 지나갈 쪽(꼭대기 올라서기 — 윗면 안쪽): 어깨가 손 위 30~35cm에서 그쪽으로 15·30cm 간 자리도 본다
+  if (travel) shs.push([W0.clone().add(V(0, 0.35, 0)).addScaledVector(travel, 0.15), 1], [W0.clone().add(V(0, 0.30, 0)).addScaledVector(travel, 0.30), 1]);
   const oPts = o && o.st === 'hold' && o.grip && o.grip.distanceTo(h.grip) < 0.40 ? (o.palmGeo && o.palmGeo.ok && o.palmGeo.f && o.palmS > 0.02 ? [0.03, 0.07, 0.11, 0.15].map(d => o.palmGeo.P2.clone().addScaledVector(o.palmGeo.f, d)) : [o.grip.clone(), o.w.clone()]) : [];
   for (const sg of [1, -1]) for (const th of [-30, 0, 20, 40, 90]) { if (th === 90 && sg < 0) continue; const f = t.clone().multiplyScalar(sg * Math.cos(th * deg1)).addScaledVector(n, -Math.sin(th * deg1)).normalize(), A = (h.i ? f.clone().cross(N) : N.clone().cross(f)).normalize();
     // 팔뚝이 오는 쪽: 어깨–손목 거리로 팔꿈치가 놓일 수 있는 원(팔꿈치 고르기 heldPole이 이 원에서 손목을 보고 고른다)에서 손목 값이 가장 작은 곳(팔꿈치가 어깨보다 10cm 넘게 높은 곳은 뺀다)
@@ -2755,7 +2761,7 @@ function poseArm(S, s, sh, target, yaw, sx, grip, held = !!grip, anchor = null, 
   return ik;
 }
 export function poseClimb(S) {
-  if (S.climb.act) { poseAct(S); return; }
+  if (S.climb.act) { poseAct(S, S.rig, ACT_API); return; }
   const K = S.climb, b = S.body, B = S.rig.bones, T = K.T || torso(b, K), root = S.rig.root;
   root.position.set(b.pos.x, 0, b.pos.z); root.rotation.set(0, 0, 0); root.updateMatrixWorld(true);
   B.hips.position.set(T.hip.x - b.pos.x, T.hip.y, T.hip.z - b.pos.z); B.hips.quaternion.copy(T.tq.hips);
