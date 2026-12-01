@@ -1181,7 +1181,9 @@ function palmClear(h, s) { if (globalThis.OLDPALMCLEAR) return 1; const G = h.pa
   return clamp((best - 14) / 76, 0, 1); }
 export function palmHandDir(h, fd0) { const G = h.palmGeo, s = h.palmS || 0, k1 = clamp(s / Math.max(G.sA, 1e-6), 0, 1), m1 = Math.min(mj(k1), palmClear(h, s)), fd = fd0.clone().applyAxisAngle(G.t, -CL.PALM_PITCH * m1); let k = 0;
   if (G.f && s > G.sA) { k = mj(clamp((s - G.sA) / Math.max(1 - G.sA, 1e-6), 0, 1)); fd.lerp(G.f, k).normalize(); } return { fd, k, k1, m1 }; }
-function palmReset(h) { if (h.palmGeo && h.palmS > 0) { h.goal.copy(h.palmGeo.G0); h.w.copy(h.goal); } h.palmS = 0; h.goalG = null; h.palmOn = false; h.palmWhy = ''; }
+// 떠난 손(놓음·뻗기 — st ≠ hold)은 손목 자리·목표를 건드리지 않는다: 같은 걸음에 들어온 뻗기 명령의 목표를 잡던 자리로 덮어써 손바닥으로 누르던 손이 떠나자마자 "팔이 몸통을 지나감"으로 거부되고 빈손이 됐다
+//   (짧은 구간 길 b, 손바닥 누르기 켬 — 떠나는 손이 누르던 자리에서 13cm 아래 잡던 자리로 한 걸음에 옮겨짐). OLDPALMLEAVE = 전처럼
+function palmReset(h) { if (h.palmGeo && h.palmS > 0 && (h.st === 'hold' || globalThis.OLDPALMLEAVE)) { h.goal.copy(h.palmGeo.G0); h.w.copy(h.goal); } h.palmS = 0; h.goalG = null; h.palmOn = false; h.palmWhy = ''; }
 // 걸음마다(누르는 힘을 풀기 전): 잡은 손마다 길의 몫 palmS를 정해 손목 자리(h.goal)를 그 길 위에 둔다.
 //   목표 = max(손바닥 누르기(palmPress — 어깨 높이·디딘 발·손바닥 자리), 몸 자리(frameRoom — 손목이 몸에 들지 않는 첫 몫, 첫 토막까지)). 늘리는 것은 PALM_V까지, 팔이 닿을 때만.
 //   손바닥 누르기로 늘리는 것은 누르려는 움직임(W·오름)이 있고 다른 손이 옮기는 중이 아닐 때만 — 몸 자리로 늘리는 것은 몸이 손으로 다가온 것이라 기다리지 않는다
@@ -1196,6 +1198,8 @@ function palmTick(S, inp, planted, dt) { const K = S.climb, Tn = K.T, b = S.body
     if (pOn) { if (!h.palmOn && G.ok && stable && dy > CL.PALM_LO) h.palmOn = true; else if (h.palmOn && (!stable || dy < CL.PALM_LO - CL.PALM_HYS)) h.palmOn = false; } else h.palmOn = false;
     const tP = h.palmOn ? mj(clamp((dy - CL.PALM_LO) / (CL.PALM_HI - CL.PALM_LO), 0, 1)) : 0, tR = rOn ? roomU(S, h.i, G.G0, G.Pm) * G.sA : 0, tgt = Math.max(tP, tR), s0 = h.palmS || 0;
     let s1 = s0 + clamp(tgt - s0, -CL.PALM_V * dt, CL.PALM_V * dt), why = ''; h.palmTgt = tP;
+    // 뻗기 전 검사가 손 명령을 붙잡고 있는 동안(planWait)은 두 손의 몫을 멈춘다 — 잡은 손목이 길을 따라 움직이면 검사의 답이 늘 낡아 "자세 확인이 끝나지 않아 취소됨"(짧은 구간, 손바닥 누르기·접촉 틀). OLDPALMPLAN = 전처럼
+    if (!globalThis.OLDPALMPLAN && K.hands.some(x => x.planWait)) s1 = s0;
     if (s1 > s0) { const byPalm = tP > tR + 1e-6 && s1 > tR;
       if (byPalm && !want) why = '누르려는 움직임 없음'; else if (byPalm && K.palmLock != null && K.palmLock !== h.i) why = '다른 손이 옮기는 중'; else if (palmPath(h, s1).distanceTo(Tn.sh[h.i]) > CL.ARM - 0.005) why = '팔이 닿지 않음';
       if (why) s1 = byPalm ? Math.max(s0, Math.min(s1, tR)) : s0; else if (byPalm) K.palmLock = h.i; }
