@@ -36,6 +36,7 @@ export function runTop(o = {}) {
   const step = (k, inp = {}, cmd = []) => { for (let i = 0; i < k; i++) { const x = { mx: 0, mz: 0, cxSign: 1, ...(look ? { look } : {}), ...inp, cmd: i ? [] : cmd }; rec.push(x); sim.step(x); t++;
       for (; nlog < K.log.length; nlog++) { const e = K.log[nlog]; if (!/^(try|bump)$/.test(e.type)) ev.push(`${e.t.toFixed(2)} ${e.type} ${e.name || ''} ${e.why || ''}${e.hold ? '(' + e.hold + ')' : e.box ? '(' + e.box + ')' : ''}`); }
       for (const h of K.hands) if (h.st === 'hold' && h.jamWhy) jamSeen.push(`${h.i ? '오른손' : '왼손'}: ${h.jamWhy}${K.under && K.tick - K.under.t < 3 ? '' : ''}`); if (K.bumpDbg && K.bumpDbg.box && !jamSeen.includes('부딪힘: ' + K.bumpDbg.part + ' ↔ ' + K.bumpDbg.box)) jamSeen.push('부딪힘: ' + K.bumpDbg.part + ' ↔ ' + K.bumpDbg.box);
+      if (globalThis.TOPHOOK) globalThis.TOPHOOK(sim, rig, t, T);
       if (o.tr && t % Math.round(o.tr * 120) === 0) tl.push(snap()); } };
   const legs = []; if (o.leg) globalThis.LEGDBG = d => { const D = 180 / Math.PI, r1 = x => +(x * D).toFixed(0), v = d.ank.clone().sub(d.hj), kn = d.knee.clone().sub(d.hj); legs.push(`${(t / 120).toFixed(2)} ${d.sx > 0 ? '왼' : '오른'} 넘음 ${r1(d.r)}° | 골반틀 넓적 ${r1(d.P.hip)} 선 ${r1(d.P.line)} 정강이 ${r1(d.P.shin)} 비틀림 ${r1(d.P.tw)} (넓적다리 el ${r1(d.P.elT)} az ${r1(d.P.azT)} · 선 el ${r1(d.P.elL)} az ${r1(d.P.azL)}) | 곧은틀 넓적 ${r1(d.Y.hip)} 선 ${r1(d.Y.line)} 비틀림 ${r1(d.Y.tw)} (el ${r1(d.Y.elT)} az ${r1(d.Y.azT)}) | 발목−고관절 위 ${f2(v.y)} 거리 ${f2(v.length())} 무릎 위 ${f2(kn.y)}`); };
   const jamSeen = [];
