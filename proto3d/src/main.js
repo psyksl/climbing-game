@@ -16,7 +16,7 @@ import GALLERY from 'gallery-data'; // 동작 보기용 자료(받은 동작 전
 import { poseRaw } from './clipmotion.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.17.6';
+export const VERSION = 'p3d-0.17.7';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 const params = new URLSearchParams(globalThis.P3D_PROFILE || ''); for (const [k, v] of new URLSearchParams(location.search)) params.set(k, v);
@@ -488,7 +488,8 @@ window.__p3 = {
   handDbg: () => ['l', 'r'].map((h, i) => { const o = { fing: sim.fing[i], pron: sim.pron[i], gw: sim.gw[i], palm: sim.climb.act && sim.climb.act.palm ? sim.climb.act.palm[i] : 0, st: sim.climb.hands[i].st }; if (!human) return o; retarget.apply(sim.fing, sim.pron, sim.climb, sim.world, sim.gw);
     const Hb = human.bones[`hand_${h}`], q = Hb.getWorldQuaternion(new THREE.Quaternion()), n = new THREE.Vector3(0, -1, 0).applyQuaternion(human.bindQ[`hand_${h}`].clone().invert()).applyQuaternion(q);
     o.sh = rig.bones[`upperArm.${h.toUpperCase()}`].getWorldPosition(new THREE.Vector3()).toArray(); o.rw = rig.bones[`hand.${h.toUpperCase()}`].getWorldPosition(new THREE.Vector3()).toArray(); o.hsh = human.bones[`upperarm_${h}`] ? human.bones[`upperarm_${h}`].getWorldPosition(new THREE.Vector3()).toArray() : null;
-    return { ...o, wrist: Hb.getWorldPosition(new THREE.Vector3()).toArray(), mid: human.bones[`middle_01_${h}`].getWorldPosition(new THREE.Vector3()).toArray(), tip: human.bones[`middle_03_${h}`].getWorldPosition(new THREE.Vector3()).toArray(), n: n.toArray() }; }),
+    const fq = {}; for (const f of ['index', 'middle', 'ring', 'pinky', 'thumb']) for (let j = 1; j <= 3; j++) { const n = `${f}_0${j}_${h}`; fq[n] = human.bones[n].quaternion.toArray(); }
+    return { ...o, fq, hp: retarget.info && retarget.info.hp ? retarget.info.hp[h] : null, wrist: Hb.getWorldPosition(new THREE.Vector3()).toArray(), mid: human.bones[`middle_01_${h}`].getWorldPosition(new THREE.Vector3()).toArray(), tip: human.bones[`middle_03_${h}`].getWorldPosition(new THREE.Vector3()).toArray(), n: n.toArray() }; }),
   setOverride: v => { override = v; }, setBanner: t => { banner.textContent = t; banner.style.display = t ? 'block' : 'none'; }, reset: o => { reset(o); fresh = true; }, pause: v => { paused = v; },
   // n걸음 진행하고 매 걸음 자세를 적용한다. 돌려주는 값: 뼈 회전의 한 걸음 최대 변화(도)와 엉덩이 높이 변화
   run(n, inp) {

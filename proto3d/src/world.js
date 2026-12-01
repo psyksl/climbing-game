@@ -112,7 +112,8 @@ export function makeGym(opt = {}) { const COURSES = opt.courses || GYM_COURSES, 
   for (let k = boxes.length - 1; k >= 0; k--) if (boxes[k].kind === 'tmp') boxes.splice(k, 1);
   for (const C of specs) { const F = GYM_FACES[C.face || C.wall === 'left' ? C.face || 'left' : 'main'] || GYM_FACES.main, cs = { ...C, holds: [], footholds: [], frame: F }; courses.push(cs); const nF = V3(...F.n);
     const nStart = C.hands.filter(h => h[3] === 'start').length;
-    C.hands.forEach(([u, y, w, role = 'hand', how], i) => { const nm = role === 'start' ? `${C.name} 시작${nStart > 1 ? i + 1 : ''}` : role === 'top' ? `${C.name} 완등` : `${C.name} ${i + 1}`, [mn, mx] = boxOn(F, C.at + u - w / 2, C.at + u + w / 2, y - 0.07, y, 0, 0.14);
+    // p3d-0.17.7: 코스 손 홀드도 깊이·두께를 적을 수 있다(없으면 전처럼 14cm·7cm — 홀드 다양화 전의 시험용. 물리는 3.5cm보다 얕은 턱을 잡지 않는다)
+    C.hands.forEach(([u, y, w, role = 'hand', how, hd, hth], i) => { const nm = role === 'start' ? `${C.name} 시작${nStart > 1 ? i + 1 : ''}` : role === 'top' ? `${C.name} 완등` : `${C.name} ${i + 1}`, [mn, mx] = boxOn(F, C.at + u - w / 2, C.at + u + w / 2, y - (hth || 0.07), y, 0, hd || 0.14);
       cs.holds.push(B(nm, mn.toArray(), mx.toArray(), 'ledge', { course: C.id, role, seq: i, color: C.color, jump: how === 'jump', face: nF, tilt: F.tilt || 0 })); });
     C.feet.forEach(([u, y, w], i) => { const [mn, mx] = boxOn(F, C.at + u - w / 2, C.at + u + w / 2, y - 0.05, y, 0, 0.14); cs.footholds.push(B(`${C.name} 발${i + 1}`, mn.toArray(), mx.toArray(), 'foothold', { course: C.id, role: 'foot', seq: i, color: C.color, face: nF })); }); }
   // 코스에 속하지 않은 홀드(실제 암장처럼 벽에 홀드가 빼곡하게 — 색은 여러 가지, 어느 코스의 규칙에도 들지 않는다. 잡을 수는 있다): 면마다 1㎡에 약 1.6개, 코스 홀드·볼륨과 15cm 넘게 떨어진 자리만. 코스 홀드보다 얕게(5~8cm) — 팔·손이 지나는 길을 덜 막게(실제 홀드는 팔이 넘어가는 둥근 혹이다).
@@ -144,7 +145,7 @@ export function makeGym(opt = {}) { const COURSES = opt.courses || GYM_COURSES, 
 //   같은 엔진·같은 한계다: 면은 x축이나 z축에 나란하고, 기운 면은 계단 조각의 근사, 홀드는 윗모서리를 잡는 막대와 발판. 자료의 잘못(없는 면·면 밖의 홀드·겹침)은 tools/gym_check.mjs가 먼저 본다
 export function makeGymData(D) { const deg = Math.PI / 180;
   const faces = Object.fromEntries(Object.entries(D.면).map(([k, f]) => [k, { o: f.원점, t: f.오른쪽, n: f.바깥, u: f.가로범위, h: f.높이, ...(f.기울기_도 ? { tilt: f.기울기_도, step: f.조각높이 || 0.15 } : {}) }]));
-  const courses = (D.코스 || []).map(C => ({ id: C.id, name: C.이름, grade: C.난이도 || '', color: C.색, face: C.면, at: C.기준가로 || 0, hands: C.손홀드.map(h => [h.가로, h.윗면높이, h.폭, h.역할 || 'hand', h.방법]), feet: (C.발판 || []).map(f => [f.가로, f.윗면높이, f.폭]) }));
+  const courses = (D.코스 || []).map(C => ({ id: C.id, name: C.이름, grade: C.난이도 || '', color: C.색, face: C.면, at: C.기준가로 || 0, hands: C.손홀드.map(h => [h.가로, h.윗면높이, h.폭, h.역할 || 'hand', h.방법, h.깊이, h.두께]), feet: (C.발판 || []).map(f => [f.가로, f.윗면높이, f.폭]) }));
   const press = (D.따로선것 || []).find(q => q.조각 === 'press' && (q.종류 || 'block') === 'block');
   return makeGym({ faces, courses, walls: D.벽.map(w => ({ name: w.이름, min: w.최소, max: w.최대 })), volumes: (D.볼륨 || []).map(v => [v.면, v.가로, v.아래높이, v.폭, v.높이, v.깊이, v.색]),
     freeHolds: (D.코스밖홀드 || []).map(h => ({ f: h.면, u: h.가로, y: h.윗면높이, w: h.폭, th: h.두께 || 0.07, d: h.깊이 || 0.06, color: h.색 })),

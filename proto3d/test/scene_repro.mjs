@@ -3,7 +3,7 @@
 // 명령으로 만들어 그 상태에 들어가게 한 것이다(0.17.2 영상에는 입력 기록이 없다).
 //   c37 = 0.17.2 영상 C 00:37.4–42.2(한 칸 옆): 두 손·두 발로 시작 → 왼손을 낮은 왼쪽 턱(약 1m)으로 떼어 보냄 · 오른발을 오른쪽 발판으로 · 오른손 놓음 → 4초 → 왼손을 시작 홀드로 떼어 보냄 → 2초
 //   a05 = 0.17.2 영상 A 00:04.2–09.4(첫발 꼭대기): 시험 발판에서 벽 윗모서리를 두 손으로 잡고 두 발을 아래 홀드에 → 발판을 치움 → 왼발을 한 단 위로 → W를 누른 채(받은 동작 올라서기)
-// 사용: BUILD=빌드.html WALL=벽.json SCN=c37|a05 OUT=폴더 [EVERY=0.1] [VIEW='off:dist:pitch'] node test/scene_repro.mjs
+// 사용: BUILD=빌드.html WALL=벽.json SCN=c37|a05 OUT=폴더 [EVERY=0.1] [VIEW='off:dist:pitch'] [HANDCAM=L|R] node test/scene_repro.mjs
 import fs from 'fs'; import path from 'path'; import { createRequire } from 'module'; import { pathToFileURL, fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url), { chromium } = require('playwright'), E = process.env;
 const { makeGymData } = await import(pathToFileURL(path.join(HERE, '../src/world.js')).href), world = makeGymData(JSON.parse(fs.readFileSync(E.WALL, 'utf8'))), SCN = E.SCN || 'c37', OUT = E.OUT, EVERY = Math.round(+(E.EVERY || 0.1) * 120);
@@ -21,7 +21,8 @@ const rows = []; let T = 0;
 const tick = async (n, inp = {}) => { const r = await P(([n, inp]) => { const out = []; for (let i = 0; i < n; i++) { __p3.run(1, { mx: 0, mz: 0, cxSign: 1, ...inp, cmd: [] }); out.push(window.__m()); } return out; }, [n, inp]); for (const x of r) rows.push({ t: +(T += 1 / 120).toFixed(3), ...x }); return r[r.length - 1]; };
 const cmd = c => P(c => __p3.cmd(c), c);
 const V = E.VIEW ? E.VIEW.split(':').map(Number) : SCN === 'a05' ? [1.571, 2.0, 0.12] : [3.4, 3.2, 0.22];
-let shotN = 0; const shot = async (at) => { await P(([v, at]) => { const B = __p3.body().pos; __p3.shot({ off: v[0], dist: v[1], pitch: v[2], at: at || [B[0], B[1] + 0.9, B[2]] }); }, [V, at || null]); await pg.screenshot({ path: path.join(OUT, `f_${String(shotN++).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 80 }); };
+// HANDCAM=L|R(p3d-0.17.7): 그 손을 가까이 따라가며 찍는다(VIEW의 dist를 짧게 — 예 VIEW=1.571:0.4:0.3). 칸마다 그 손의 손바닥 짚기 무게(act.palm)를 적는다
+const handRows = []; let shotN = 0; const shot = async (at) => { if (E.HANDCAM) handRows.push({ t: T, f: shotN, ...(await P(i => { const o = __p3.handDbg()[i]; return { palm: o.palm, st: o.st, n: o.n, fing: o.fing, gw: o.gw, hp: o.hp && { wF: o.hp.wF, wP: o.hp.wP, kind: o.hp.kind, tilt: o.hp.tilt, palmTilt: o.hp.palmTilt, palmK: o.hp.palmK, palmWhy: o.hp.palmWhy, palmFit: o.hp.palm } }; }, E.HANDCAM === 'L' ? 0 : 1)) }); await P(([v, at, hc]) => { const B = __p3.body().pos, H = hc ? __p3.bonesWorld()[`hand.${hc}`] : null; __p3.shot({ off: v[0], dist: v[1], pitch: v[2], at: H ? [H[0], H[1] + 0.04, H[2]] : at || [B[0], B[1] + 0.9, B[2]] }); }, [V, at || null, E.HANDCAM || null]); await pg.screenshot({ path: path.join(OUT, `f_${String(shotN++).padStart(4, '0')}.jpg`), type: 'jpeg', quality: 80 }); };
 const ver = await P(() => __p3.VERSION), front = bx => [(bx.min.x + bx.max.x) / 2, bx.max.y - 0.012, bx.max.z];
 let rec = async (sec, inp, at) => { const n = Math.round(sec * 120); for (let k = 0; k < n; k += EVERY) { await tick(Math.min(EVERY, n - k), inp); await shot(at); } };
 let mark = {};
@@ -57,7 +58,7 @@ if (SCN === 'c37') {
   mark.W = T; await rec(6.0, { cy: 1 }, [x0, lip - 0.1, z]);
 }
 const log = (await P(() => __p3.climbLog())).filter(e => !/^(try|bump|plan|guard|blk)$/.test(e.type)).map(e => `${(+e.t).toFixed(2)} ${e.type}${e.limb ? ' ' + e.limb + (e.i ?? '') : ''} ${e.name || ''} ${e.why || ''}`.trim());
-fs.writeFileSync(path.join(OUT, 'rows.json'), JSON.stringify({ ver, scn: SCN, mark, rows, log, errs }));
+fs.writeFileSync(path.join(OUT, 'rows.json'), JSON.stringify({ ver, scn: SCN, mark, rows, log, errs, handRows }));
 if (E.LOG) console.log(log.join('\n'));
 const f2 = v => (+v).toFixed(2), last = rows[rows.length - 1];
 console.log(`${ver} · ${SCN} · ${JSON.stringify({ ...mark, 시작: undefined })} · 그림 ${shotN}장 · 끝 ${last.on ? '벽' : last.g ? '땅' : '공중'} 손 ${last.h.join('/')} 발 ${last.f.join('/')}${errs.length ? ' · 페이지 오류 ' + errs[0] : ''}`);
