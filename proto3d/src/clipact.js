@@ -17,7 +17,7 @@ import { groundAt } from './world.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0), DOWN = V(0, -1, 0), ZERO = V();
 const sm = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); }, PALM = V(0, -0.08, 0);
-export const ACT = { TB: 0.30, RATE: 1.0, BACK: 1.5, OUT_MAX: 0.32, ATT_D: 0.14, ATT_FADE: 6, PRESS_H: 0.26, PRESS_V: 1.4, PALM_T: 0.022, PALM_IN: 0.07, HAND_L: 0.17, TENT_MAX: 0.14, TOE_MAX: 50 * Math.PI / 180, TOE_T: 0.025, LOW_H: 1.80, R_HIP: 0.11, R_CHEST: 0.12, R_HEAD: 0.115, R_ANK: 0.05, R_TOE: 0.03, R_KNEE: 0.055,
+export const ACT = { TB: 0.30, RATE: 1.0, BACK: 1.5, OUT_MAX: 0.32, ATT_D: 0.14, ATT_FADE: 6, PRESS_H: 0.26, PRESS_V: 1.4, PALM_T: 0.022, PALM_IN: 0.07, HAND_L: 0.17, TENT_MAX: 0.14, TOE_MAX: 25 * Math.PI / 180, TOE_T: 0.025, LOW_H: 1.80, R_HIP: 0.11, R_CHEST: 0.12, R_HEAD: 0.115, R_ANK: 0.05, R_TOE: 0.03, R_KNEE: 0.055,
   TOP: { hang: ['Climbing (10)', 'Climbing (11)'], low: ['Braced Hang To Crouch', 'Braced Hang To Crouch (1)'] },
   // 일어서기: 동작 이름 · 이어 붙일 장면을 찾는 범위(f0~f1) · 끝 장면(선 자세) · 앞 동작의 끝 자세와 섞는 시간 · 동작의 발볼이 바닥에서 뜬 만큼 가운데 게임의 선 자세가 갖는 몫
   //   'Stand' = 손을 짚고 웅크린 자세 → 선 자세(두 발이 제자리, 돌지 않음). 장면 0~8은 거의 가만히 웅크린 구간이라 찾는 범위에서 뺐다(낮은 대에서 0.25초 멈춘 듯 보였다). 먼저 고른 'Standing Up (1)'은 일어서며 한 발을 20cm 뒤로 빼서 모서리 끝에서 뒤꿈치가 벽 밖으로 나갔다. EDGE = 발목이 모서리에서 안쪽으로 있어야 하는 거리
@@ -169,10 +169,11 @@ export function poseAct(S, rig = S.rig) { const K = S.climb, A = K.act, P = A.P,
       const c = [[hi.x - x.min.x, -1, 0, 0], [x.max.x - lo.x, 1, 0, 0], [hi.z - x.min.z, 0, 0, -1], [x.max.z - lo.z, 0, 0, 1], [x.max.y - lo.y, 0, 1, 0], [hi.y - x.min.y, 0, -1, 0]].filter(v => v[0] > 0 && v[1] * A.n.x + v[3] * A.n.z > -0.5).sort((u, v) => u[0] - v[0])[0]; if (!c || c[0] > 0.6) continue; shift(V(c[1], c[2], c[3]).multiplyScalar(c[0])); }
     // p3d-0.17.3 윗면에 닿은 발(뒤따라 올라온 발이 발끝을 세운 채 0.8초 서 있다가 일어설 때 0.1초에 펴졌다 — 사용자 영상 A 7.4~8.4초): 발끝이 윗면 가까이 오면 발볼을 윗면에 놓고,
     //   뒤꿈치를 든 각은 TOE_MAX까지만 두고(발볼을 축으로 발목을 내린다), 발가락은 윗면에 평평하게 굽힌다(발가락 뼈). 무게 = 발끝의 높이(2 → 10cm에서 1 → 0) × 모서리 안쪽 깊이(0 → 4cm). OLDACTTOE = 전처럼
+    //   p3d-0.17.6(GPT 재답변 순서 3, 영상 A 고정 재현 test/scene_repro.mjs SCN=a05): 50°에서는 뒤따르는 발이 발끝으로 선 채 밑창이 비스듬히 보였다 — 25°(그림을 보며 정한 실험값, 35°도 견줌). OLDTOEMAX = 50° · TOEMAXDEG = 비교용 각
     let toeQ = null;
     if (!globalThis.OLDACTTOE) { const Fb = B[`foot.${s}`], fq = Fb.getWorldQuaternion(Q()), fz = V(0, 0, 1).applyQuaternion(fq), fy = V(0, 1, 0).applyQuaternion(fq), tip = pts[2][0], bl = pts[1][0];
       const k0 = clamp(1 - (tip.y - A.lipY - ACT.R_TOE - 0.02) / 0.08, 0, 1) * clamp((face - Math.min(tip.dot(A.n), bl.dot(A.n))) / 0.04, 0, 1), k = k0 * k0 * (3 - 2 * k0), h = fz.clone().multiplyScalar(fy.y).addScaledVector(fy, -fz.y).setY(0);
-      if (k > 0.001 && h.length() > 0.2) { h.normalize(); const th = Math.min(Math.atan2(-fz.y, Math.max(1e-6, fy.y)), ACT.TOE_MAX), fT = h.clone().multiplyScalar(Math.cos(th)).addScaledVector(DOWN, Math.sin(th)), uT = h.clone().multiplyScalar(Math.sin(th)).addScaledVector(DOWN, -Math.cos(th));
+      if (k > 0.001 && h.length() > 0.2) { h.normalize(); const th = Math.min(Math.atan2(-fz.y, Math.max(1e-6, fy.y)), globalThis.TOEMAXDEG ? globalThis.TOEMAXDEG * Math.PI / 180 : globalThis.OLDTOEMAX ? 50 * Math.PI / 180 : ACT.TOE_MAX), fT = h.clone().multiplyScalar(Math.cos(th)).addScaledVector(DOWN, Math.sin(th)), uT = h.clone().multiplyScalar(Math.sin(th)).addScaledVector(DOWN, -Math.cos(th));
         const qf = fq.clone().slerp(Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(uT.clone().cross(fT), uT, fT)), k), bT = tip.clone().addScaledVector(h, -(DIM.toeZ - DIM.ballZ)); bT.y = A.lipY + ACT.TOE_T; const ins = face - bT.dot(A.n); if (ins < 0.03) bT.addScaledVector(A.n, -(0.03 - ins));
         goal.copy(bl.clone().lerp(bT, k).sub(V(...DIM.oToe).applyQuaternion(qf))); setWorldQuat(Fb, qf); moved = true; toeQ = Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 1, 0).cross(h), V(0, 1, 0), h)); toeQ.k = k; } }
     if (globalThis.ACTLEG && rig === S.rig) globalThis.ACTLEG(s, A.f, moved, goal.clone().sub(worldPos(B[`foot.${s}`])), hj.distanceTo(goal));
