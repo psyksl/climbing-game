@@ -176,11 +176,28 @@ export function makeRetarget(ctrl, H) {
       }
       // ④ 손가락
       const c = fing[h === 'l' ? 0 : 1], k = [70, 25, 12].map(x => x * Math.PI / 180), rel = [15, 22, 14].map(x => x * Math.PI / 180), open = [4, 6, 4].map(x => x * Math.PI / 180);
-      const setF = (f, a1, a2, a3) => { [a1, a2, a3].forEach((ang, j) => { const n = `${f}_0${j + 1}_${h}`; H.bones[n].quaternion.copy(H.bindL[n]).multiply(Q().setFromAxisAngle(fingerAxis[n], ang)); }); H.bones[`${f}_01_${h}`].updateMatrixWorld(true); };
       const Hd = K ? K.hands[h === 'l' ? 0 : 1] : null, box = Hd && Hd.st === 'hold' && Hd.edge ? Hd.edge.box : null;
+      const setF = (f, a1, a2, a3) => { [a1, a2, a3].forEach((ang, j) => { const n = `${f}_0${j + 1}_${h}`; H.bones[n].quaternion.copy(H.bindL[n]).multiply(Q().setFromAxisAngle(fingerAxis[n], ang)); }); H.bones[`${f}_01_${h}`].updateMatrixWorld(true); };
       for (const f of [...FINGERS, 'thumb']) {
         const ang = j => (c >= 0.3 ? rel[j] + (k[j] - rel[j]) * (c - 0.3) / 0.7 : open[j] + (rel[j] - open[j]) * c / 0.3) * (f === 'thumb' ? 0.5 : 1);
         if (!world) { setF(f, ang(0), ang(1), ang(2)); continue; }
+        // 잡은 손의 엄지(p3d-0.17.7, 사용자 "손가락 모양 이상함" — 주먹에서 엄지만 곧게 손 밖으로 뻗어 높은 턱에서는 위로, 낮은 턱에서는 아래로 솟았다):
+        //   쉬는 자세의 엄지는 손가락 쪽으로 뻗으며 손바닥 쪽과 옆으로 45° 벌어져 있어(잰 것) 굽힘만으로는 손 밖에 남는다. 엄지 뿌리를 굽힌 검지 가운데 마디의 바깥(손바닥 가운데에서 1.2cm 밖)으로 겨누고,
+        //   남는 길이만큼 둘째·끝마디를 굽힌다(5°마다, 두 번 다시 겨눔). 턱·벽에 들면 옛 길로. 잡는 무게(gw)로 섞는다. OLDTHUMB = 전처럼
+        if (box && f === 'thumb' && world && !globalThis.OLDTHUMB) {
+          const T1 = H.bones[`thumb_01_${h}`], nb = world.boxes.filter(bx => bx.kind !== 'floor' && inBox(wp(H.bones[`hand_${h}`]), bx, 0.30) > 0);
+          const mid = wp(H.bones[`index_02_${h}`]).lerp(wp(H.bones[`index_03_${h}`]), 0.5).lerp(wp(H.bones[`middle_02_${h}`]).lerp(wp(H.bones[`middle_03_${h}`]), 0.5), 0.35), pc = wp(H.bones[`middle_01_${h}`]).lerp(wp(H.bones[`hand_${h}`]), 0.5), tgt = mid.clone().addScaledVector(mid.clone().sub(pc).normalize(), 0.012);
+          const aim = () => { T1.updateMatrixWorld(true); const b0 = wp(T1), tip = wp(H.bones[`thumb_04_leaf_${h}`]), d0 = tip.sub(b0).normalize(), d1 = tgt.clone().sub(b0).normalize(); setWorld(T1, Q().setFromUnitVectors(d0, d1).multiply(wq(T1))); T1.updateMatrixWorld(true); };
+          const curl = c => { for (const [b, k] of [['thumb_02', 1], ['thumb_03', 0.7]]) { const n = `${b}_${h}`; H.bones[n].quaternion.copy(H.bindL[n]).multiply(Q().setFromAxisAngle(fingerAxis[n], c * k)); } };
+          const wG = gwv ? gwv[h === 'l' ? 0 : 1] : THREE.MathUtils.clamp((c - 0.3) / 0.7, 0, 1), q0 = T1.quaternion.clone();
+          setF(f, ang(0), ang(1), ang(2)); const qa = T1.quaternion.clone(), qb2 = H.bones[`thumb_02_${h}`].quaternion.clone(), qb3 = H.bones[`thumb_03_${h}`].quaternion.clone();
+          let bC = 0, bD = 9; for (let a = 0; a <= 90; a += 5) { T1.quaternion.copy(qa); curl(a * Math.PI / 180); aim(); aim(); const dd = wp(H.bones[`thumb_04_leaf_${h}`]).distanceTo(tgt); if (dd < bD) { bD = dd; bC = a; } }
+          T1.quaternion.copy(qa); curl(bC * Math.PI / 180); aim(); aim();
+          const pts = ['thumb_02', 'thumb_03', 'thumb_04_leaf'].map(k => wp(H.bones[`${k}_${h}`])), pen = Math.max(0, ...pts.flatMap(p => nb.map(bx => inBox(p, bx, FINGER_R))));
+          if (pen > 0.004) { T1.quaternion.copy(qa); H.bones[`thumb_02_${h}`].quaternion.copy(qb2); H.bones[`thumb_03_${h}`].quaternion.copy(qb3); T1.updateMatrixWorld(true); }
+          else if (wG < 1) { T1.quaternion.copy(qa.clone().slerp(T1.quaternion, wG)); H.bones[`thumb_02_${h}`].quaternion.copy(qb2.clone().slerp(H.bones[`thumb_02_${h}`].quaternion, wG)); H.bones[`thumb_03_${h}`].quaternion.copy(qb3.clone().slerp(H.bones[`thumb_03_${h}`].quaternion, wG)); T1.updateMatrixWorld(true); }
+          if (globalThis.THUMBDBG) globalThis.THUMBDBG.push({ h, d: bD, c: bC, pen, wG });
+          continue; }
         if (!box || f === 'thumb') { // 엄지는 잡은 손에서도 이 길(정한 굽힘에 가깝게, 들면 덜 드는 쪽) // 놓인·뻗는 손(p3d-0.10.1): 새 몸의 손이 제어 뼈대보다 6cm 길어 손가락이 벽에 들었다(9.9cm) → 정한 굽힘에서 들면 덜 드는 굽힘 가운데 정한 값에 가장 가까운 것
           setF(f, ang(0), ang(1), ang(2)); const hw0 = wp(H.bones[`hand_${h}`]), nb = world.boxes.filter(bx => bx.kind !== 'floor' && inBox(hw0, bx, 0.30) > 0); if (!nb.length) continue;
           const pts = () => [`${f}_02_${h}`, `${f}_03_${h}`, `${f}_04_leaf_${h}`].map(nm => wp(H.bones[nm])).concat(DIM.grip && f === 'thumb' ? [wp(H.bones[`${f}_01_${h}`]).lerp(wp(H.bones[`${f}_02_${h}`]), 0.5)] : []); // p3d-0.10.2: 엄지는 뿌리 마디(01) 가운데도 본다 — 잡은 손의 엄지 뿌리가 턱 앞면에 11mm 들었다(grip_check)
