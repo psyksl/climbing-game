@@ -1103,7 +1103,9 @@ const topOn = S => optEffect(S.opt).top && fbOn(S.climb) && DIM.boxCollide;
 const topClipOn = S => optEffect(S.opt).topc && !!(S.acts && S.acts.clips) && fbOn(S.climb) && DIM.boxCollide;
 // 받은 동작으로 올라설 때 짚는 손의 손가락 쪽(p3d-0.17.8, GPT G4 "홀드 누르기와 같은 손바닥 접촉 계산 · 면 방향과 몸의 진행 방향에 맞춰"): 홀드 누르기와 같은 고르기(palmChoose)에 몸이 손 위·윗면 안쪽으로 지나가는 어깨 자리를 더해 본다.
 //   짚기 시작에 한 번 정한다(짚은 손은 돌지 않는다). palmPress 켬에서만 — 끔·OLDPALMACT = 옛 방식(받은 동작의 손가락 쪽, 거의 서 있으면 벽 안쪽 + 옆 0.35)
-function actPalmDir(S, e, tp, n, box) { if (!optEffect(S.opt).palmp || globalThis.OLDPALMACT || !S.climb.T) return null; const nn = n.clone().setY(0).normalize(), t = UP.clone().cross(nn).normalize(), c = palmChoose(S, { i: e, grip: tp.clone(), n: nn, edge: { box } }, nn, t, 1, tp.clone(), nn.clone().negate());
+//   p3d-0.17.8 끝에서 뺌(견주기 스위치 PALMACTDIR=1로만): 꼭대기(받은 동작 a05 장면)에서 오른손 손목 폄(손가락–아래팔)은 133 → 119°로 줄었지만 옆 꺾임이 59 → 77°로 커지고 3.1초에 손이 뒤집혔다(비틀림 −59 → +75°) —
+//   팔꿈치는 받은 동작이 정해 이 고르기가 어림한 팔꿈치 원과 다르다. 꼭대기의 손은 0.17.7 그대로
+function actPalmDir(S, e, tp, n, box) { if (!optEffect(S.opt).palmp || !globalThis.PALMACTDIR || globalThis.OLDPALMACT || !S.climb.T) return null; const nn = n.clone().setY(0).normalize(), t = UP.clone().cross(nn).normalize(), c = palmChoose(S, { i: e, grip: tp.clone(), n: nn, edge: { box } }, nn, t, 1, tp.clone(), nn.clone().negate());
   note(S, 'palm', 'hand', e, '짚는 손가락 쪽(꼭대기)', { th: c.th, sg: c.sg, cost: c.cost }); return c.f; }
 const ACT_API = { note: (...a) => note(...a), releaseHand: (...a) => releaseHand(...a), liftFoot: (...a) => liftFoot(...a), exit: (...a) => exit(...a), palmDir: (...a) => actPalmDir(...a) };
 // 올라설 수 있는 윗면의 모서리인가: 얇은 턱·발판·기운 면의 계단 조각이 아니고, 윗면이 모서리에서 안쪽으로 MT_DEPTH 넘게 이어지며, 잡은 자리 둘레의 윗면 위(MT_HEAD까지)에 다른 상자가 없다
