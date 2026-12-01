@@ -68,7 +68,7 @@ export const CL = {
   //   PALM_V = 그 길(0 → 1)을 초당 · PALM_UP = 누르는 손목의 윗면 위 높이(손바닥 겉이 뼈 축에서 3cm — 메시에서 잰 값) · PALM_DW = 모서리에서 안쪽으로(손바닥 폭 ±4cm가 윗면에 들게) · PALM_MIN = 손바닥을 놓을 윗면의 가장 얕은 깊이 · PALM_PM = 모서리를 비켜 가는 경유점(앞면 밖) · PALM_WRIST = 누르는 손의 손목 한계(팔꿈치 고르기 — 팔굽혀펴기의 90°에 가까운 값). 모두 실험값
   PALM_LO: -0.10, PALM_HI: 0.25, PALM_HYS: 0.03, PALM_V: 1.2, PALM_UP: 0.03, PALM_DW: 0.045, PALM_MIN: 0.06, PALM_PM: 0.04, PALM_WRIST: 95 * deg,
   // FR_TOL = 접촉 틀의 몸 자리(frameRoom): 손목 공(팔뚝 끝 반지름)이 제 몸(머리·가슴·골반)에 이만큼까지 든 자리는 그대로 쓴다. 0 = 들지 않는 자리(1.5cm로 두었더니 가슴 앞면에 1.4cm 든 다시 디디기 시작 홀드의 왼손이 끝내 못 갔다 — 옛 손목 자리는 첫발에서 2.0cm 들었지만 가슴 상자 위 모서리라 비켜 갔다). 실험값
-  FR_TOL: 0, PALM_PITCH: 76 * deg,
+  FR_TOL: 0, PALM_PITCH: 76 * deg, PALM_CLR: 0.002,
   // p3d-0.17.8 얕고 좁은 턱(GPT P3): NARROW_MIN = 앞 모서리(홀드가 보는 쪽)가 이보다 짧으면 잡지 않는다(손가락 둘 — 12cm 대신, 옆 모서리는 그대로 12cm) · SHALLOW_MIN = 손끝이 얹히는 윗면 깊이가 이보다 얕으면 잡지 않는다. 실험값
   NARROW_MIN: 0.035, SHALLOW_MIN: 0.006, NARROW_TWO: 0.07, FING_HALF: 0.0095, // NARROW_TWO·FING_HALF = 이보다 짧은 앞 모서리는 손가락 둘이 가운데에 오게 손을 옮긴다(손가락 사이 1.9cm의 절반 — 마네킹에서 잰 값의 어림) // PALM_PITCH = 첫 토막 끝(경유점)에서 손이 모서리 둘레로 넘어간 각(잡는 손의 세움 14°에서 손바닥이 아래를 볼 때까지)
 };
@@ -1170,8 +1170,15 @@ function palmGeo(S, h) { const Wd = S.worldAll || S.world, { n, t, D } = palmFra
 function palmPath(h, s) { const G = h.palmGeo, u = clamp(s, 0, 1) * (G.L1 + G.L2); return u <= G.L1 ? G.G0.clone().lerp(G.Pm, G.L1 > 1e-6 ? u / G.L1 : 1) : G.Pm.clone().lerp(G.P2, G.L2 > 1e-6 ? (u - G.L1) / G.L2 : 1); }
 // 길의 몫 s에서 손의 방향(손목 → 손가락 쪽): 첫 토막은 잡는 손의 방향을 모서리 축 둘레로 PALM_PITCH × (s/sA)만큼 넘기고, 둘째 토막은 고른 손가락 쪽(f)으로 돌린다. k = 손바닥 누르기의 몫(손목 한계를 섞는 데)
 //   그림(human.js)도 같은 몫·같은 축으로 손을 돌린다
-export function palmHandDir(h, fd0) { const G = h.palmGeo, s = h.palmS || 0, k1 = clamp(s / Math.max(G.sA, 1e-6), 0, 1), fd = fd0.clone().applyAxisAngle(G.t, -CL.PALM_PITCH * mj(k1)); let k = 0;
-  if (G.f && s > G.sA) { k = mj(clamp((s - G.sA) / Math.max(1 - G.sA, 1e-6), 0, 1)); fd.lerp(G.f, k).normalize(); } return { fd, k, k1 }; }
+// p3d-0.17.8: 첫 토막에서 손을 눕히는 몫의 상한 — 손목(길 위의 자리)이 윗면 위로 올라온 만큼만. 손바닥 겉(손목에서 3cm · 손가락 쪽 3~11.5cm — handfit palmPts와 같은 치수)이
+//   턱(모서리에서 안쪽·윗면 아래)에 PALM_CLR 넘게 들지 않는 가장 큰 넘김 각(세움 14°부터 2°씩). 몸이 멈춰 손목이 윗면 높이에 머물면 손바닥이 아래로 돌아 턱에 19mm 들었다(palm_press 드릴 설정). OLDPALMCLEAR = 몫 그대로
+function palmClear(h, s) { if (globalThis.OLDPALMCLEAR) return 1; const G = h.palmGeo, w = palmPath(h, s), out = w.clone().sub(h.grip).dot(G.n), hg = w.y - h.grip.y; let best = 14;
+  for (let d = 14; d <= 90; d += 2) { const c = Math.cos(d * deg), sn = Math.sin(d * deg); let pen = 0;
+    for (const a of [0.03, 0.06, 0.09, 0.115]) { const nc = out - 0.03 * c - a * sn, yc = hg - 0.03 * sn + a * c; if (nc < 0 && yc < 0) pen = Math.max(pen, Math.min(-nc, -yc)); }
+    if (pen > CL.PALM_CLR) break; best = d; }
+  return clamp((best - 14) / 76, 0, 1); }
+export function palmHandDir(h, fd0) { const G = h.palmGeo, s = h.palmS || 0, k1 = clamp(s / Math.max(G.sA, 1e-6), 0, 1), m1 = Math.min(mj(k1), palmClear(h, s)), fd = fd0.clone().applyAxisAngle(G.t, -CL.PALM_PITCH * m1); let k = 0;
+  if (G.f && s > G.sA) { k = mj(clamp((s - G.sA) / Math.max(1 - G.sA, 1e-6), 0, 1)); fd.lerp(G.f, k).normalize(); } return { fd, k, k1, m1 }; }
 function palmReset(h) { if (h.palmGeo && h.palmS > 0) { h.goal.copy(h.palmGeo.G0); h.w.copy(h.goal); } h.palmS = 0; h.goalG = null; h.palmOn = false; h.palmWhy = ''; }
 // 걸음마다(누르는 힘을 풀기 전): 잡은 손마다 길의 몫 palmS를 정해 손목 자리(h.goal)를 그 길 위에 둔다.
 //   목표 = max(손바닥 누르기(palmPress — 어깨 높이·디딘 발·손바닥 자리), 몸 자리(frameRoom — 손목이 몸에 들지 않는 첫 몫, 첫 토막까지)). 늘리는 것은 PALM_V까지, 팔이 닿을 때만.
@@ -1929,11 +1936,13 @@ function heldPole(S, s, sh, goal, yaw, sx, qC, nG) {
   const Hh = S.climb.hands[s === 'L' ? 0 : 1], same = Hh && Hh.n && Hh.st !== 'free' && Hh.goal && Hh.goal.distanceToSquared(goal) < 4e-4; if (nG === undefined) nG = same ? Hh.n : null;
   const wOn = nG && poseAssistOn(S) && DIM.boxCollide && DIM.grip && DIM.grip.wristMax && !globalThis.OLDWRIST; let wFd = wOn ? gripFrame({ n: nG }).fd : null, wLim = wOn ? (DIM.grip.wristMax + (assistOn(S) ? CL.ASSIST_WRIST : 0) - 8) * deg : 0;
   // p3d-0.17.8: 손바닥으로 누르는 손(palmTick)은 손의 방향 = 고른 손가락 쪽(수평), 손목 한계 = PALM_WRIST — 옮겨 간 몫만큼 섞는다(팔꿈치를 고르는 값이 한 걸음에 바뀌지 않게). 팔꿈치가 손바닥 뒤(손가락 반대쪽)로 가면 손목이 덜 젖혀진다
-  let pK = 0; if (wOn && same && Hh.st === 'hold' && Hh.palmS > 0.001 && Hh.palmGeo) { const P = palmHandDir(Hh, wFd); wFd = P.fd; pK = P.k; wLim += (CL.PALM_WRIST - DIM.grip.wristMax * deg) * P.k; }
+  //   첫 토막(손이 모서리 둘레로 넘어가는 중)도 넘어간 몫(m1)만큼 폄·꺾임을 따로 본다 — 손바닥 쪽은 그 몫만큼 돌린 방향. 둘째 토막에서만 보던 때 첫 토막의 오른손 손목이 척측으로 58~71° 꺾였다(palm_press 드릴 설정). OLDPALMDEV = 둘째 토막만
+  let pK = 0, pD = 0, pN = null; if (wOn && same && Hh.st === 'hold' && Hh.palmS > 0.001 && Hh.palmGeo) { const P = palmHandDir(Hh, wFd); wFd = P.fd; pK = P.k; wLim += (CL.PALM_WRIST - DIM.grip.wristMax * deg) * P.k;
+    pD = globalThis.OLDPALMDEV ? pK : Math.max(pK, P.m1); pN = V(0, -1, 0).applyAxisAngle(Hh.palmGeo.t, CL.PALM_PITCH * (1 - P.m1)); }
   //   손바닥으로 누르는 손(pK > 0)은 손목의 폄(85°)과 좌우 꺾임(요측 20° · 척측 30°)을 따로 본다 — 한 각(손가락 쪽과 팔뚝 사이)만 보면 팔꿈치가 손의 옆에 와도 값이 거의 없어 손목이 척측으로 46~60° 꺾였다(첫발 시작 홀드, 왼손)
   const wr = ik => { if (!wOn) return 0; const fa = ik.end.clone().sub(ik.mid).normalize(); let c = WRIST_W * Math.max(0, fa.angleTo(wFd) - wLim);
-    if (pK > 0) { const e = fa.clone().negate(), N = V(0, -1, 0), A = (s === 'R' ? wFd.clone().cross(N) : N.clone().cross(wFd)).normalize(), ext = Math.atan2(e.y, -e.dot(wFd)), rad = Math.asin(clamp(e.dot(A), -1, 1));
-      c = c * (1 - pK) + pK * WRIST_W * (Math.max(0, ext - 85 * deg) + Math.max(0, rad - 20 * deg) + Math.max(0, -rad - 30 * deg)); } return c; };
+    if (pD > 0) { const e = fa.clone().negate(), N = globalThis.OLDPALMDEV ? V(0, -1, 0) : pN, A = (s === 'R' ? wFd.clone().cross(N) : N.clone().cross(wFd)).normalize(), ext = Math.atan2(-e.dot(N), -e.dot(wFd)), rad = Math.asin(clamp(e.dot(A), -1, 1));
+      c = c * (1 - pD) + pD * WRIST_W * (Math.max(0, ext - 85 * deg) + Math.max(0, rad - 20 * deg) + Math.max(0, -rad - 30 * deg)); } return c; };
   const base = armIK(S.world, sh, goal, yaw, sx, qC), B = selfShapes(S, s === 'L' ? 0 : 1), XA = globalThis.NOYIELD ? 0 : (globalThis.XA ?? 0.06), s0 = armSelf(B, base.ik, sh, 0, XA);
   // p3d-0.8.6: 잡고 있는 팔은 다른 팔이 6cm 안으로 다가오면 팔꿈치를 돌려 미리 자리를 내 준다(뻗는 팔은 겹치기 전에 멈추므로, 겹친 뒤에야 비키면 둘 다 서 버린다)
   // p3d-0.11.4(사용자 영상 0.11.3 v2 29.9초·v3 45초·v4 3초): 당겨 올라가 손이 어깨 위 30cm 안에 오면 기본 후보(바깥·아래)가 팔뚝을 수평으로 눕혀 팔꿈치가 손 높이까지 들렸다(닭 날개, 한 팔이면 머리 위로 접힘).
