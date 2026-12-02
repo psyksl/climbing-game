@@ -4,7 +4,7 @@
 // 숫자(힘·마찰·각도·시간)는 모두 첫 판의 임시값이다. 캡처 통계는 편한 기본 자세에만 쓰고 허용 판정에는 쓰지 않는다.
 import * as THREE from 'three';
 import { DIM, headEll } from './rig.js';
-import { groundAt, pushOut, rayHit } from './world.js';
+import { groundAt, pushOut, rayHit, narrowHold } from './world.js';
 import { PHY } from './controller.js';
 import { aimBone, setWorldQuat, twoBone, worldPos } from './ik.js';
 import { featOf, lookup } from './refpose.js';
@@ -1205,7 +1205,10 @@ function palmTick(S, inp, planted, dt) { const K = S.climb, Tn = K.T, b = S.body
   const pOn = palmOn(S) && !K.mt && !K.act, stable = planted.some(f => f.kind === 'top' && f.box && f.box.kind !== 'floor'), want = (inp && (inp.cy || 0) > 0) || b.vel.y > 0.02;
   // 두 손을 함께 옮기지 않는다(GPT): 손바닥 누르기로 옮기는 손이 있으면 다른 손은 기다린다. 그 손이 목표를 따라잡았거나(2% 안) 0.3초 넘게 멈추면 풀린다
   if (K.palmLock != null) { const L = K.hands[K.palmLock]; if (!L || L.st !== 'hold' || !(L.palmS > 0.02 && L.palmS < 0.98) || (L.palmTgt ?? 0) - L.palmS < 0.02 || K.tick - (L.palmMove ?? -1e9) > 36) K.palmLock = null; }
-  for (const h of K.hands) { const rOn = h.st === 'hold' && !!h.edge && frameRoomFor({ edge: h.edge, n: h.n }) && !K.mt && !K.act;
+  // p3d-0.17.12(GPT 0.17.9 검토 ③ "좌우 어느 손에서도 같은 기준"): 차례를 손의 번호(왼손 먼저)가 아니라 어깨가 잡은 자리 위로 더 올라온 손부터 본다 — 좌우를 뒤집은 재현에서 번호 순서 탓에
+  //   먼저 옮기는 손이 거울상이 아니었다(원래: 손가락으로 누를 왼손 먼저 · 뒤집은 벽: 손바닥으로 넘어갈 왼손 먼저 — 기다리던 오른손의 옆 꺾임 최대 50.2°, 원래의 왼손은 22.8°). OLDPALMORDER = 번호 순서
+  const dyOf = h => (h.st === 'hold' && h.grip ? Tn.sh[h.i].y - h.grip.y : -9), order = globalThis.OLDPALMORDER ? K.hands : [...K.hands].sort((a, c) => dyOf(c) - dyOf(a));
+  for (const h of order) { const rOn = h.st === 'hold' && !!h.edge && frameRoomFor({ edge: h.edge, n: h.n }) && !K.mt && !K.act;
     if (h.st !== 'hold' || !h.edge || !(pOn || rOn)) { if (h.palmS > 0 || h.goalG) palmReset(h); if (h.st !== 'hold') h.palmGeo = null; continue; }
     if (!h.palmGeo || h.palmGeo.tick !== h.grabTick) { const G0 = h.palmGeo; h.palmGeo = palmGeo(S, h); h.palmGeo.tick = h.grabTick; if (!G0) { const Gn = h.palmGeo, d = h.goal.distanceTo(Gn.G0); h.palmS = d > 1e-4 && Gn.L1 > 1e-6 ? clamp(d / Gn.L1, 0, 1) * Gn.sA : 0; } h.goalG = h.palmGeo.G0; }
     const G = h.palmGeo, dy = Tn.sh[h.i].y - h.grip.y;
@@ -1215,8 +1218,11 @@ function palmTick(S, inp, planted, dt) { const K = S.climb, Tn = K.T, b = S.body
     // 뻗기 전 검사가 손 명령을 붙잡고 있는 동안(planWait)은 두 손의 몫을 멈춘다 — 잡은 손목이 길을 따라 움직이면 검사의 답이 늘 낡아 "자세 확인이 끝나지 않아 취소됨"(짧은 구간, 손바닥 누르기·접촉 틀). OLDPALMPLAN = 전처럼
     if (!globalThis.OLDPALMPLAN && K.hands.some(x => x.planWait)) s1 = s0;
     if (s1 > s0) { const byPalm = tP > tR + 1e-6 && s1 > tR;
-      if (byPalm && !want) why = '누르려는 움직임 없음'; else if (byPalm && K.palmLock != null && K.palmLock !== h.i) why = '다른 손이 옮기는 중'; else if (palmPath(h, s1).distanceTo(Tn.sh[h.i]) > CL.ARM - 0.005) why = '팔이 닿지 않음';
-      if (why) s1 = byPalm ? Math.max(s0, Math.min(s1, tR)) : s0; else if (byPalm) K.palmLock = h.i; }
+      // p3d-0.17.12(PALMLOCK1 = 켬, 기본은 전처럼): 기다리는 것은 손바닥으로 넘어가는 둘째 토막(s > sA — 하중을 옮기는 몫)만 — 첫 토막(손목이 모서리 앞·위로 올라와 손가락이 윗면에 얹힘)은 다른 손이 옮기는 중에도 간다.
+      //   기다리는 손은 어깨가 잡은 자리 위 21cm까지 올라온 채 매달린 손 모양으로 남아, 보이는 손의 옆 기움이 0.4~1.1초에 30°를 넘었다(0.8초 67.4° — 아래팔이 손의 세로면에서 벗어난 각. 비틀림의 절반 59°가 손목에 남는다). 첫 토막의 끝에서는 0°
+      const seg2 = !globalThis.PALMLOCK1 || s1 > G.sA + 1e-6, lockW = byPalm && K.palmLock != null && K.palmLock !== h.i;
+      if (byPalm && !want) why = '누르려는 움직임 없음'; else if (lockW && seg2) why = '다른 손이 옮기는 중'; else if (palmPath(h, s1).distanceTo(Tn.sh[h.i]) > CL.ARM - 0.005) why = '팔이 닿지 않음';
+      if (why) s1 = byPalm ? Math.max(s0, Math.min(s1, lockW && !globalThis.PALMLOCK1 ? tR : lockW ? Math.max(tR, G.sA) : tR)) : s0; else if (byPalm && !lockW) K.palmLock = h.i; }
     else if (pOn && !G.ok && dy > CL.PALM_LO && stable) why = G.why;
     // p3d-0.17.9: 고른 손가락 쪽에서도 손목이 한계(폄 85° · 요측 20° · 척측 30° · 아래팔 돌림)를 PALM_CW_MAX 넘게 벗어나면 손바닥까지 넘기지 않는다(G.half) — 길의 첫 토막 끝(손목이 모서리 앞·위, 손가락이 윗면에 얹힘)에서 멈춰 손가락으로 누른다.
     //   시작 홀드 왼손(GPT 0.17.8 검토 5-2): 얕은 홀드에서 어깨가 손보다 32cm 밖·40cm 위 — 손가락을 옆으로 둔 손바닥은 어느 팔꿈치에서도 손목이 옆으로 27~47° 꺾이거나 아래팔이 145° 돌아야 했다. 잡는 동안 한 번 정한다(걸음마다 다시 고르지 않는다). OLDPALMCW = 전처럼 넘김
@@ -1915,9 +1921,18 @@ function collide(S, T) {
   //   (오르는 중간 상태의 높은 발 — 분홍 발3: 한 걸음에 20.3cm · 분홍 3: 14.7cm, 그 걸음에 디디고 있던 다른 발이 "다리가 닿는 범위를 벗어남"). 홀드는 앉는 면이 아니다 — 골반과 홀드의 겹침은 collide가, 디딘 다리의 접힘은 footNeedH가 본다.
   //   옆 높은 발을 켜면 바닥과 볼륨(kind floor·block — 올라설 수 있는 윗면)만 본다. OLDSIDEHIP = 켜도 전처럼
   //   p3d-0.17.0: 꼭대기 올라서기로 방금 올라앉은 윗면(K.mtBox, 0.75초 동안)도 본다 — 넘겨 올라앉은 몸은 이 규칙이 윗면 위에 받친다(옆 높은 발을 켠 채 손 사이 70cm로 벽 꼭대기에서 손을 뗀 뒤 4.5m·12m에서 떨어졌다: 9 가운데 6)
-  { const sideHip = optEffect(S.opt).side && !globalThis.OLDSIDEHIP, g = groundAt(S.world, b.pos.x, b.pos.z, b.pos.y + DIM.hipY, 0, 0.1, sideHip ? x => x.kind === 'floor' || x.kind === 'block' || (x === K.mtBox && K.mtEnd !== undefined && K.tick - K.mtEnd < 90) : null);     // p3d-0.17.3 바닥 받침(OLDFLOORSIT = 전처럼): 바닥(kind floor) 위에서는 22cm가 아니라 FLOOR_SIT까지만 내려간다 — 22cm는 다리가 들어갈 수 없는 높이라 정강이가 바닥에 묻혔고(사용자 영상 C 00:37.8), 그 높이에서는 닿은 발이 디뎌지지도 않았다(LEG_MIN_H 30cm).
+  //   p3d-0.17.12(GPT 0.17.9 검토 ①, OLDHIPSEAT = 전처럼): **좁은 홀드(깊이 20cm 아래의 턱·발판 — narrowHold)는 앉는 면이 아니다.** 잰 것(짧은 구간 d · 접촉 틀 + 손바닥 누르기 · 발 보조 끔 · 늦춤 0·2·6·8):
+  //   두 손으로 매달려 가만히 있는 몸(W 0 · 두 발 뜸 · 세로 속도 0)의 원점이 잡지도 디디지도 않은 홀드 "초록 시작2"(깊이 14cm)의 앞면에서 9.85~10.00cm — 이 규칙의 닿는 범위(10cm)의 경계 — 에 있었고, 엉덩이가 그 윗면보다 5.8~6.4cm 높았다.
+  //   경계 안으로 든 걸음에 몸을 15.6~16.2cm 올렸고, 올라간 엉덩이가 옆 홀드 "초록 발6"의 윗면을 넘어 같은 걸음(또는 2걸음 뒤)에 다시 20.9~21.6cm(0.647 → 0.980m). 그 뒤 두 손이 "당기는 방향이 턱에서 벗어남"으로 풀렸다.
+  //   몸의 기본 자리는 벽에서 24cm이고 홀드는 14cm 나와 있어, 벽에 붙은 좁은 홀드는 언제나 이 경계에 걸쳐 있다(소수 끝자리로 걸렸다 안 걸렸다 한다). 골반 가운데가 그 위에 있을 수 없는 면이다 — 골반과 홀드의 겹침은 위의 부위 충돌이 민다.
+  //   바닥 · 볼륨 · 벽 꼭대기 · 깊이 20cm 넘는 발판·낮은 대(걸어 올라설 수 있는 면 — world.js의 같은 치수) · 방금 올라앉은 윗면(K.mtBox)은 그대로 받친다.
+  { const sideHip = optEffect(S.opt).side && !globalThis.OLDSIDEHIP, mt = x => x === K.mtBox && K.mtEnd !== undefined && K.tick - K.mtEnd < 90, seat = sideHip ? x => x.kind === 'floor' || x.kind === 'block' || mt(x) : globalThis.OLDHIPSEAT ? null : x => !narrowHold(x) || mt(x), g = groundAt(S.world, b.pos.x, b.pos.z, b.pos.y + DIM.hipY, 0, 0.1, seat);     // p3d-0.17.3 바닥 받침(OLDFLOORSIT = 전처럼): 바닥(kind floor) 위에서는 22cm가 아니라 FLOOR_SIT까지만 내려간다 — 22cm는 다리가 들어갈 수 없는 높이라 정강이가 바닥에 묻혔고(사용자 영상 C 00:37.8), 그 높이에서는 닿은 발이 디뎌지지도 않았다(LEG_MIN_H 30cm).
     //   K.floorSit = 이 걸음에 바닥이 몸을 받쳤다(닿은 발을 디디게 하고, 저절로 내려온 몸을 일으키는 데 쓴다)
     const sit = g.box && g.box.kind === 'floor' && !globalThis.OLDFLOORSIT ? CL.FLOOR_SIT : 0.22; K.floorSit = false;
+    // 진단(globalThis.HIPSTAT = [] 일 때만): 바닥이 아닌 상자가 몸을 올린 걸음과, 옛 규칙이면 좁은 홀드가 올렸을 걸음(skip)을 적는다 — 충돌체·보정량·그때의 접촉
+    if (globalThis.HIPSTAT) { const rec = (x, top, st, skip) => { const gap = Math.max(x.min.x - b.pos.x, b.pos.x - x.max.x, x.min.z - b.pos.z, b.pos.z - x.max.z); globalThis.HIPSTAT.push({ t: +(K.tick / 120).toFixed(3), box: x.name, kind: x.kind, dep: +Math.min(x.max.x - x.min.x, x.max.z - x.min.z).toFixed(3), narrow: narrowHold(x), gap: +gap.toFixed(4), above: +(b.pos.y + DIM.hipY - top).toFixed(3), dy: +(top + st - DIM.hipY - b.pos.y).toFixed(3), vy: +b.vel.y.toFixed(2), w: S.inp ? S.inp.cy || 0 : 0, hands: K.hands.map(h => h.st[0]).join(''), feet: K.feet.map(f => f.st[0]).join(''), held: K.hands.some(h => h.st === 'hold' && h.edge && h.edge.box === x), stood: K.feet.some(f => f.st === 'plant' && f.box === x), skip }); };
+      if (g.box && g.box.kind !== 'floor' && b.pos.y + DIM.hipY - sit < g.y) rec(g.box, g.y, sit, false);
+      if (seat && !sideHip) { const g0 = groundAt(S.world, b.pos.x, b.pos.z, b.pos.y + DIM.hipY, 0, 0.1, null); if (g0.box && g0.box !== g.box && b.pos.y + DIM.hipY - 0.22 < g0.y) rec(g0.box, g0.y, 0.22, true); } }
     if (g.box && b.pos.y + DIM.hipY - sit < g.y) { b.pos.y = g.y + sit - DIM.hipY; if (b.vel.y < 0) b.vel.y = 0; if (sit !== 0.22) { K.floorSit = true; K.floorY = g.y; } } }
 }
 

@@ -196,7 +196,9 @@ export function groundAt(world, x, z, y, stepUp = 0.32, r = 0.12, ok = null) {
 //   GPT의 훈련벽은 발판이 바닥 위 19~24cm부터 24cm 간격이라, 벽에서 내려선 몸(벽에서 13cm)이 지상의 "턱 오르기 32cm"로 발판을 계단처럼 밟고 한 걸음(1/120초)에 25~29cm씩 올라 1.02m 높이의 발판 위에 섰다
 //   (막 누르기 시험에서 찾음 — 클라이밍장은 가장 낮은 홀드가 29cm 하나뿐이라 드러나지 않았다). 볼륨·넓은 발판(깊이 24cm~)·벽 꼭대기는 그대로 선다. OLDWALKHOLD = 전처럼
 export const WALK_DEPTH = 0.20;
-export const walkable = b => !((b.kind === 'ledge' || b.kind === 'foothold') && Math.min(b.max.x - b.min.x, b.max.z - b.min.z) < WALK_DEPTH) || !!globalThis.OLDWALKHOLD;
+// narrowHold = 벽에 붙은 좁은 홀드(깊이 WALK_DEPTH 아래의 턱·발판)인가 — 치수의 정의는 여기 한곳(걷는 땅 · 앉는 면이 함께 읽는다)
+export const narrowHold = b => (b.kind === 'ledge' || b.kind === 'foothold') && Math.min(b.max.x - b.min.x, b.max.z - b.min.z) < WALK_DEPTH;
+export const walkable = b => !narrowHold(b) || !!globalThis.OLDWALKHOLD;
 export function groundWalk(world, x, z, y, stepUp = 0.32, r = 0.12, ok = null) { return groundAt(world, x, z, y, stepUp, r, ok ? b => walkable(b) && ok(b) : walkable); }
 export function pushOut(world, pos, r, y0, y1, stepUp = 0.32) {
   let hitAny = null;

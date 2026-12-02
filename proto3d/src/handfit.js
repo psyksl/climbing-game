@@ -37,6 +37,8 @@ const GA = [0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4], TT = [0, 0.25, 0.5, 0.75, 1.0
 export const KIND_TGT = { jug: 'grip', edge: 'crimp' };
 export const EDGE_D = 0.065; // 윗면 깊이가 이보다 얕으면 얇은 턱(걸기), 아니면 저그(감싸 쥐기) — 실험값. 물리는 3.5cm보다 얕은 턱을 잡지 않는다(손가락 자리 handFits — 홀드 1단계에서)
 export const PALM_SPREAD = 0.35; // 짚는 손: 편 손(flat)에서 벌린 손(open) 쪽으로 — 실험값
+// 손가락으로 누르는 손(p3d-0.17.12, GPT 0.17.9 검토 ③): 모은 손가락의 가운데 마디를 PRESS_PIP·끝마디를 PRESS_DIP만큼 살짝 굽히고, 첫 마디만 고쳐(PMP — 뒤로는 5°까지만: 관절을 뒤로 꺾어 닿게 하지 않는다) 끝마디 가운데(패드)를 윗면에 댄다 — 실험값
+export const PRESS_PIP = 22, PRESS_DIP = 12; const PMP = [-5, 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60];
 
 export function makeHandFit(H, fingerAxis) {
   const S = {};
@@ -64,8 +66,11 @@ export function makeHandFit(H, fingerAxis) {
   // 잡은 손의 엄지: 검지 옆에 붙은 편 엄지(flat)를 제자리에서 굽힌 몫 t(첫 마디 +35°·끝마디 +55° — 60°·85°까지), 굽힌 검지 옆면에 패드를 대는 엄지(key-pinch) 쪽 몫 u
   const gripThumb = (t, u) => { const f = { ...ANG.flat.thumb, mcp: Math.min(60, ANG.flat.thumb.mcp + 35 * t), ip: Math.min(85, ANG.flat.thumb.ip + 55 * t) }; return thumbAng({ thumb: f }, ANG['key-pinch'], u); };
   // 격자(손 틀 자리)를 미리 만든다
-  const T = { grip: {}, thumb: {}, palm: {} };
-  for (const h of ['l', 'r']) { T.grip[h] = {}; T.thumb[h] = {}; T.palm[h] = {};
+  const T = { grip: {}, thumb: {}, palm: {}, press: {} };
+  const pressAng = (f, m) => ({ ...ANG.flat[f], mcp: ANG.flat[f].mcp + m, pip: ANG.flat[f].pip + PRESS_PIP, dip: ANG.flat[f].dip + PRESS_DIP });
+  for (const h of ['l', 'r']) { T.grip[h] = {}; T.thumb[h] = {}; T.palm[h] = {}; T.press[h] = {};
+    for (const f of FING) T.press[h][f] = PMP.map(m => ({ m, pts: fingerQ(h, f, pressAng(f, m)).pts }));
+    T.press[h].thumb = [0, 0.25, 0.5, 0.75, 1].map(t => ({ t, pts: fingerQ(h, 'thumb', thumbAng(ANG.flat, ANG.relaxed, t)).pts }));
     for (const kind of Object.keys(KIND_TGT)) { const tgt = ANG[KIND_TGT[kind]]; T.grip[h][kind] = {};
       for (const f of FING) { const L = []; for (const a of GA) for (const b of GA) L.push({ a, b, pts: fingerQ(h, f, fingAng(ANG.flat, tgt, f, a, b)).pts }); T.grip[h][kind][f] = L; }
       const L = []; for (const t of TT) for (const u of TU) L.push({ t, u, pts: fingerQ(h, 'thumb', gripThumb(t, u)).pts }); T.thumb[h][kind] = L; }
@@ -112,6 +117,13 @@ export function makeHandFit(H, fingerAxis) {
     out.f.thumb = { ...c, loc: fingerQ(h, 'thumb', thumbAng(ANG.open, ANG.flat, c.t)).loc };
     return out;
   }
+  // 손가락으로 누르는 손: 패드가 윗면에 닿는 첫 마디 굽힘을 손가락마다 고른다(들지 않게 · 틈 1mm). 엄지는 검지 옆의 편 엄지에서 힘을 뺀 쪽으로(들지 않는 가운데 0.5에 가까운 것). pads = 패드의 세계 자리(진단)
+  function press(h, top, near, pw, qw, r = 0.012) { const out = { kind: 'press', f: {}, pads: [] };
+    for (const f of FING) { const c = soft(T.press[h][f], e => { const s = score(toW(e.pts, pw, qw), near, top, r); e.pen = s.pen; e.gap = s.gap; return s.pen * 4000 + Math.abs(s.gap - 0.001) * 400 + Math.abs(e.m - 15) * 0.02; }, ['m']), q = fingerQ(h, f, pressAng(f, c.m)), W = toW(q.pts, pw, qw);
+      out.f[f] = { ...c, loc: q.loc }; out.pads.push(W[2].clone().lerp(W[3], 0.5)); }
+    const c = soft(T.press[h].thumb, e => { const s = score(toW(e.pts, pw, qw), near, null, 0.009, true); e.pen = s.pen; e.gap = 0; return s.pen * 4000 + Math.abs(e.t - 0.5) * 2; }, ['t']);
+    out.f.thumb = { ...c, loc: fingerQ(h, 'thumb', thumbAng(ANG.flat, ANG.relaxed, c.t)).loc };
+    return out; }
   // 핀치(집은 자세를 벌림): o = 0 집은 자세(pinch) → 1 공 쥐기(claw) → 2 편 손(open). 엄지 패드와 검지 패드 사이가 w가 되는 o를 찾는다(손 틀에서)
   //   손가락끼리의 벌림·비틀림(yaw·roll)은 벌릴수록 편 손(flat — 모은 손가락) 쪽으로: 벌림을 open에서 가져오면 넓은 핀치에서 손가락이 부채처럼 퍼졌다
   const pinchAt = o => { const A = o <= 1 ? mixAngles(ANG['pinch-captured'], ANG.claw, o) : mixAngles(ANG.claw, ANG.open, o - 1), t = Math.min(1, o);
@@ -130,5 +142,5 @@ export function makeHandFit(H, fingerAxis) {
     for (const f of [...FING, 'thumb']) H2.bones[`${f}_01_${h}`].updateMatrixWorld(true); }
   // 손바닥 겉이 상자에 든 가장 큰 깊이
   function palmPen(h, near, pw, qw) { let pen = 0; for (const p of S[h].palmPts) { const w = p.clone().applyQuaternion(qw).add(pw); for (const bx of near) pen = Math.max(pen, inBox(w, bx, 0)); } return pen; }
-  return { S, fingerQ, grip, gripCanon, palm, pinchOpen, pinchQ, put, palmPen, soft, T, sm };
+  return { S, fingerQ, grip, gripCanon, palm, press, pinchOpen, pinchQ, put, palmPen, soft, T, sm };
 }

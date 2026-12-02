@@ -17,7 +17,7 @@ import { groundAt } from './world.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0), DOWN = V(0, -1, 0), ZERO = V();
 const sm = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); }, PALM = V(0, -0.08, 0);
-export const ACT = { TB: 0.30, RATE: 1.0, BACK: 1.5, OUT_MAX: 0.32, ATT_D: 0.14, ATT_FADE: 6, PRESS_H: 0.26, PRESS_V: 1.4, PALM_T: 0.022, PALM_IN: 0.07, HAND_L: 0.17, TENT_MAX: 0.14, WRIST: 90 * Math.PI / 180, TILT_MAX: 30 * Math.PI / 180, TILT_V: 4.0, PLANT_W: 0.5, REPLANT_D: 0.20, LIFT: 0.07, LIFT_MAX: 0.19, AIR_PITCH: 80 * Math.PI / 180, PL_T: 0.14, TILT_SOFT: 20 * Math.PI / 180, SHIFT_MAX: 0.12, SHIFT_V: 0.9, TOE_MAX: 25 * Math.PI / 180, TOE_T: 0.025, LOW_H: 1.80, R_HIP: 0.11, R_CHEST: 0.12, R_HEAD: 0.115, R_ANK: 0.05, R_TOE: 0.03, R_KNEE: 0.055,
+export const ACT = { TB: 0.30, RATE: 1.0, BACK: 1.5, OUT_MAX: 0.32, ATT_D: 0.14, ATT_FADE: 6, PRESS_H: 0.26, PRESS_V: 1.4, PALM_T: 0.022, PALM_IN: 0.07, HAND_L: 0.17, TENT_MAX: 0.14, WRIST: 90 * Math.PI / 180, TILT_MAX: 30 * Math.PI / 180, TILT_V: 4.0, PLANT_W: 0.5, REL_HW: 0.5, AP_W0: 0.1, AP_T: 0.12, HOVER: 0.03, PL_T_AIR: 0.14, HAND_LM: 0.19, SOON_T: 0.45, REPLANT_D: 0.20, LIFT: 0.07, LIFT_MAX: 0.19, AIR_PITCH: 80 * Math.PI / 180, PL_T: 0.14, TILT_SOFT: 20 * Math.PI / 180, SHIFT_MAX: 0.12, SHIFT_V: 0.9, TOE_MAX: 25 * Math.PI / 180, TOE_T: 0.025, LOW_H: 1.80, R_HIP: 0.11, R_CHEST: 0.12, R_HEAD: 0.115, R_ANK: 0.05, R_TOE: 0.03, R_KNEE: 0.055,
   TOP: { hang: ['Climbing (10)', 'Climbing (11)'], low: ['Braced Hang To Crouch', 'Braced Hang To Crouch (1)'] },
   // 일어서기: 동작 이름 · 이어 붙일 장면을 찾는 범위(f0~f1) · 끝 장면(선 자세) · 앞 동작의 끝 자세와 섞는 시간 · 동작의 발볼이 바닥에서 뜬 만큼 가운데 게임의 선 자세가 갖는 몫
   //   'Stand' = 손을 짚고 웅크린 자세 → 선 자세(두 발이 제자리, 돌지 않음). 장면 0~8은 거의 가만히 웅크린 구간이라 찾는 범위에서 뺐다(낮은 대에서 0.25초 멈춘 듯 보였다). 먼저 고른 'Standing Up (1)'은 일어서며 한 발을 20cm 뒤로 빼서 모서리 끝에서 뒤꿈치가 벽 밖으로 나갔다. EDGE = 발목이 모서리에서 안쪽으로 있어야 하는 거리
@@ -107,7 +107,11 @@ function plantEval(sh, pole, tp, fd, th) { const G = plantGeom(tp, fd, th), d = 
 const plantFind = (sh, pole, tp, fd, thMax) => { for (let th = 0; th <= thMax + 1e-6; th += Math.PI / 180) { const r = plantEval(sh, pole, tp, fd, th); if (r.ok) return th; } return -1; };
 // 동작의 손바닥이 지금 윗면에서 있을 자리(움직이는 자리)와 손가락 쪽 — 전의 그리기와 같은 식
 function plantNow(A, e, palm, hq) { const face = A.mid.dot(A.n), tp = palm.clone(); tp.y = A.lipY + ACT.PALM_T; if (A.kind !== 'stand') { const sin = face - tp.dot(A.n); if (sin < ACT.PALM_IN) tp.addScaledVector(A.n, -(ACT.PALM_IN - sin)); }
-  const fd = V(0, -1, 0).applyQuaternion(hq).setY(0), fwd = A.n.clone().negate(); if (fd.length() < 0.45 || (A.kind !== 'stand' && fd.clone().normalize().dot(fwd) < -0.3)) fd.copy(fwd).addScaledVector(V(-fwd.z, 0, fwd.x), e ? -0.35 : 0.35); fd.normalize(); return { tp, fd }; }
+  // p3d-0.17.12(GPT 0.17.9 검토 ②, OLDACTSEAM = 전처럼): 손가락 쪽을 문턱(수평 길이 0.45 · 벽 안쪽과 −0.3)에서 갈아 끼우지 않고 그 둘레에서 이어서 섞는다 —
+  //   다가가는 왼손의 방향이 한 걸음에 41°·60° 바뀌어 손목이 그 걸음에 3.1·5.1cm 뛰었다(수직 벽 2.79·2.88초, 걸음마다 잰 것 — test/top_hand.mjs TICK)
+  const fd = V(0, -1, 0).applyQuaternion(hq).setY(0), fwd = A.n.clone().negate(), fb = fwd.clone().addScaledVector(V(-fwd.z, 0, fwd.x), e ? -0.35 : 0.35).normalize();
+  if (globalThis.OLDACTSEAM) { if (fd.length() < 0.45 || (A.kind !== 'stand' && fd.clone().normalize().dot(fwd) < -0.3)) fd.copy(fb); fd.normalize(); return { tp, fd }; }
+  const L = fd.length(), u = L < 1e-6 ? 0 : sm((L - 0.3) / 0.3) * (A.kind === 'stand' ? 1 : sm((fd.dot(fwd) / L + 0.5) / 0.4)); fd.multiplyScalar(L < 1e-6 ? 0 : u / L).addScaledVector(fb, 1 - u); if (fd.lengthSq() < 1e-6) fd.copy(fb); fd.normalize(); return { tp, fd }; }
 // 걸음마다: s = 동작의 지금 장면(틀 scratch에 넣은 것 — fix를 더하기 전), fix = 몸을 옮긴 양
 function plantStep(S, A, s, fix, f, dt) { if (globalThis.OLDACTWRIST || globalThis.OLDACTPALM || !A.P.press) { A.pl = null; return; }
   const K = S.climb, B = scratch.bones, face = A.mid.dot(A.n); A.pl = A.pl || [0, 1].map(() => ({ st: 'none', p: null, fd: null, th: 0, k: 0, last: null })); A.plBad = A.plBad || 0;
@@ -116,6 +120,8 @@ function plantStep(S, A, s, fix, f, dt) { if (globalThis.OLDACTWRIST || globalTh
   for (const e of [0, 1]) { const pl = A.pl[e], o = A.pl[1 - e], sd = e ? 'R' : 'L', wC = lerpArr(A.P.press[e], f) * (1 - sm(A.hw[e] || 0)) * (A.kind === 'stand' ? 1 : sm(A.w));
     const sh = s.sh[e].clone().add(fix), pole = worldPos(B[`foreArm.${sd}`]).add(fix).sub(sh).normalize(), now = plantNow(A, e, s.palm[e].clone().add(fix), s.hq[e]);
     let th0 = -1; const other = footOn || (K.hands[1 - e].st === 'hold' && (A.hw[1 - e] || 0) >= 1) || (o.st === 'on' && o.th < ACT.TILT_MAX * 0.5); pl.wC = wC;
+    // 진단(읽기만 — 시험이 '다음 유효 지지'로 적는다): 이 손이 떨어져도 되는 까닭이 된 지지
+    pl.sup = footOn ? '윗면의 발' : K.hands[1 - e].st === 'hold' && (A.hw[1 - e] || 0) >= 1 ? '잡은 다른 손' : o.st === 'on' && o.th < ACT.TILT_MAX * 0.5 ? '짚은 다른 손' : '';
     if (pl.st === 'on') { const th = wC < 0.05 ? -2 : plantFind(sh, pole, pl.p, pl.fd, ACT.TILT_MAX);
       if (th === -2) { pl.st = 'none'; pl.last = pl.p; }
       else if (th < 0 && other) { pl.st = 'air'; pl.last = pl.p; }
@@ -125,7 +131,14 @@ function plantStep(S, A, s, fix, f, dt) { if (globalThis.OLDACTWRIST || globalTh
     else if (wC >= ACT.PLANT_W && (!pl.last || pl.last.distanceTo(now.tp) > ACT.REPLANT_D || pl.st === 'none') && (th0 = plantFind(sh, pole, now.tp, now.fd, pl.last ? ACT.TILT_SOFT : ACT.TILT_MAX)) >= 0) { pl.st = 'on'; pl.p = now.tp; pl.fd = now.fd; pl.th = th0; }
     else if (pl.st === 'air' && wC < 0.05) pl.st = 'none';
     // k = 짚은 자리로 붙은 몫(짚음 1 · 그 밖 0 — PL_T초에 걸쳐), ka = 뗀 자세의 몫
-    pl.k = clamp(pl.k + (pl.st === 'on' ? 1 : -1) * dt / ACT.PL_T, 0, 1); pl.ka = clamp((pl.ka || 0) + (pl.st === 'air' ? 1 : -1) * dt / ACT.PL_T, 0, 1); }
+    // p3d-0.17.12(OLDACTSEAM = 전처럼): ① 떼는 시간 PL_T_AIR는 0.14초 그대로 — 걸음마다 재면 떼는 동안의 손목은 매끈했다(가장 빠른 걸음 1.3m/s). 0.20초로 늘리면 손목 각이 90°를 넘는 걸음이 7 → 11로 늘었다(되돌림)
+    //   ② ap = 다시 짚으러 내려가는 몫: 뗀 손의 짚는 무게가 다시 오르는 동안(AP_W0 → PLANT_W), 짚을 자리가 앞의 자리에서 REPLANT_D 넘게 떨어져 있고 그 자리에서 허용 자세(손목 90° · 든 각 TILT_SOFT 안)가 나올 때만.
+    //   그리기가 이 몫만큼 뜬 손을 짚을 자리 위 HOVER(3cm)로 내리고 손바닥을 윗면 쪽으로 돌려 둔다 — 전에는 무게가 0.5가 된 걸음부터 0.14초에 손목이 14cm 내려오고 87° 돌았다(가장 빠른 걸음 2.2m/s). 짚은 뒤에는 그 값을 지킨다(섞임이 끝날 때까지)
+    const seam = !globalThis.OLDACTSEAM, T = seam && pl.st === 'air' ? ACT.PL_T_AIR : ACT.PL_T;
+    if (seam) { const rise = wC > (pl.wLast ?? wC) + 1e-6 ? true : wC < (pl.wLast ?? wC) - 1e-6 ? false : !!pl.rise; pl.rise = rise; pl.wLast = wC;
+      const apT = pl.st === 'on' ? (pl.ap || 0) : pl.st === 'air' && rise && pl.last && pl.last.distanceTo(now.tp) > ACT.REPLANT_D && plantFind(sh, pole, now.tp, now.fd, ACT.TILT_SOFT) >= 0 ? sm((wC - ACT.AP_W0) / (ACT.PLANT_W - ACT.AP_W0)) : 0;
+      pl.ap = clamp((pl.ap || 0) + clamp(apT - (pl.ap || 0), -dt / ACT.AP_T, dt / ACT.AP_T), 0, 1); } else pl.ap = 0;
+    pl.k = clamp(pl.k + (pl.st === 'on' ? 1 : -1) * dt / T, 0, 1); pl.ka = clamp((pl.ka || 0) + (pl.st === 'air' ? 1 : -1) * dt / T, 0, 1); }
   // 몸을 옮기는 양(다음 걸음의 동작 원점에 더한다): 바라는 양으로 SHIFT_V까지 따라간다
   { const d = want.sub(A.plShift), L = d.length(), m = ACT.SHIFT_V * dt; A.plShift.addScaledVector(d, L > m ? m / L : 1); } }
 // 손 e가 붙을 자리(손바닥): 실제로 잡은 자리 + 동작에서 그 손바닥이 처음 자리에서 옮겨 간 만큼(잡는 모양 → 손바닥으로 누르는 모양으로 바뀌는 몇 cm를 그대로 둔다)
@@ -175,10 +188,16 @@ export function poseAct(S, rig = S.rig, api = null) { const K = S.climb, A = K.a
   poseRaw(rig, S.acts.bones, P.c, A.t, A.O, A.yaw);
   if (A.w < 1) { const w = sm(A.w), tq = Q(), hw = A.hipW0.clone().lerp(worldPos(B.hips), w); rig.list.forEach((x, i) => { x.quaternion.copy(tq.copy(A.q0[i]).slerp(x.quaternion, w)); }); B.hips.position.set(hw.x - rig.root.position.x, hw.y, hw.z - rig.root.position.z); }
   rig.root.updateMatrixWorld(true);
-  for (const e of [0, 1]) { const w = A.hw[e]; if (w <= 0) continue; const s = e ? 'R' : 'L', hq = B[`hand.${s}`].getWorldQuaternion(Q()), wr = worldPos(B[`hand.${s}`]), sh = worldPos(B[`upperArm.${s}`]), el = worldPos(B[`foreArm.${s}`]);
+  A.over = A.over || [0, 0];
+  for (const e of [0, 1]) { const w = A.hw[e]; A.over[e] = 0; if (w <= 0) continue; const s = e ? 'R' : 'L', hq = B[`hand.${s}`].getWorldQuaternion(Q()), wr = worldPos(B[`hand.${s}`]), sh = worldPos(B[`upperArm.${s}`]), el = worldPos(B[`foreArm.${s}`]);
     const tgt = palmGoal(A, e, f).sub(PALM.clone().applyQuaternion(hq)), goal = wr.clone().lerp(tgt, sm(w)); limbTo(B, `upperArm.${s}`, `foreArm.${s}`, `hand.${s}`, sh, goal, DIM.upperArm, DIM.foreArm, el.clone().sub(sh).normalize());
     // p3d-0.17.9: 모서리에 붙은 손의 손목이 윗면 위로 올라온 뒤 — 동작의 손가락은 거의 곧게 아래를 향해 손끝이 벽 윗모서리 안(윗면 아래 4.5cm)에 들었다. 손끝이 윗면 위에 오는 만큼만 숙인다(손끝으로 모서리 위를 짚는 모양). OLDACTWRIST = 전처럼
-    if (!globalThis.OLDACTWRIST && goal.y > A.lipY + 0.02) { const fd0 = V(0, -1, 0).applyQuaternion(hq), tip = goal.clone().addScaledVector(fd0, ACT.HAND_L), faceD = A.mid.dot(A.n);
+    // p3d-0.17.12(GPT 0.17.9 검토 ②, OLDACTSEAM = 전처럼): 붙은 손의 손목이 윗면 위로 올라오면(1cm → 7cm에 걸쳐) 손을 **윗면을 짚는 쪽**(손가락은 짚을 쪽 · 손바닥은 아래 · 손끝이 윗면에 닿는 만큼 숙임)으로 둔다 — A.over = 그 몫(그림이 읽어 잡던 방향을 그만큼 거둔다).
+    //   전에는 놓을 때까지 보이는 손이 "턱 앞면을 보는 손"(손가락은 아래팔에서 70° 안 → 아래 · 손바닥은 벽 쪽)이었고, 놓은 뒤 짚는 손(손바닥 아래·뒤)과는 손가락 축 둘레로 반 바퀴 떨어져 있어
+    //   그 사이를 섞는 0.4초 동안 뒤집혔다(0.03초에 100° 두 번 — 섞는 구간을 줄이면 한 걸음에 167°). 모서리 위로 손바닥이 넘어가는 것(60~90°)은 손목이 올라오는 동안 미리 한다
+    if (!globalThis.OLDACTSEAM) { const hgt = goal.y - A.lipY, ov = sm((hgt - 0.01) / 0.06) * sm((A.mid.dot(A.n) - goal.dot(A.n) + 0.14) / 0.06) * sm(w); A.over[e] = ov;
+      if (ov > 0) { const N = plantNow(A, e, B[`hand.${s}`].localToWorld(PALM.clone()), hq), th = Math.asin(clamp((hgt - 0.005) / ACT.HAND_LM, 0, 0.9)); setWorldQuat(B[`hand.${s}`], hq.clone().slerp(handQuat(N.fd.clone().multiplyScalar(Math.cos(th)).addScaledVector(DOWN, Math.sin(th)), DOWN.clone().multiplyScalar(Math.cos(th)).addScaledVector(N.fd, -Math.sin(th))), ov)); } }
+    else if (!globalThis.OLDACTWRIST && goal.y > A.lipY + 0.02) { const fd0 = V(0, -1, 0).applyQuaternion(hq), tip = goal.clone().addScaledVector(fd0, ACT.HAND_L), faceD = A.mid.dot(A.n);
       if (tip.y < A.lipY + 0.005 && faceD - tip.dot(A.n) > 0) { const md = clamp((goal.y - A.lipY - 0.005) / ACT.HAND_L, 0, 1), h = fd0.clone().setY(0).addScaledVector(A.n, -0.2).normalize(), fdN = h.multiplyScalar(Math.sqrt(1 - md * md)).addScaledVector(DOWN, md).normalize();
         setWorldQuat(B[`hand.${s}`], Q().setFromUnitVectors(fd0, fdN).multiply(hq)); } } }
   rig.root.updateMatrixWorld(true);
@@ -186,18 +205,27 @@ export function poseAct(S, rig = S.rig, api = null) { const K = S.climb, A = K.a
   // 손바닥 짚기(pressPrep의 무게만큼): 손바닥 가운데를 실제 윗면(모서리에서 PALM_IN 안쪽부터) 위 PALM_T에, 손바닥은 아래를 보고 손가락은 동작의 손가락이 가리키는 수평 쪽(거의 세워져 있으면 벽 안쪽)으로.
   //   손의 축(제어 뼈): 손가락 = 지역 −Y, 손바닥이 보는 쪽 = 지역 +Z — 보이는 몸(human.js의 MAP: 손의 둘째 축 FWD ↔ 손바닥)이 그렇게 옮긴다(보이는 손바닥의 방향을 재서 확인 — tools/top_strip.mjs NUM=1의 '손바닥↓' 1.00).
   //   받은 동작의 손은 보이는 몸에서 짚는 동안에도 손바닥이 아래를 보지 않는다(손바닥↓ −0.25~0.12 · 손가락 첫 마디가 윗면 아래 4~9cm) — 그래서 짚는 구간은 손의 방향을 여기서 정한다. A.palm = 그 무게(손가락·돌림·세움을 정하는 데 sim과 human이 읽는다)
-  A.palm = A.palm || [0, 0];
-  if (P.press && !globalThis.OLDACTPALM && A.pl) for (const e of [0, 1]) { const pl = A.pl[e], w = lerpArr(P.press[e], f) * (1 - sm(A.hw[e] || 0)) * (A.kind === 'stand' ? 1 : sm(A.w)), k = sm(pl.k), ka = sm(pl.ka || 0); A.palm[e] = 0; if (w < 0.01 && k <= 0 && ka <= 0) continue;
+  A.palm = A.palm || [0, 0]; A.pre = [0, 0];
+  if (P.press && !globalThis.OLDACTPALM && A.pl) for (const e of [0, 1]) { const pl = A.pl[e], w = lerpArr(P.press[e], f) * (1 - sm(A.hw[e] || 0)) * (A.kind === 'stand' ? 1 : sm(A.w)), k = sm(pl.k), ka = sm(pl.ka || 0); A.palm[e] = 0; if (w < 0.01 && k <= 0 && ka <= 0 && (globalThis.OLDACTSEAM || pl.st !== 'none' || pl.last || (A.hw[e] || 0) >= 1)) continue;
     const s = e ? 'R' : 'L', Hb = B[`hand.${s}`], hq = Hb.getWorldQuaternion(Q()), wr = worldPos(Hb), sh = worldPos(B[`upperArm.${s}`]), pole = worldPos(B[`foreArm.${s}`]).sub(sh).normalize(), reach = (DIM.upperArm + DIM.foreArm) * REACH_K;
     // ① 다가가는 손(아직 고정하지 않음 — 동작의 손바닥을 따라가며 윗면에 붙는다. 전의 방식 그대로: 팔이 못 닿으면 뜬 만큼 숙인다)
     let goal = wr.clone(), q = hq.clone(), wA = 0;
-    if (w >= 0.01 && pl.st !== 'air') { const N = plantNow(A, e, Hb.localToWorld(PALM.clone()), hq), wf = N.tp.clone().sub(PALM.clone().applyQuaternion(handQuat(N.fd, DOWN))), dv = wf.clone().sub(sh), wa = dv.length() > reach ? sh.clone().addScaledVector(dv, reach / dv.length()) : wf, hov = Math.max(0, wa.y - wf.y), th = Math.asin(clamp(hov / ACT.HAND_L, 0, 0.9));
-      wA = w * clamp(1 - (hov - ACT.TENT_MAX) / 0.08, 0, 1) * (1 - ka); goal.lerp(wa, wA); q.slerp(handQuat(N.fd.clone().multiplyScalar(Math.cos(th)).addScaledVector(DOWN, Math.sin(th)), DOWN.clone().multiplyScalar(Math.cos(th)).addScaledVector(N.fd, -Math.sin(th))), wA); }
+    // p3d-0.17.12(OLDACTSEAM = 전처럼): 모서리를 놓고 짚으러 가는 손(SOON_T초 안에 짚는 무게가 0.5를 넘는 손)은 놓은 몫만큼 손의 **방향**을 먼저 짚는 방향(손바닥 아래 · 손가락은 짚을 쪽)으로 둔다 — 자리는 그대로 동작을 따른다.
+    //   받은 동작의 그 구간 손은 손가락이 아래 · 손바닥이 옆을 봐서(잡던 방향에서 150°), 보이는 손이 잡던 방향에서 그리로 풀리는 동안(0.4초) 두 번 뒤집혔다(0.03초에 100° — 수직 벽 왼손 2.38·2.55초). 잡던 손(손바닥 아래 · 손가락 앞)에서 짚는 손으로 곧장 간다
+    const seam = !globalThis.OLDACTSEAM, soon = seam && pl.st === 'none' && !pl.last && (A.hw[e] || 0) < 1 ? (() => { let m = 0; for (let j = 0, n = Math.ceil(ACT.SOON_T * P.c.fps); j <= n; j++) m = Math.max(m, lerpArr(P.press[e], f + j)); return sm((m - 0.2) / 0.3); })() : 0, pre = soon * sm((1 - (A.hw[e] || 0)) / ACT.REL_HW) * (A.kind === 'stand' ? 1 : sm(A.w)); A.pre[e] = pre * (1 - ka);
+    if (w < 0.01 && pre < 0.01 && k <= 0 && ka <= 0) continue;
+    if ((w >= 0.01 || pre >= 0.01) && pl.st !== 'air') { const N = plantNow(A, e, Hb.localToWorld(PALM.clone()), hq), wf = N.tp.clone().sub(PALM.clone().applyQuaternion(handQuat(N.fd, DOWN))), dv = wf.clone().sub(sh), wa = dv.length() > reach ? sh.clone().addScaledVector(dv, reach / dv.length()) : wf, hov = Math.max(0, wa.y - wf.y), th = Math.asin(clamp(hov / ACT.HAND_L, 0, 0.9));
+      if (globalThis.ACTPLDBG) globalThis.ACTPLDBG.push({ t: A.t, e, w, hov, th, tp: N.tp.toArray(), fd: N.fd.toArray(), wf: wf.toArray(), far: dv.length() > reach, st: pl.st, k: pl.k, ka: pl.ka || 0, hw: A.hw[e] || 0 });
+      wA = w * clamp(1 - (hov - ACT.TENT_MAX) / 0.08, 0, 1) * (1 - ka); goal.lerp(wa, wA); q.slerp(handQuat(N.fd.clone().multiplyScalar(Math.cos(th)).addScaledVector(DOWN, Math.sin(th)), DOWN.clone().multiplyScalar(Math.cos(th)).addScaledVector(N.fd, -Math.sin(th))), Math.max(wA, pre * (1 - ka))); }
     // ② 뗀 손: 윗면 위에서는 LIFT만큼 든다. 손의 방향은 팔을 맞춘 뒤 아래팔을 따라가게(아래 ④)
     //   짚었던 손(pl.fd)은 손가락을 짚던 쪽에 둔 채 아래로 늘어뜨린다(아래 ④) — 그 숙인 각만큼 손끝이 윗면에 닿지 않게 더 든다(LIFT_MAX까지). 숙인 각은 동작의 아래팔(팔을 맞추기 전)에 맞춘다
     //   손가락의 수평 쪽은 짚던 쪽에서 아래팔의 수평 쪽으로 따라 돈다(airF — 아래팔이 누울수록 더. 뒤집히지는 않는다: 짚던 쪽과 같은 편) — 팔이 옆에서 오면 손목이 옆으로 36~42° 꺾였다
     const airF = fa => { const h = fa.clone().setY(0); if (h.dot(pl.fd) < 0) h.negate(); return h.addScaledVector(pl.fd, 0.25).normalize(); }, airP = (fa, fh) => clamp(Math.atan2(-fa.y, fa.dot(fh)), 0, ACT.AIR_PITCH); let aP = -1;
-    if (ka > 0) { const up = wr.clone(), over = face - up.dot(A.n) > -0.03; if (over && pl.fd) { { const fa0 = wr.clone().sub(worldPos(B[`foreArm.${s}`])).normalize(); aP = airP(fa0, airF(fa0)); } up.y = Math.max(up.y, A.lipY + Math.min(ACT.LIFT_MAX, Math.max(ACT.LIFT, 0.015 + ACT.HAND_L * Math.sin(aP)))); } else if (over) up.y = Math.max(up.y, A.lipY + ACT.LIFT); goal.lerp(up, ka); }
+    //   p3d-0.17.12(OLDACTSEAM = 전처럼): 손끝의 여유는 보이는 손의 길이(HAND_LM 19cm — 제어 뼈의 손 17cm보다 길다)로 잰다 — 늘어뜨린 손의 손가락이 윗면에 묻혀 그림이 손가락을 주먹처럼 접었다(굽힘 합 24° → 190°, 두 걸음에).
+    //   ap(plantStep) = 다시 짚으러 내려가는 몫: 그만큼 숙인 각을 줄이고 손목을 짚을 자리 위 HOVER로 내린다(hovW · hovF — 아래 ④가 방향에 쓴다)
+    const LA = seam ? ACT.HAND_LM : ACT.HAND_L, ap = seam ? sm(pl.ap || 0) : 0; let hovF = null;
+    if (ka > 0) { const up = wr.clone(), over = face - up.dot(A.n) > -0.03; if (over && pl.fd) { { const fa0 = wr.clone().sub(worldPos(B[`foreArm.${s}`])).normalize(); aP = airP(fa0, airF(fa0)) * (1 - ap); } up.y = Math.max(up.y, A.lipY + Math.min(ACT.LIFT_MAX, Math.max(ACT.LIFT, 0.015 + LA * Math.sin(aP))));
+        if (ap > 0) { const N = plantNow(A, e, Hb.localToWorld(PALM.clone()), hq), wf = N.tp.clone().sub(PALM.clone().applyQuaternion(handQuat(N.fd, DOWN))); wf.y += ACT.HOVER; up.lerp(wf, ap); hovF = N.fd; } } else if (over) up.y = Math.max(up.y, A.lipY + ACT.LIFT); goal.lerp(up, ka); }
     // ③ 짚은 손: 고정한 자리 · 뒤쪽을 든 각
     let G = null; if (k > 0) { G = plantGeom(pl.p, pl.fd, pl.th); goal.lerp(G.wr, k); }
     { const dv = goal.clone().sub(sh); if (dv.length() > reach) goal.copy(sh).addScaledVector(dv, reach / dv.length()); }
@@ -206,7 +234,7 @@ export function poseAct(S, rig = S.rig, api = null) { const K = S.climb, A = K.a
     //   짚었던 손이 윗면 위에 있으면: 손가락을 짚던 쪽(pl.fd)에 둔 채 아래팔에 맞춰 숙인다(0~AIR_PITCH — 아래팔이 뒤·아래를 향하면 거의 수직으로 늘어지고 손바닥은 뒤를 본다. 손끝은 윗면 위 1.5cm까지만).
     //   손바닥 뒤쪽을 들던 것(th)에서 그대로 이어지는 모양이라 손이 옆으로 돌거나 뒤집히지 않는다. (해 본 것 둘: 손가락이 아래팔을 따라가고 손바닥은 늘 아래 — 아래팔이 수직을 넘어 기운 채 떼면 0.14초에 손이 반 바퀴 돌았고 그 사이 옆으로 35~42°.
     //   옆 축만 지키고 아래팔을 따라감 — 뒤로 끌려가는 손의 손바닥이 위를 봄(손등이 윗면 쪽 7cm 위))
-    if (ka > 0 && aP >= 0) { const fa = ik.end.clone().sub(ik.mid).normalize(), fh = airF(fa), ph = Math.min(airP(fa, fh), Math.asin(clamp((goal.y - A.lipY - 0.015) / ACT.HAND_L, 0, 1))); q.slerp(handQuat(fh.clone().multiplyScalar(Math.cos(ph)).addScaledVector(DOWN, Math.sin(ph)), DOWN.clone().multiplyScalar(Math.cos(ph)).addScaledVector(fh, -Math.sin(ph))), ka); }
+    if (ka > 0 && aP >= 0) { const fa = ik.end.clone().sub(ik.mid).normalize(), fh = airF(fa), ph = Math.min(airP(fa, fh) * (1 - ap), Math.asin(clamp((goal.y - A.lipY - 0.015) / LA, 0, 1))); if (hovF) fh.lerp(hovF, ap).normalize(); q.slerp(handQuat(fh.clone().multiplyScalar(Math.cos(ph)).addScaledVector(DOWN, Math.sin(ph)), DOWN.clone().multiplyScalar(Math.cos(ph)).addScaledVector(fh, -Math.sin(ph))), ka); }
     else if (ka > 0) { let fa = ik.end.clone().sub(ik.mid).normalize();
       if (face - goal.dot(A.n) > -0.05) { const md = clamp((goal.y - A.lipY - 0.015) / ACT.HAND_L, -1, 1); if (-fa.y > md) { const h = fa.clone().setY(0).addScaledVector(A.n, -0.15); if (h.lengthSq() < 1e-6) h.copy(A.n).negate(); fa = h.normalize().multiplyScalar(Math.sqrt(Math.max(0, 1 - md * md))).addScaledVector(DOWN, md).normalize(); } }
       const nr = DOWN.clone().addScaledVector(A.n, 0.5), nv = nr.addScaledVector(fa, -nr.dot(fa)); if (nv.lengthSq() < 1e-6) nv.copy(A.n); q.slerp(handQuat(fa, nv.normalize()), ka); }
@@ -257,4 +285,4 @@ export function poseAct(S, rig = S.rig, api = null) { const K = S.climb, A = K.a
   rig.root.updateMatrixWorld(true);
   if (globalThis.ACTDBG && rig === S.rig) globalThis.ACTDBG(S, A); }
 // 시험·문서용: 동작 하나를 지형에 맞춰 처음부터 끝까지 틀었을 때의 어긋남(팔이 닿지 않아 몸을 옮긴 가장 큰 양 · 발목을 뺀 가장 큰 양은 시험이 뼈대에서 직접 잰다)
-export const actInfo = K => (K.act ? { kind: K.act.kind, name: K.act.name, t: K.act.t, dur: K.act.kind === 'stand' ? K.act.tEnd : K.act.P.dur, commit: K.act.commit, w: K.act.w, fix: K.act.fix.length(), out: lerpArr(K.act.out, K.act.f ?? 0), from: K.act.t0 } : null);
+export const actInfo = K => (K.act ? { kind: K.act.kind, name: K.act.name, t: K.act.t, dur: K.act.kind === 'stand' ? K.act.tEnd : K.act.P.dur, commit: K.act.commit, w: K.act.w, fix: K.act.fix.length(), out: lerpArr(K.act.out, K.act.f ?? 0), from: K.act.t0, pl: K.act.pl ? K.act.pl.map(p => ({ st: p.st, th: +(p.th * 180 / Math.PI).toFixed(1), k: +p.k.toFixed(2), ka: +(p.ka || 0).toFixed(2), wC: +(p.wC || 0).toFixed(2), sup: p.sup || '' })) : null, plBad: K.act.plBad || 0, over: K.act.over ? K.act.over.map(x => +x.toFixed(2)) : null, hw: K.act.hw ? K.act.hw.map(x => +(x || 0).toFixed(2)) : null, plShift: K.act.plShift ? +K.act.plShift.length().toFixed(3) : 0 } : null);
