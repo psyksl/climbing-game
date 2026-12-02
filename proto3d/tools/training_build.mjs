@@ -49,8 +49,8 @@ const startHolds = (w, cid) => { const C = COURSE(w, cid), st = C.holds.find(h =
       { do: 'foot', i: 0, p: FOOT(w, '첫발 5'), box: '첫발 5' }, { do: 'idle', s: 0.6 }, { do: 'expect', hands: ['hold', 'hold'] }],
     marks: [{ n: 1, text: '두 손이 잡고 있는 꼭대기 모서리', min: [r3(x0 - 0.42), r3(lip - 0.02), r3(z - 0.02)], max: [r3(x0 + 0.42), r3(lip + 0.02), r3(z + 0.02)] }, { ...MK(w, '첫발 5', 0, '왼발(디딘 채)') }],
     ready: '두 손으로 꼭대기 모서리를 잡고, 왼발은 한 칸 위 턱에 디뎠어요.',
-    steps: [{ now: 'W를 길게 눌러 올라서다가 2초쯤에 떼기', key: '{bodyU} 누르고 있다가 떼기 — 그 자리에서 멈춰요', more: '한 손이 윗면을 짚은 뒤에 떼면 멈춰요(전에는 끝까지 저절로 갔어요)', cond: { held: true } },
-      { now: 'W를 다시 눌러 일어서기', key: '{bodyU} 누르고 있기', more: '윗면에 웅크려 멈췄을 때는 {bodyL}·{bodyR}·{bodyD}나 {jump}으로 바로 움직일 수도 있어요', cond: { top: r3(lip) } }],
+    steps: [{ now: 'W로 올라가다가 한 손이 윗면을 짚으면 W를 떼세요', key: '{bodyU} 누르고 있다가 떼기 — 그 자리에서 멈춰요', more: '예: 누른 지 2초쯤. 화면이 느려도 손이 윗면을 짚었는지 보고 떼면 돼요(전에는 떼어도 끝까지 저절로 갔어요)', cond: { held: true } },
+      { now: 'W를 다시 눌러 정상에 서기', key: '{bodyU} 누르고 있기', more: '윗면에 웅크려 멈췄을 때는 {bodyL}·{bodyR}·{bodyD}나 {jump}으로 바로 움직일 수도 있어요', cond: { top: r3(lip) } }],
     see: ['멈춘 자세가 버틸 만해 보이는지', '손을 떼고 다시 짚는 동안 손이 뒤집히거나 주먹이 되지 않는지', '시점은 {viewMode}를 누르고 마우스 오른쪽 끌기로 돌려요'] }; }
 { // 2번 홀드 위로 몸 올리기 — 첫발 시작 홀드 두 손 + 발1·발2(손바닥 누르기 시험 palm_press와 같은 준비)
   const w = 'vertical', C = COURSE(w, 'first_steps'), st = C.holds.find(h => h.role === 'start').name, b = BX(w, st);
@@ -98,11 +98,11 @@ for (const k of [2, 3]) { // 3·4번 얕은 턱 — 시작 홀드 두 손 + 발1
   DRILL.modes[6].scene = { cam: camOf(C, { off: 0.45, dist: 3.4, pitch: 0.2, target: [r3(x0), 1.5, r3(b.max.z + 0.3)] }), setup: [{ do: 'reset', pos: C.startPos.map(r3), yaw: r3(C.startYaw) }, { do: 'idle', s: 0.4 }],
     marks: [MK(w, st, 1, '시작 홀드(두 손)'), MK(w, fin, 2, '코스 마지막 홀드'), { n: 3, text: '꼭대기 모서리(두 손)', min: [r3(x0 - 0.42), r3(lip - 0.02), r3(z - 0.02)], max: [r3(x0 + 0.42), r3(lip + 0.02), r3(z + 0.02)] }],
     ready: '첫발 코스 앞 바닥에 서 있어요 — 처음부터 직접 오르는 시험이에요.',
-    steps: [{ mark: 1, now: '시작 홀드를 두 손으로 잡기', key: '{limbL} · {limbR}', cond: { hands: [st, st] } },
+    steps: [{ mark: 1, now: '시작 홀드를 양손으로 잡기', key: '{limbL} · {limbR}', cond: { hands: [st, st] } },
       { mark: 2, now: '발판을 디디며 코스 마지막 홀드까지', key: '{footMod} + 클릭 = 발 · {limbL} / {limbR} = 손 · {bodyU} = 몸 위로', cond: { anyHand: fin } },
-      { mark: 3, now: '꼭대기 모서리를 두 손으로 잡기', key: '{limbL} · {limbR}', cond: { hands: ['입문 벽', '입문 벽'] } },
+      { mark: 3, now: '꼭대기 모서리를 양손으로 잡기', key: '{limbL} · {limbR}', more: '오른손이 닿지 않으면 {bodyU}를 누른 채 겨눠 보세요', cond: { hands: ['입문 벽', '입문 벽'] } },
       { now: 'W를 눌러 올라서기', key: '{bodyU} 누르고 있기 — 도중에 떼면 멈춰요', cond: { top: r3(lip) } }],
-    see: ['꼭대기 모서리를 잡을 때 팔이 걸리거나 손이 뒤집히지 않는지', '1번 카드(잡은 상태에서 시작)와 올라서는 모습이 같은지'] }; }
+    see: ['마지막 홀드 → 꼭대기 모서리, 특히 오른손이 닿는지', 'W를 뗐다가 다시 눌렀을 때의 반응(1번 카드와 같은지)'] }; }
 for (const m of DRILL.modes) if (!m.scene) throw new Error('시험 장면이 없는 카드: ' + m.id);
 // 카드 번호(no)는 부르는 이름이다 — 카드를 더해도 있던 번호는 바꾸지 않는다(새 카드는 다음 번호).
 if (new Set(DRILL.modes.map(m => m.no)).size !== DRILL.modes.length || DRILL.modes.some(m => !(m.no >= 1))) throw new Error('모드 번호가 없거나 겹친다');

@@ -14,7 +14,7 @@ const CIRC = n => (n >= 1 && n <= 20 ? String.fromCharCode(0x2460 + n - 1) : '')
 const LIMB = (limb, i) => (limb === 'hand' ? (i ? '오른손' : '왼손') : i ? '오른발' : '왼발');
 
 export function makeDrillScene(api, def, title) {
-  const { sim, scene: S3, reset, push, step, tmpBox, setCam, screenOf, keyOf } = api;
+  const { sim, scene: S3, reset, push, step, tmpBox, setCam, screenOf, keyOf, helpFolded } = api;
   let job = null, ready = false, fail = '', failDetail = [], done = [], open = false, readyT = -1, after = [], seen = new Set();
   const steps = def.steps || [];
   // 표시: 상자 테두리(앞에 그려 가려지지 않게 — 노랑 위에 어두운 외곽선을 덧댄다) + 번호·글 꼬리표
@@ -31,7 +31,7 @@ export function makeDrillScene(api, def, title) {
   // "전체 순서" 펼침 단추 — 화면(canvas)이 아닌 요소라 게임의 마우스 입력(손)으로 가지 않는다
   panel.addEventListener('mousedown', e => { if (e.target.closest && e.target.closest('.more')) { e.preventDefault(); e.stopPropagation(); open = !open; } });
   const st = document.createElement('style'); st.textContent = `
-#scnpanel{position:fixed;right:16px;top:16px;width:330px;max-width:calc(100vw - 32px);box-sizing:border-box;background:${C.bg}eb;color:${C.fg};font:13px/1.5 system-ui,'Noto Sans KR',sans-serif;padding:9px 12px 10px;border-radius:8px;border:1px solid ${C.goal}88;z-index:40;pointer-events:none}
+#scnpanel{position:fixed;right:16px;top:16px;width:330px;max-width:calc(100vw - 32px);box-sizing:border-box;background:${C.bg}eb;color:${C.fg};font:13px/1.5 system-ui,'Noto Sans KR',sans-serif;padding:9px 12px 10px;border-radius:8px;border:1px solid ${C.goal}88;z-index:40;pointer-events:auto;overflow-y:auto;overscroll-behavior:contain}
 #scnpanel .lab{font-size:11.5px;color:${C.dim};letter-spacing:.02em}#scnpanel .now{font-size:16px;font-weight:800;color:${C.goal};margin:1px 0 2px}#scnpanel .key{font-size:12.5px;color:${C.fg}}
 #scnpanel .key .k,#drillkeys .k{display:inline-block;padding:0 6px;margin:0 2px;border-radius:4px;background:${C.fg};color:${C.bg};font-weight:800;font-size:11.5px}
 #scnpanel .opt{display:inline-block;margin-left:6px;padding:0 6px;border-radius:4px;border:1px solid ${C.goal};color:${C.goal};font-size:11px;font-weight:700}
@@ -44,7 +44,7 @@ export function makeDrillScene(api, def, title) {
 .scnmark .n{display:inline-block;min-width:17px;height:17px;border-radius:9px;background:${C.goal};color:${C.bg};font-weight:800;text-align:center;line-height:17px;margin-right:5px}
 .scnmark.ok{border-color:${C.done}}.scnmark.ok .n{background:${C.done}}.scnmark.later{opacity:.55;border-color:${C.dim}}.scnmark.later .n{background:${C.dim}}
 body.drill #help{top:auto;right:auto;left:50%;transform:translateX(-50%);max-width:calc(100vw - 32px);box-sizing:border-box;background:${C.bg}cc}
-body.drill #hud:not(.dev){width:auto;max-width:min(360px,calc(100vw - 32px));background:${C.bg}e0;color:${C.fg}}body.drill #hud .dtitle{font-size:15px;font-weight:800}body.drill #hud .ver{font-size:11px;opacity:.7}
+body.drill #hud:not(.dev){width:auto;max-width:min(360px,calc(100vw - 32px));background:${C.bg}e0;color:${C.fg}}body.drill #hud .dtitle{font-size:15px;font-weight:800}body.drill #hud .ok{color:${C.done};font-weight:700}body.drill #hud .ver{font-size:11px;opacity:.7}
 @media (max-width:690px){#scnpanel{top:84px}}`;
   document.head.appendChild(st); document.body.classList.add('drill');
   const holdOn = (i, name) => { const h = sim.climb.hands[i]; return h.st === 'hold' && h.edge && h.edge.box && h.edge.box.name === name; };
@@ -96,10 +96,20 @@ body.drill #hud:not(.dev){width:auto;max-width:min(360px,calc(100vw - 32px));bac
     if (!busy) h += `<div class=more role=button>${open ? '전체 순서 접기 ▴' : '전체 순서 ▾'}</div>`;
     if (!busy && open) h += (def.ready ? `<div class=rdy>● 준비: ${def.ready}</div>` : '') + `<ol>${steps.map((s, i) => `<li class="${done[i] ? 'ok' : i === cur ? 'cur' : ''}">${s.mark ? CIRC(s.mark) + ' ' : ''}${fillKeys(s.now)}${s.more ? ` — ${fillKeys(s.more)}` : ''}</li>`).join('')}</ol>` + (def.see && def.see.length ? `<ul>${def.see.map(t => `<li>${fillKeys(t)}</li>`).join('')}</ul>` : '');
     if (h !== panel._h) { panel.innerHTML = h; panel._h = h; }
-    const kb = [['wallStart', '다시 시작'], ['modeCards', '훈련 선택'], ['saveRec', '기록 저장'], ['viewMode', '시점 보기']].map(([id, t]) => `<span>${keyCap(id)} ${t}</span>`).join('');
+    // p3d-0.17.16(GPT 0.17.15 검토 "좁은 창"): 좁은 화면(가로 760px 아래)에서는 상세 조작 띠를 접고(K로 펼침) 아래 키 줄에 "조작 보기"를 더한다 ·
+    //   오른쪽 위 목록은 아래 줄(펼친 조작 띠가 있으면 그 위)까지만 커지고 안에서 스크롤한다. 목록은 화면(canvas) 밖 요소라 누르기·휠이 손·카메라로 가지 않는다
+    const narrow = innerWidth < 760 && !globalThis.OLDNARROWUI, folded = helpFolded ? helpFolded() : true;
+    const kb = [['wallStart', '다시 시작'], ['modeCards', '훈련 선택'], ['saveRec', '기록 저장'], ['viewMode', '시점 보기'], ...(narrow ? [['helpAll', folded ? '조작 보기' : '조작 접기']] : [])].map(([id, t]) => `<span>${keyCap(id)} ${t}</span>`).join('');
     if (kb !== keysBar._h) { keysBar.innerHTML = kb; keysBar._h = kb; }
     // 조작 안내 띠는 아래 키 줄 바로 위에(아래 줄이 두 줄로 접히면 그만큼 올린다)
-    const help = document.getElementById('help'); if (help) help.style.bottom = `${keysBar.getBoundingClientRect().height + 16}px`;
+    const help = document.getElementById('help'), kr = keysBar.getBoundingClientRect();
+    if (help) { help.style.bottom = `${kr.height + 16}px`; help.style.display = narrow && folded ? 'none' : '';
+      // 좁은 창에서 K로 펼친 조작 띠는 화면 높이의 45%까지만(안에서 스크롤 — 위로 넘쳐 목록을 덮던 것)
+      //   낮은 창이면 오른쪽 위의 "다음 동작"·"전체 순서" 단추가 가려지지 않는 만큼만(목록은 그 아래에서 스크롤)
+      const cap = narrow && !folded, mo = panel.querySelector('.more'), headB = mo ? mo.getBoundingClientRect().bottom + panel.scrollTop * 0 + 8 : panel.getBoundingClientRect().top + 60;
+      help.style.maxHeight = cap ? `${Math.max(60, Math.min(Math.round(innerHeight * 0.45), kr.top - 16 - headB - 8))}px` : ''; help.style.overflowY = cap ? 'auto' : ''; help.style.pointerEvents = cap ? 'auto' : ''; }
+    const floor = help && help.style.display !== 'none' && help.offsetHeight ? help.getBoundingClientRect().top : kr.top, pt = panel.getBoundingClientRect().top;
+    panel.style.maxHeight = `${Math.max(60, floor - 8 - pt)}px`;
     // 벽의 표시: 지금 단계의 표시만(펼치면 모두 — 끝낸 단계는 초록, 남은 단계는 흐리게). 단계 번호가 없는 표시는 펼쳤을 때만
     const nowN = S && S.mark ? S.mark : -1, doneN = new Set(steps.filter((s, i) => done[i] && s.mark).map(s => s.mark));
     for (const M of marks) { const isNow = M.m.n === nowN && !busy && !fail, show = group.visible && (isNow || open), cls = isNow ? '' : doneN.has(M.m.n) ? 'ok' : 'later';

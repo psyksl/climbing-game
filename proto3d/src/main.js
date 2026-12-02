@@ -17,7 +17,7 @@ import GALLERY from 'gallery-data'; // 동작 보기용 자료(받은 동작 전
 import { poseRaw } from './clipmotion.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.17.15';
+export const VERSION = 'p3d-0.17.16';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -326,7 +326,7 @@ if (DRILL) { const st = document.createElement('style'); st.textContent = `#mode
 // p3d-0.17.13 카드별 시험 장면(drillscene.js): T = 그 카드의 시험 자리로(잡은·디딘 상태까지 실제 계산 걸음으로 준비) · 벽·턱 표시 · "해 볼 것". 카드를 고르면 처음에 한 번 준비한다
 const DSC = (() => { if (!DRILL || !DRILL.mode) return null; const M = DRILL.set.modes.find(m => m.id === DRILL.mode); if (!M || !M.scene) return null;
   const T = BIND.find(b => b.id === 'wallStart'); if (T) T.label = '시험 자리로(이 카드의 시험 구간 — 잡은·디딘 상태까지 준비)';
-  return makeDrillScene({ sim, scene, reset, push: c => pending.push(c), tmpBox: setTmpBox, screenOf, keyOf: id => (id === 'modeCards' ? 'Esc' : keyName((BIND.find(b => b.id === id) || { keys: ['?'] }).keys[0])),
+  return makeDrillScene({ sim, scene, reset, push: c => pending.push(c), tmpBox: setTmpBox, screenOf, keyOf: id => (id === 'modeCards' ? 'Esc' : keyName((BIND.find(b => b.id === id) || { keys: ['?'] }).keys[0])), helpFolded: () => !!OPT.helpFold,
     step: inp => { physStep({ mx: 0, mz: 0, cxSign, cmd: [], ...inp }); gymStep(PHY.DT); },
     setCam: c => { if (!c) return; cam.yaw = c.yaw; cam.pitch = c.pitch; cam.dist = cam.eff = c.dist; cam.follow = null; cam.dirEff = null; if (c.target) cam.target.set(...c.target); } }, M.scene, DRILL.name); })();
 if (DSC) DSC.start();
@@ -428,9 +428,10 @@ const upLine = K => { const w = K.on ? K.upWhy || K.upInfo || '' : ''; if (!w ||
 const MT_KO = { ready: ['W를 누르고 있으면 위로 올라서요.', ''], stuck: ['지금 손 위치로는 올라서기 어려워요.', '손을 어깨너비로 모아 잡아 보세요.'], blocked: ['여기서는 올라설 자리가 없어요.', ''],
   // p3d-0.17.3 — 문구 임시(GPT에 시안 요청)
   one: ['꼭대기 모서리예요.', '두 손으로 잡고 W를 누르면 올라서요.'], split: ['두 손이 서로 다른 모서리를 잡고 있어요.', '같은 모서리를 두 손으로 잡아 보세요.'], go: ['올라서는 중…', ''],
-  // p3d-0.17.14 — 문구 임시(GPT에 시안 요청)
-  held: ['잠깐 멈췄어요.', 'W를 누르면 계속 올라가요.'], heldTop: ['윗면에 올라왔어요.', 'W = 일어서기 · A/D/S·점프 = 바로 움직이기'] };
-const mtLine = K => { const w = K.on ? (K.act ? (K.act.held ? (K.act.walk ? 'heldTop' : 'held') : 'go') : K.mtInfo || '') : ''; return w && MT_KO[w] ? `<div class="${w === 'stuck' || w === 'blocked' ? 'warn' : 'dim'}">${MT_KO[w][0]}${MT_KO[w][1] ? ` <span class=dim>${MT_KO[w][1]}</span>` : ''}</div>` : ''; };
+  // p3d-0.17.16 — GPT 0.17.15 검토의 문구(정상 멈춤). 키는 실제 배정에서. waitHold = W를 뗀 뒤 지지를 찾느라 눈에 띄게(0.3초 넘게) 기다릴 때만 · held = 멈춤(손·한 발 지지) · heldTop = 두 발이 윗면 안쪽이라 옆·아래 키·점프가 실제로 먹는 상태(A.walk)
+  waitHold: ['디딜 곳을 잡고 멈추는 중…', ''], held: () => [`멈췄어요 · ${kc('bodyU')}로 다시 올라가기`, ''], heldTop: () => [`윗면에 도착 · ${kc('bodyU')} 일어서기 · ${['bodyL', 'bodyD', 'bodyR'].map(kc).join('/')} 이동 · ${kc('jump')} 점프`, ''] };
+const kc = id => { const b = BIND.find(x => x.id === id); return b ? keyName(b.keys[0]) : id; };
+const mtLine = K => { const A = K.act, w = K.on ? (A ? (A.held ? (A.walk ? 'heldTop' : 'held') : A.req && !globalThis.OLDMTHOLD && (K.tick - A.req.tick) > 36 ? 'waitHold' : 'go') : K.mtInfo || '') : ''; const m = w && MT_KO[w] ? (typeof MT_KO[w] === 'function' ? MT_KO[w]() : MT_KO[w]) : null; return m ? `<div class="${w === 'stuck' || w === 'blocked' ? 'warn' : w === 'held' || w === 'heldTop' ? 'ok' : 'dim'}">${m[0]}${m[1] ? ` <span class=dim>${m[1]}</span>` : ''}</div>` : ''; };
 const sideKo = n => (/왼/.test(n || '') ? '왼발' : /오른/.test(n || '') ? '오른발' : '발'), FC_KO = { rise: '몸이 올라가 다리가 닿지 않음', reach: '몸이 옮겨 가 다리가 닿지 않음', joint: '다리가 꺾이는 한계', physics: '디딘 자리가 버티지 못함' };
 // 발 기록(GPT 시안): 일반 화면 = 무슨 일이 났는지 한 줄(지지가 풀린 것과 몸이 떨어지는 것을 구분한다), 개발 모드 = 홀드 이름·누가 디뎠는지·까닭까지
 const footLog = e => (e.type === 'lift' && e.placed === 'user' && e.fcause !== 'command' ? `${sideKo(e.name)} 지지가 풀렸어요.${OPT.dev ? ` <span class=dim>${e.hold} · 직접 선택 · ${FC_KO[e.fcause] || e.why}</span>` : ''}` : e.type === 'step' && e.assist ? `발 보조 · ${sideKo(e.name)}을 디뎠어요.${OPT.dev ? ` <span class=dim>${e.box} · 발 보조</span>` : ''}` : null);
