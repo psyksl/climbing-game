@@ -3,7 +3,7 @@
 //   손 = 좌·우 클릭(손 조작 2: 누르고 바로 뗌) · 발 = Shift + 클릭 · 몸 = W. 사람이 하듯이 손을 보내기 전에 미리보기가 "안 닿음"이면 W를 눌러 몸을 올리고(최대 1.2초) 보낸다.
 //   손을 보낼 때마다 적는 것: 겨눈 점(화면에 누른 자리의 세계 좌표) · 쉬운 조작이 맞춘 자리(aimGrip)와 그 상자 · 보이는 미리보기 문구 · 미리보기 판정(probe) · 실제 손 목표(grip)와 손목 자리 · 첫 거부 까닭.
 //   마지막: 꼭대기 모서리를 두 손 → W를 누르다 첫 손이 떠난 뒤 떼어 멈추는지(카드 1과 같은 시험) → 다시 W로 올라섬.
-// 사용: BUILD=한파일빌드.html [SEEDOFF=0.08(겨누는 자리를 흔드는 크기 m — 0이면 정확히)] [SEED=1] [HOLDW=0(W를 떼고 누름)] [OUT=결과.json] node test/card7_browser.mjs
+// 사용: BUILD=한파일빌드.html [ROUTE=old(0.17.16의 엇갈린 발 순서)] [SEEDOFF=0.08(겨누는 자리를 흔드는 크기 m — 0이면 정확히)] [SEED=1] [HOLDW=0(W를 떼고 누름)] [OUT=결과.json] node test/card7_browser.mjs
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url'; import { createRequire } from 'module';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url), { chromium } = require('playwright'), THREE = await import('three');
 const { makeGymData } = await import(pathToFileURL(path.join(HERE, '../src/world.js')).href);
@@ -50,7 +50,11 @@ async function foot(i, nm) { const p = front(nm, 0.5, -0.012);
   await untilTicks(24); const x = await st(); steps.push({ step: `${i ? '오른발' : '왼발'} → ${nm}`, res: r, wT, fprobe: pr.ok ? '닿음' : pr.why || '', rej: await lastReject('foot', i, k0), hands: x.h.map(h => h.box || h.st), feet: x.f.map(f => f.box || f.st), y: +x.y.toFixed(2), at: +(x.t / 120).toFixed(2) }); return r === '디딤'; }
 // 첫발 코스(봇의 정확 조준 길과 같은 차례 — test/gym_bot.mjs TRACE=1, 씨앗 1). 같은 홀드를 두 손이 잡는 곳은 왼쪽 0.25 · 오른쪽 0.75
 const L = box('입문 벽'), x0 = (box('첫발 시작').min.x + box('첫발 시작').max.x) / 2;
-const ROUTE = [['h', 1, '첫발 시작', 0.75], ['h', 0, '첫발 시작', 0.25], ['h', 0, '첫발 2', 0.25], ['h', 1, '첫발 2', 0.75], ['h', 0, '첫발 3'], ['h', 1, '첫발 4'], ['f', 0, '첫발 발6'], ['h', 0, '첫발 5'], ['f', 1, '첫발 발5'], ['f', 1, '첫발 발7'], ['h', 1, '첫발 6'], ['f', 0, '첫발 발8'], ['h', 0, '첫발 7'], ['f', 0, '첫발 발10'], ['f', 0, '첫발 발12'], ['h', 1, '첫발 완등', 0.75], ['h', 0, '첫발 완등', 0.25]];
+// 발의 차례(p3d-0.17.19에서 고침): 0.17.16의 순서는 **발이 좌우로 엇갈려 있었다**(왼발 = 0을 오른쪽 발판 발6·8·10·12에, 오른발 = 1을 왼쪽 발판 발5·7에 — 발의 거부 대부분과 꼭대기에서 한 발로 선 자세가 여기서 나왔다).
+//   지금: 왼발은 왼쪽(홀수) · 오른발은 오른쪽(짝수) 발판, 꼭대기 모서리로 가기 전에 두 발을 발11·발12에. ROUTE=old = 0.17.16의 순서 그대로(앞 판의 수와 견줄 때)
+const ROUTE_OLD = [['h', 1, '첫발 시작', 0.75], ['h', 0, '첫발 시작', 0.25], ['h', 0, '첫발 2', 0.25], ['h', 1, '첫발 2', 0.75], ['h', 0, '첫발 3'], ['h', 1, '첫발 4'], ['f', 0, '첫발 발6'], ['h', 0, '첫발 5'], ['f', 1, '첫발 발5'], ['f', 1, '첫발 발7'], ['h', 1, '첫발 6'], ['f', 0, '첫발 발8'], ['h', 0, '첫발 7'], ['f', 0, '첫발 발10'], ['f', 0, '첫발 발12'], ['h', 1, '첫발 완등', 0.75], ['h', 0, '첫발 완등', 0.25]];
+const ROUTE_NEW = [['h', 1, '첫발 시작', 0.75], ['h', 0, '첫발 시작', 0.25], ['h', 0, '첫발 2', 0.25], ['h', 1, '첫발 2', 0.75], ['h', 0, '첫발 3'], ['h', 1, '첫발 4'], ['f', 1, '첫발 발6'], ['f', 0, '첫발 발5'], ['h', 0, '첫발 5'], ['f', 0, '첫발 발7'], ['h', 1, '첫발 6'], ['f', 1, '첫발 발8'], ['h', 0, '첫발 7'], ['f', 0, '첫발 발9'], ['f', 1, '첫발 발10'], ['h', 1, '첫발 완등', 0.75], ['h', 0, '첫발 완등', 0.25], ['f', 0, '첫발 발11'], ['f', 1, '첫발 발12']];
+const ROUTE = E.ROUTE === 'old' ? ROUTE_OLD : ROUTE_NEW;
 let stop = '';
 for (const [k, i, nm, t] of ROUTE) { let ok = k === 'h' ? await hand(i, nm, t ?? 0.5) : await foot(i, nm); if (!ok && k === 'f') { await pg.waitForTimeout(300); ok = await foot(i, nm); steps[steps.length - 1].step += ' (다시)'; } const x = await st(); if (!x.on && x.gnd && x.y < 0.3 && steps.length > 3) { stop = `${steps[steps.length - 1].step} 뒤 바닥으로 떨어짐`; break; } if (!ok && k === 'h') { await pg.waitForTimeout(300); const again = await hand(i, nm, t ?? 0.5); steps[steps.length - 1].step += ' (다시)'; if (!again) { stop = `${nm}을(를) 두 번 못 잡음`; break; } } }
 // 꼭대기 모서리: 오른손 → 왼손(입문 벽 윗모서리, 몸 가운데 ±0.2m)

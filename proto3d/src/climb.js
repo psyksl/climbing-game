@@ -1531,6 +1531,8 @@ function limbsStep(S, dt, only = null) {
     if ((jn && !A.jump) || (A.tried ? pr.ok && S.body.pos.distanceTo(A.pos0) > 0.05 : pr.ok || (pr.short !== undefined && pr.short <= CL.ARM_TRY - 0.05))) { H.arm = null; command(S, { type: 'hand', i: H.i, p: A.p, armed: true, ...(A.pick ? { fromPick: true } : {}) }); }
     else if (A.t > CL.ARM_T) { H.arm = null; deny(S, H, 'hand', pr.why || '닿지 않음'); }
     else A.jump = jn; }
+  // 거둔 새 잡기를 잡던 자리로(p3d-0.17.19 — 위 CANCEL_WHY 자리에서 맡긴 것): 그 손이 아직 빈손이고 벽에 붙어 있을 때만. 돌아가는 뻗기는 뻗기 전 검사 없이(돌아가는 것은 안전한 쪽) · 뛰는 중에는 걸지 않는다
+  if (!only) for (const H of K.hands) if (H.cancelBack) { const bk = H.cancelBack; H.cancelBack = null; if (H.st === 'free' && K.on && !jumping(S) && !S.dry) { note(S, 'guard', 'hand', H.i, '새 잡기를 거두고 잡던 자리로 돌아감'); command(S, { type: 'hand', i: H.i, p: bk.toArray(), armed: true, planned: true, back: true }); } }
   for (const H of only ? [only] : K.hands) {
     if (H.st !== 'reach') continue;
     // 자동 이동 보호(p3d-0.15.6, 옵션 autoGuard) — 위험해진 요청의 중단: 손을 보내는 동안 **버티던 다른 손의 팔이 제 몸에 걸리기 시작하면**(물리의 걸림이 GUARD_JAM초 넘게 이어짐. 0.15초가 되면 놓친다) 그 뻗기를 그만두고 잡던 자리로 돌아간다.
@@ -2592,7 +2594,11 @@ export function stepClimb(S, inp, dt) {
     //   끌려가지 못한 새 손의 잡기를 거둔다(먼저 잡은 손·발은 그대로). 다른 턱을 잡은 손은 전처럼 놓는다(0.11.4의 사용자 결정). OLDMATCHREL = 전처럼
     if (L > CL.ARM + h.slack + 0.01) { const same = !globalThis.OLDMATCHREL && h.edge && held.some(o => o !== h && !(o.slack > 0) && o.st === 'hold' && o.edge && o.edge.box === h.edge.box);
       // 문구(GPT의 0.15.1 재검토, 임시): 새 잡기를 거둘 때는 CANCEL_WHY. 먼저 잡은 접촉이 실제로 남아 있는지는 기록의 keptGrip에 적고(kept는 거부 기록이 이미 다른 뜻으로 쓴다) 화면이 그때만 "현재 잡기를 유지했어요"를 덧붙인다
-      if (same || (keepHoldOn(S) && held.some(o => o !== h && !(o.slack > 0) && o.st === 'hold'))) { releaseHand(S, h.i, CANCEL_WHY, 'reject'); const e = K.log[K.log.length - 1]; if (e && e.why === CANCEL_WHY) { e.keptGrip = K.hands.some(o => o !== h && o.st === 'hold'); e.sameHold = !!same; } }
+      // p3d-0.17.19 거둔 새 잡기는 잡던 자리로 돌아간다(OLDCANCELBACK = 전처럼 빈손): 완등 홀드를 두 손으로 잡고 꼭대기 모서리로 한 손씩 옮길 때, 둘째 손이 잡기 보정(8 ~ 11cm)으로 잡혔다가
+      //   몸이 끌려 올라가지 못해 여기서 거둬지면 그 손이 빈손으로 남았다(카드 7 실제 키·마우스 12번에 4 — 한 손으로 모서리에 매달림). 거부는 놓기가 아니다: 그 손이 홀드를 떠나 온 것이면(h.prevGrip)
+      //   다음 걸음에 잡던 자리로 돌려보낸다(아래 손 걸음의 H.cancelBack — 이 자리는 잡은 손들을 도는 중이라 명령을 바로 넣지 않는다)
+      const bkC = !globalThis.OLDCANCELBACK && h.prevGrip && !h.noAbort && !h.drag ? h.prevGrip.clone() : null;
+      if (same || (keepHoldOn(S) && held.some(o => o !== h && !(o.slack > 0) && o.st === 'hold'))) { releaseHand(S, h.i, CANCEL_WHY, 'reject'); if (bkC && h.st === 'free') h.cancelBack = bkC; const e = K.log[K.log.length - 1]; if (e && e.why === CANCEL_WHY) { e.keptGrip = K.hands.some(o => o !== h && o.st === 'hold'); e.sameHold = !!same; } }
       else for (const o of held) if (o !== h && !(o.slack > 0) && o.st === 'hold') releaseHand(S, o.i, '잡으려고 놓음(잡기 보정)'); } }
   // K.shockNow = 진단용(읽기만 — 이 걸음의 충격)
   const shock = lim.length ? armDv / lim.length : 0; K.shockNow = shock;
