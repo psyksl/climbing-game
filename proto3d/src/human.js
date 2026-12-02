@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import DATA from './human_data.json' with { type: 'json' };
 import { DIM } from './rig.js';
 import { makeHandFit, EDGE_D } from './handfit.js';
-import { palmHandDir } from './climb.js';
+import { palmHandDir, CL } from './climb.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const UP = V(0, 1, 0), FWD = V(0, 0, 1);
@@ -299,8 +299,8 @@ export function makeRetarget(ctrl, H) {
         const pp = HF.palmPen(h, near, pw, q);
         // p3d-0.17.8: 손바닥 쪽으로 넘어가는 손(palmS > 0)은 숙여서 손바닥 겉이 더 드는 각을 쓰지 않는다(4mm까지 허용하던 무게 평균이 넘어가는 손을 턱에 7.9mm 넣었다). OLDPALMCLEAR = 전처럼
         if (dg && Hd.palmS > 0.001 && !globalThis.OLDPALMCLEAR && pp > Math.max(0.002, cand.length ? cand[0].pp : 0)) continue;
-        const P = HF.grip(h, kind, edge.box, near, pw, q, 0.012, eX); cand.push({ dg, pp, sc: Object.values(P.f).reduce((s2, v) => s2 + v.sc, 0) + Math.max(0, pp - 0.004) * 4000 + dg * 0.15 }); }
-      const ct = HF.soft(cand, e => e.sc, ['dg'], 6), qT = Q().setFromAxisAngle(k, ct.dg * Math.PI / 180).multiply(qw), P = HF.grip(h, kind, edge.box, near, pw, qT, 0.012, eX); dbg.on = P.on;
+        const P = HF.grip(h, kind, edge.box, near, pw, q, 0.012, eX, d < CL.SHALLOW_FRAME); cand.push({ dg, pp, sc: Object.values(P.f).reduce((s2, v) => s2 + v.sc, 0) + Math.max(0, pp - 0.004) * 4000 + dg * 0.15 }); }
+      const ct = HF.soft(cand, e => e.sc, ['dg'], 6), qT = Q().setFromAxisAngle(k, ct.dg * Math.PI / 180).multiply(qw), P = HF.grip(h, kind, edge.box, near, pw, qT, 0.012, eX, d < CL.SHALLOW_FRAME); dbg.on = P.on;
       setWorld(hb, qw.clone().slerp(qT, wF * (1 - wPP) * (1 - offG))); HF.put(H, h, P, wF * (1 - offG));
       dbg.kind = kind; dbg.depth = d; dbg.tilt = ct.dg; dbg.cand = cand.map(e => [e.dg, +e.sc.toFixed(1), +(e.pp * 100).toFixed(1)]); dbg.f = Object.fromEntries(Object.entries(P.f).map(([k2, v]) => [k2, { a: v.a, b: v.b, t: v.t, u: v.u, pen: v.pen, gap: v.gap, off: v.off, pb: v.pen > 0 ? v.pb : null }])); }
     // 짚는 손의 손목 맞춤(GPT 요청 "손바닥이 윗면을 향하도록 손목도"): 손바닥 쪽을 바로 아래로 돌린다(그림만 — 손목 자리는 그대로, 짚기 무게만큼). 손바닥 겉이 지금보다 2mm 넘게(그리고 4mm 넘게) 더 들면 덜 돌리고(1 · 0.75 · 0.5 · 0.25), 아래팔에서 WRIST_MAX를 넘지 않게. OLDPALMWRIST = 전처럼

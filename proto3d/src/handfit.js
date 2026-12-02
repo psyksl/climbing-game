@@ -90,7 +90,7 @@ export function makeHandFit(H, fingerAxis) {
     for (const k of keys) o[k] /= wS; o.sc = best.sc; o.pen = best.pen; o.gap = best.gap; o.pb = best.pb; return o; }
   // 잡은 손: kind = jug | edge. 돌려주는 값 = 손가락마다 지역 회전(01·02·03)과 고른 값
   // ext(p3d-0.17.8, 좁은 턱) = { t: 모서리 방향, lo, hi: 모서리 양 끝의 t 자리 } — 기본 쥔 모양에서 패드(끝마디 가운데)가 모서리 끝 4mm 안에 들지 않는 손가락은 턱에 얹지 않고 손바닥 쪽으로 느슨히 접는다(들지만 않게)
-  function grip(h, kind, box, near, pw, qw, r = 0.012, ext = null) {
+  function grip(h, kind, box, near, pw, qw, r = 0.012, ext = null, low = false) {
     const tgt = ANG[KIND_TGT[kind]], out = { kind, f: {}, on: 0 };
     for (const f of FING) { let off = false; if (ext) { const L = T.grip[h][kind][f], e1 = L.find(e => e.a === 1 && e.b === 1) || L[L.length - 1], W = toW(e1.pts, pw, qw), sp = W[2].clone().lerp(W[3], 0.5).dot(ext.t); off = sp < ext.lo + 0.004 || sp > ext.hi - 0.004; }
       const c = soft(T.grip[h][kind][f], e => { const s = score(toW(e.pts, pw, qw), near, off ? null : box, r); e.pen = s.pen; e.gap = s.gap; e.pb = s.pb; return off ? s.pen * 4000 + (Math.abs(e.a - 1.2) + Math.abs(e.b - 1.2)) * 2 : s.pen * 4000 + Math.abs(s.gap - 0.003) * 1000 + (Math.abs(e.a - 1) + Math.abs(e.b - 1)) * 2; }, ['a', 'b']);
@@ -100,7 +100,10 @@ export function makeHandFit(H, fingerAxis) {
     //   과녁 = 굽힌 검지의 첫 마디 60% 자리 옆(엄지 쪽 1.8cm — 두 손가락 반지름. 실험값: PIP 옆에 패드를 대면 엄지 끝이 접힌 손가락 위로 1.5cm 솟아 보였다). 엄지 뿌리 쪽은 손바닥 살 속이라 끝 두 마디만 들어감을 보고 3mm까지는 살 눌림으로 본다
     const ix = out.f.index, ip = toW(fingerQ(h, 'index', fingAng(ANG.flat, tgt, 'index', ix.a, ix.b)).pts, pw, qw), tg = ip[0].clone().lerp(ip[1], 0.6).addScaledVector(S[h].side.clone().applyQuaternion(qw), 0.018);
     // 기본: 엄지를 굽힌 검지의 가운데 마디 위(손등 쪽 1.5cm · 엄지 쪽 0.6cm)로 감는다 — 풀 크림프의 엄지. 검지 옆에 세우면(위 과녁, THUMBSIDE) 뒤·바깥 위에서 접힌 손가락 위로 솟아 보였다(사용자가 지적한 모양) — 실험값, GPT 그래픽 판단 대기
-    if (!globalThis.THUMBSIDE) { const mid = ip[1].clone().lerp(ip[2], 0.5), seg = ip[2].clone().sub(ip[1]).normalize(), pc = pw.clone().addScaledVector(S[h].fingF.clone().applyQuaternion(qw), 0.06).addScaledVector(S[h].palmN.clone().applyQuaternion(qw), 0.02), dv = mid.clone().sub(pc); dv.addScaledVector(seg, -dv.dot(seg)).normalize(); tg.copy(mid).addScaledVector(dv, 0.015).addScaledVector(S[h].side.clone().applyQuaternion(qw), 0.006); }
+    // p3d-0.17.13(GPT 0.17.9 검토 — 기획·UI 답 "8mm 턱의 엄지는 검지 옆에 낮게 · 엄지가 검지를 덮는 형태는 풀 크림프에 따로"): 얕은 턱(low — 깊이 3.5cm 아래, human.js가 정함)은 엄지 패드를 굽힌 검지의 첫 마디 옆(엄지 쪽 1.8cm)에서
+    //   손바닥 쪽으로 1cm 낮춘 자리에 댄다 — 검지 위로 감지도(풀 크림프) 접힌 손가락 위로 솟지도(검지 옆에 세움 — 0.17.7 사용자 지적) 않게. 엄지가 벽·턱에 드는 것은 아래 고르기가 막는다(3mm까지 살 눌림). OLDTHUMBLOW = 전처럼(감음)
+    if (low && !globalThis.OLDTHUMBLOW) tg.copy(ip[0]).lerp(ip[1], 0.5).addScaledVector(S[h].side.clone().applyQuaternion(qw), 0.018).addScaledVector(S[h].palmN.clone().applyQuaternion(qw), 0.010);
+    else if (!globalThis.THUMBSIDE) { const mid = ip[1].clone().lerp(ip[2], 0.5), seg = ip[2].clone().sub(ip[1]).normalize(), pc = pw.clone().addScaledVector(S[h].fingF.clone().applyQuaternion(qw), 0.06).addScaledVector(S[h].palmN.clone().applyQuaternion(qw), 0.02), dv = mid.clone().sub(pc); dv.addScaledVector(seg, -dv.dot(seg)).normalize(); tg.copy(mid).addScaledVector(dv, 0.015).addScaledVector(S[h].side.clone().applyQuaternion(qw), 0.006); }
     const c = soft(T.thumb[h][kind], e => { const W = toW(e.pts, pw, qw), s = score(W, near, null, 0.008, 'tip'); e.pen = s.pen; e.gap = W[2].clone().lerp(W[3], 0.5).distanceTo(tg); return Math.max(0, s.pen - 0.003) * 4000 + e.gap * 400 + e.t * 1 + e.u * 1; }, ['t', 'u']);
     out.f.thumb = { ...c, loc: fingerQ(h, 'thumb', gripThumb(c.t, c.u)).loc };
     if (globalThis.THUMBDBG2) globalThis.THUMBDBG2.push({ h, L: T.thumb[h][kind].map(e => [e.t, e.u, +(e.pen * 1000).toFixed(1), +(e.gap * 100).toFixed(1), +e.sc.toFixed(1)]) });
