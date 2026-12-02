@@ -724,9 +724,11 @@ const legOver = (S, hj, knee, ank, sx) => { const r = Math.max(legExcess(qArr(pe
 const holdOver = (P, B) => Math.max(Math.min(P, B), B - CL.PELVIS_ALLOW);
 function hipOver(S, i, hj, ank) { const sx = i ? -1 : 1, r = legIK(S, hj, ank, S.body.yaw, sx); return legOver(S, hj, r.ik.mid, ank, sx); }
 // 디딘 채로 버틸 수 있는가(걸음마다): 골반의 틀과 곧은 틀 둘 다에서 넘을 때만 넘은 것으로 본다(골반이 돌아와 풀 수 있는 넘침으로는 발을 떼지 않는다 — 옛 규칙의 골반 층은 관절을 보지 않고 돌아서, 곧은 틀로는 멀쩡한 다리가 골반의 틀로 30° 넘게 재져 다른 벽 장면의 디딘 발이 떨어졌다)
-function hipHold(S, i, hj, ank) { const sx = i ? -1 : 1, r = legIK(S, hj, ank, S.body.yaw, sx), a = [vArr(hj), vArr(r.ik.mid), vArr(ank), sx], P = legExcess(qArr(pelvisQ(S)), ...a), B = legExcess(qArr(Q().setFromAxisAngle(UP, S.body.yaw)), ...a);
+// p3d-0.17.22: 재는 무릎 = 지금 몸의 무릎(앞 걸음에 그린 굽힘 쪽 S.poleS — 그림과 물리가 같은 무릎). 전에는 걸음마다 새로 고른 무릎으로 쟀다 — 고르기가 반대쪽(115° → −41°)으로 뒤집히면
+//   그려진 무릎은 걸음에 0.3°씩만 따라가는데(반 바퀴 가까이 떨어진 두 방향의 섞기) 판정만 31cm 떨어진 새 무릎으로 39 ~ 42° 넘침을 읽어 0.25초 뒤 몸무게를 받치던 발을 뗐다(실제 다리는 한계 안). OLDHOLDKNEE = 전처럼
+function hipHold(S, i, hj, ank) { const sx = i ? -1 : 1, pl = !globalThis.OLDHOLDKNEE && S.pw && S.poleS && S.poleS['kn' + (i ? 'R' : 'L')], r = pl ? { ik: twoBone(hj, ank, DIM.thigh, DIM.shin, pl), drawn: true } : legIK(S, hj, ank, S.body.yaw, sx), a = [vArr(hj), vArr(r.ik.mid), vArr(ank), sx], P = legExcess(qArr(pelvisQ(S)), ...a), B = legExcess(qArr(Q().setFromAxisAngle(UP, S.body.yaw)), ...a);
   // 진단(읽기만 — 시험이 건다): 항목별 값
-  if (globalThis.HIPHOLDDBG) globalThis.HIPHOLDDBG({ i, P, B, knee: r.ik.mid.clone(), hj: hj.clone(), ank: ank.clone(), Pp: legParts(qArr(pelvisQ(S)), ...a), Bp: legParts(qArr(Q().setFromAxisAngle(UP, S.body.yaw)), ...a), picked: !!r.picked, kneeOver: r.kneeOver || 0 });
+  if (globalThis.HIPHOLDDBG) globalThis.HIPHOLDDBG({ i, P, B, knee: r.ik.mid.clone(), hj: hj.clone(), ank: ank.clone(), Pp: legParts(qArr(pelvisQ(S)), ...a), Bp: legParts(qArr(Q().setFromAxisAngle(UP, S.body.yaw)), ...a), picked: !!r.picked, kneeOver: r.kneeOver || 0, drawn: !!r.drawn });
   return holdOver(P, B); }
 function legIK0(S, hj, ank, yaw, sx, placed = true, fixed = false) {
   // 새 규칙은 디딘 발과 보내는 발에만 쓴다(placed). 늘어뜨린 발·뛰는 중에 접어 올린 다리는 발이 고관절 바로 아래를 오가서 "발의 자리"가 뜻이 없다(해 보니 한 걸음 튐이 캡처 동작에서 65 → 166회로 늘었다) → 0.8.8의 규칙 그대로
