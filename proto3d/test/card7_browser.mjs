@@ -73,5 +73,7 @@ if (lipOk && !held) say(`  꼭대기에서 W를 누르는 동안 화면 왼쪽 �
 check('다시 W로 윗면에 섬', !!top, top ? `몸 높이 ${top.y.toFixed(2)}m` : '');
 for (const s of steps) say(`  ${String(s.at).padStart(6)}초 ${s.step}: ${s.res}${s.wT ? ` · 먼저 W ${s.wT}초` : ''}${s.rej ? ` · 첫 거부 "${s.rej}"` : ''}${s.aim ? ` · 겨눈 ${s.aim} · 맞춘 ${s.aimGrip} · 미리보기 ${s.probe.ok ? '닿음' : s.probe.why}${s.tip ? ` "${s.tip}"` : ''} · 손 목표 ${s.goal} · 손목 ${s.wrist}` : ''} · 손 ${s.hands.join('/')} · 발 ${s.feet.join('/')} · 몸 ${s.y}m`);
 check('페이지 오류 없음', !errs.length, errs.join(' / '));
+// EVDUMP=1 — 거부·보호·놓침·막힘 기록을 모두(걸린 팔·까닭까지 — p3d-0.17.19 뒤: 어느 팔이 왜 걸려 뻗기를 그만뒀는지)
+if (E.EVDUMP) for (const l of await P(() => __p3.climbLog().filter(e => /reject|deny|guard|slip|blk|cancel/.test(e.type)).map(e => `${e.t.toFixed(2)} ${e.type}${e.limb ? '/' + e.limb + (e.i ?? '') : ''} ${e.name || ''} ${e.why || ''}${e.other !== undefined ? ' · 걸린 팔 ' + e.other + ' ' + (e.jam ?? '') + ' ' + (typeof e.why === 'string' ? '' : JSON.stringify(e.why)) : ''}${e.blk ? ' ' + JSON.stringify(e.blk).slice(0, 160) : ''}`))) say('    ev ' + l.slice(0, 300));
 if (E.OUT) fs.writeFileSync(E.OUT, JSON.stringify({ build: path.basename(build), noise: NOISE, seed: E.SEED || 1, stop, lipOk, held, top: !!top, steps, log }, null, 1));
 await b.close(); say(`실패 ${fails}`); process.exit(fails ? 1 : 0);
