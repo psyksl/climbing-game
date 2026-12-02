@@ -892,6 +892,11 @@ function planSame(sig, S, i, goal, k = 1) { const b = S.body, fb = S.climb.fb, Z
   if (Math.abs(sig.pos[0] - b.pos.x) > T.pos || Math.abs(sig.pos[1] - b.pos.y) > T.pos || Math.abs(sig.pos[2] - b.pos.z) > T.pos || Math.abs(sig.yaw - b.yaw) > T.ang) return false;
   for (let a = 0; a < sig.x.length; a++) { const tol = a === FBI.PX || a === FBI.PY || a === FBI.PZ ? T.pos : T.ang; if (Math.abs(sig.x[a] - fb.x[a]) > tol || Math.abs(sig.xs[a] - fb.xs[a]) > tol || Math.abs(sig.v[a] - fb.v[a]) > T.vel) return false; }
   return true; }
+// 진단용(PLANDBG): 표식에서 가장 크게 벗어난 값(허용 범위의 몇 배인지)
+function planDiff(sig, S, i, goal, k = 1) { const b = S.body, fb = S.climb.fb, Z = S.climb.pz, T = { pos: PLAN_TOL.pos * k, ang: PLAN_TOL.ang * k }; if (!sig) return '표식 없음'; if (sig.key !== planKey(S, i, goal)) return '열쇠가 다름: ' + sig.key.split('|').map((v, j) => (v !== planKey(S, i, goal).split('|')[j] ? `${j}:${v}→${planKey(S, i, goal).split('|')[j]}` : '')).filter(Boolean).join(' ');
+  const L = [['twist', Math.abs(sig.look[2] - Z.twist) / T.ang], ['pos.x', Math.abs(sig.pos[0] - b.pos.x) / T.pos], ['pos.y', Math.abs(sig.pos[1] - b.pos.y) / T.pos], ['pos.z', Math.abs(sig.pos[2] - b.pos.z) / T.pos], ['yaw', Math.abs(sig.yaw - b.yaw) / T.ang]];
+  for (let a = 0; a < sig.x.length; a++) { const tol = a === FBI.PX || a === FBI.PY || a === FBI.PZ ? T.pos : T.ang; L.push([`x${a}`, Math.abs(sig.x[a] - fb.x[a]) / tol], [`xs${a}`, Math.abs(sig.xs[a] - fb.xs[a]) / tol]); }
+  return L.filter(v => v[1] > 0.5).sort((p, q) => q[1] - p[1]).slice(0, 5).map(v => `${v[0]} ${v[1].toFixed(2)}배`).join(' · '); }
 // 계산을 시작하는 순간의 재료(작업이 여러 걸음에 걸쳐도 이 값으로 굴린다. 그사이 상태가 표식에서 벗어나면 작업을 버리고 다시 시작한다 — planTick)
 function planSnap(S, i, goal) { const K = S.climb, fb = K.fb, c = fb && fb.ctx, b = S.body; if (!K.on || !fbOn(K) || !c || !K.T) return null;
   const held = K.hands.filter(h => h.i !== i && h.st === 'hold'); if (!held.length) return null;
@@ -984,13 +989,13 @@ function planTick(S, inp) { const K = S.climb, G = globalThis;
   // 손 미리 보내 보기(p3d-0.15.9): 겨누는 동안 하던 같은 손·같은 목표의 작업은 명령이 이어받는다(버리고 다시 시작하지 않는다 — 미리 돌려 보기는 0.1~0.4초가 걸린다. 답이 그때의 상태에도 맞는지는 아래에서 본다)
   let J = P.job; if (J && want.cmd && !J.cmd && dryOn(S) && J.i === want.i && J.goal.distanceToSquared(want.goal) < 1e-6) J.cmd = true;
   const sameJob = J && J.i === want.i && J.goal.distanceToSquared(want.goal) < 1e-6 && (want.cmd ? J.cmd : !J.cmd) && J.sig.key === planKey(S, J.i, J.goal);
-  if (!sameJob) { const sn = planSnap(S, want.i, want.goal), sig = planSig(S, want.i, want.goal);
+  if (!sameJob) { const sn = planSnap(S, want.i, want.goal), sig = planSig(S, want.i, want.goal); if (G.PLANDBG && want.cmd && J && J.cmd) console.log(`  [검사] 걸음 ${K.tick} 기다림 ${want.w.t} 새 작업(${J.i !== want.i ? '다른 손' : J.sig.key !== planKey(S, J.i, J.goal) ? planDiff(J.sig, S, J.i, J.goal) : '다른 목표'} · 일 ${J.units})`);
     if (!sn) { const val = { act: 'go', a: null }; P.res[want.i] = { sig, goal: want.goal.clone(), val, units: 0, tick: K.tick }; P.job = null; if (want.cmd) send(want.H, want.w, val); return; }
     J = P.job = { i: want.i, goal: want.goal.clone(), sig, cmd: want.cmd, gen: planJobG(S, want.i, want.goal, sn, want.pt ? Array.from(want.pt) : null), units: 0, mid: false }; }
   // 손 조작 2에서 붙은 손의 옮길 곳을 고르는 동안(inp.pickI — 화면이 넘긴다)은 떼는 순간 곧 쓸 답이다 → 기다리는 명령과 같은 양으로 계산한다(손 미리 보내 보기 켬에서만)
   for (let n = want.cmd || (dryOn(S) && inp && inp.pickI === want.i) ? (G.PLAN_BUD_CMD ?? 12) : (G.PLAN_BUD ?? 4); n > 0;) { const r = J.gen.next(); J.units++;
     // 뻗기 전 검사의 답이 나온 자리(-1): 기다리는 명령이면 그 답이 지금 상태에도 맞는지 여기서 본다(전에는 작업의 끝에서 봤다). 벗어났으면 처음부터 다시
-    if (!r.done && r.value === -1) { if (want.cmd && !G.OLDPLANSEND && !planSame(J.sig, S, J.i, J.goal, G.PLAN_LOOSE ?? 4)) { want.w.re = (want.w.re || 0) + 1; P.job = null; break; } J.mid = true; continue; }
+    if (!r.done && r.value === -1) { if (want.cmd && !G.OLDPLANSEND && !planSame(J.sig, S, J.i, J.goal, G.PLAN_LOOSE ?? 4)) { want.w.re = (want.w.re || 0) + 1; if (G.PLANDBG) console.log(`  [검사] 걸음 ${K.tick} 기다림 ${want.w.t} 다시 시작(답 자리 · 일 ${J.units}) ${planDiff(J.sig, S, J.i, J.goal, G.PLAN_LOOSE ?? 4)} · 몸 빠르기 ${S.body.vel.length().toFixed(3)}`); P.job = null; break; } J.mid = true; continue; }
     n -= r.done ? 1 : (r.value || 1);
     if (r.done) { P.res[J.i] = { sig: J.sig, goal: J.goal, val: r.value, units: J.units, tick: K.tick }; P.job = null;
       // p3d-0.15.7(GPT의 0.15.6 검토 4절): 기다리던 명령의 답이 나온 걸음에, 답을 계산하기 시작한 때의 상태(몸의 자리·전신 자세·그 빠르기)가 **지금도 느슨한 범위(PLAN_LOOSE) 안**인지 본다(손발·옵션이 바뀐 것은 위의 sameJob이 걸음마다 본다).
@@ -998,7 +1003,11 @@ function planTick(S, inp) { const K = S.climb, G = globalThis;
       if (want.cmd) { const D = K.planDrift || (K.planDrift = { n: 0, strict: 0, loose: 0 }), okS = planSame(J.sig, S, J.i, J.goal, 1), okL = okS || planSame(J.sig, S, J.i, J.goal, G.PLAN_LOOSE ?? 4); D.n++; if (!okS) D.strict++; if (!okL) D.loose++;
         // 미리 보내 보기까지 한 작업(J.mid): 다시 계산하지 않고 보낸다 — 다만 그사이 자세가 벗어났는데 끝이 "거부"면 그 거부는 쓰지 않는다('모름' = 전처럼 보낸다. 낡은 답으로 손을 붙잡아 두지 않는다)
         if (J.mid) { if (!okL && r.value.dry && r.value.dry.end === 'reject') r.value.dry = { ...r.value.dry, end: 'unsure', kind: 'drift' }; send(want.H, want.w, r.value); }
-        else if (okL || G.OLDPLANSEND) send(want.H, want.w, r.value); else want.w.re = (want.w.re || 0) + 1; }
+        // p3d-0.17.22: 걸림이 한 번도 없던 "그대로 보냄"은 문턱에서 멀다 → 계산하는 몇 걸음 사이에 자세가 느슨한 범위를 조금 넘었어도(PLAN_DRIFT배까지: 기본 4배 = 4.8cm·9°) 그 답으로 보낸다.
+        //   W로 오르는 중(골반이 초당 70°로 도는 동안)에는 4~5걸음의 계산이 끝날 때마다 범위 밖이라 아홉 번 다시 계산하다 0.35초 뒤 "자세 확인이 끝나지 않아 취소됨"이었다(답은 아홉 번 모두 걸림 0의 '보냄'). 걸림이 있던 답·거부는 전처럼 다시 계산한다. OLDPLANDRIFT = 전처럼
+        else if (okL || G.OLDPLANSEND) send(want.H, want.w, r.value);
+        else if (!G.OLDPLANDRIFT && planClear(r.value) && planSame(J.sig, S, J.i, J.goal, (G.PLAN_LOOSE ?? 4) * (G.PLAN_DRIFT ?? 4))) { D.go = (D.go || 0) + 1; note(S, 'plan', 'hand', J.i, '자세가 움직이는 중 — 걸림 없는 답으로 보냄'); send(want.H, want.w, r.value); }
+        else { want.w.re = (want.w.re || 0) + 1; if (G.PLANDBG) console.log(`  [검사] 걸음 ${K.tick} 기다림 ${want.w.t} 다시 시작(끝 · 일 ${J.units} · 답 ${r.value.act}${r.value.after ? '(뒤에 풀림)' : ''} 걸림 ${r.value.a ? r.value.a.jam.map(v => v.toFixed(2)).join('/') : '-'} 모자람 ${r.value.a && r.value.a.far !== null ? r.value.a.far.toFixed(3) : '-'}) ${planDiff(J.sig, S, J.i, J.goal, G.PLAN_LOOSE ?? 4)}`); } }
       break; } } }
 // 미리보기도 같은 검사를 거친다(옵션 켬에서만): 눌렀을 때 손을 떼지 않고 거부될 자리는 "현재 자세에서 막힘"으로 보인다(미리보기와 실제 판정은 같은 함수).
 //   p3d-0.15.6: 계산하지 않고 유효한 답만 읽는다. 답이 아직 없으면 planWait = true(화면이 "자세 확인 중"을 보일 수 있다)
