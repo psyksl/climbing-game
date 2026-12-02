@@ -1008,7 +1008,10 @@ function planTick(S, inp) { const K = S.climb, G = globalThis;
         // p3d-0.17.22: 걸림이 한 번도 없던 "그대로 보냄"은 문턱에서 멀다 → 계산하는 몇 걸음 사이에 자세가 느슨한 범위를 조금 넘었어도(PLAN_DRIFT배까지: 기본 4배 = 4.8cm·9°) 그 답으로 보낸다.
         //   W로 오르는 중(골반이 초당 70°로 도는 동안)에는 4~5걸음의 계산이 끝날 때마다 범위 밖이라 아홉 번 다시 계산하다 0.35초 뒤 "자세 확인이 끝나지 않아 취소됨"이었다(답은 아홉 번 모두 걸림 0의 '보냄'). 걸림이 있던 답·거부는 전처럼 다시 계산한다. OLDPLANDRIFT = 전처럼
         else if (okL || G.OLDPLANSEND) send(want.H, want.w, r.value);
-        else if (!G.OLDPLANDRIFT && planClear(r.value) && planSame(J.sig, S, J.i, J.goal, (G.PLAN_LOOSE ?? 4) * (G.PLAN_DRIFT ?? 4))) { D.go = (D.go || 0) + 1; note(S, 'plan', 'hand', J.i, '자세가 움직이는 중 — 걸림 없는 답으로 보냄'); send(want.H, want.w, r.value); }
+        else if (!G.OLDPLANDRIFT && planClear(r.value) && planSame(J.sig, S, J.i, J.goal, (G.PLAN_LOOSE ?? 4) * (G.PLAN_DRIFT ?? 4))) { D.go = (D.go || 0) + 1;
+          // 진단(PLAN_AUDIT — 읽기만): 보내는 걸음의 상태로 처음부터 새로 계산한 답과 맞대어 본다
+          if (G.PLAN_AUDIT) { const fr = planDecide(S, J.i, J.goal), A = K.planAudit || (K.planAudit = { n: 0, bad: 0 }); A.dn = (A.dn || 0) + 1; if (fr.act !== 'go') { A.dbad = (A.dbad || 0) + 1; note(S, 'plan', 'hand', J.i, `움직이는 중 보낸 답 go ≠ 새 답 ${fr.act}${fr.kind ? '·' + fr.kind : ''}`); } else if (!planClear(fr)) A.djam = (A.djam || 0) + 1; }
+          note(S, 'plan', 'hand', J.i, '자세가 움직이는 중 — 걸림 없는 답으로 보냄'); send(want.H, want.w, r.value); }
         else { want.w.re = (want.w.re || 0) + 1; if (G.PLANDBG) console.log(`  [검사] 걸음 ${K.tick} 기다림 ${want.w.t} 다시 시작(끝 · 일 ${J.units} · 답 ${r.value.act}${r.value.after ? '(뒤에 풀림)' : ''} 걸림 ${r.value.a ? r.value.a.jam.map(v => v.toFixed(2)).join('/') : '-'} 모자람 ${r.value.a && r.value.a.far !== null ? r.value.a.far.toFixed(3) : '-'}) ${planDiff(J.sig, S, J.i, J.goal, G.PLAN_LOOSE ?? 4)}`); } }
       break; } } }
 // 미리보기도 같은 검사를 거친다(옵션 켬에서만): 눌렀을 때 손을 떼지 않고 거부될 자리는 "현재 자세에서 막힘"으로 보인다(미리보기와 실제 판정은 같은 함수).

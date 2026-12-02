@@ -23,16 +23,18 @@ function prep(feet) { const plat = top.max.y - 1.84, z = top.max.z; tmpBox({ min
   const plan = feet === '0' ? [] : feet.split('+').map((t, k) => (/^[LR]/.test(t) ? [t[0] === 'R' ? 1 : 0, +t.slice(1)] : [k, +t]));
   for (const [i, n] of plan) { const b = foothold(n); step(1, [{ type: 'foot', i, p: fpt(b) }]); for (let k = 0; k < 360 && !(K().feet[i].st === 'plant' && K().feet[i].box === b); k++) step(1); step(20); }
   tmpBox(null); const rel = [0, 1].filter(i => !plan.some(p => p[0] === i)).map(i => ({ type: 'release', limb: 'foot', i })); step(1, rel); step(90); return sig(); }
-const tab = {};
+const tab = {}, AUD = { dn: 0, dbad: 0, djam: 0, go: 0 };
 for (const feet of FEETS) for (const wt of WTS) { const s0 = prep(feet), y0 = sim.body.pos.y, o = 1 - FIRST;
   inp = W1 ? { cy: 1 } : {}; step(Math.round(W1 * 120)); const k00 = K().log.length; step(1, [{ type: 'hand', i: FIRST, p: lip(FIRST ? DX : -DX) }]); const r1 = waitHand(FIRST, wall); inp = {}; step(24);
   const ev1 = K().log.slice(k00).filter(e => !/^(try|plan|bump)$/.test(e.type)).map(e => `${e.type}${e.limb ? '/' + e.limb + (e.i ?? '') : ''}${e.why ? ' ' + e.why : ''}${e.blk ? ' ' + JSON.stringify(e.blk).slice(0, 140) : ''}`); const y1 = sim.body.pos.y, s1 = sig();
   // W를 wt초 누른 채 다른 손을 보내고, 결과가 날 때까지 W를 누르고 있는다(카드 7의 시험과 같다)
   inp = { cy: 1 }; step(Math.round(wt * 120)); const y2 = sim.body.pos.y, pr = sim.probe ? sim.probe('hand', o, lip(o ? DX : -DX)) : null, k0 = K().log.length; if (r1 === '잡음') step(1, [{ type: 'hand', i: o, p: lip(o ? DX : -DX) }]); const r2 = r1 === '잡음' ? waitHand(o, wall) : '-'; inp = {}; step(60);
   const both = K().hands.every(h => h.st === 'hold' && h.edge && h.edge.box === wall), ev = K().log.slice(k0).filter(e => !/^(try|plan|blk|bump)$/.test(e.type)).map(e => `${e.type}${e.limb ? '/' + e.limb + (e.i ?? '') : ''}${e.why ? ' ' + e.why : ''}`);
+  { const A = K().planAudit, D = K().planDrift; if (A) { AUD.dn += A.dn || 0; AUD.dbad += A.dbad || 0; AUD.djam += A.djam || 0; } if (D) AUD.go += D.go || 0; }
   const key = feet; tab[key] = tab[key] || { ok: 0, n: 0 }; tab[key].n++; if (both) tab[key].ok++;
   const fell = !K().on && sim.body.pos.y < y0 - 0.5; if (fell) tab[key].fell = (tab[key].fell || 0) + 1;
   console.log(`[발 ${feet} · W ${wt}초] 준비 ${s0} · 몸 ${f2(y0)} → 첫 손 ${r1}(${f2(y1)}) → W 뒤 ${f2(y2)} → 둘째 손 ${r2} · 끝 ${sig()} 몸 ${f2(sim.body.pos.y)} · ${both ? '두 손 모서리' : '실패'}`);
   if (E.VERB) console.log('     첫 손: ' + ev1.slice(0, 8).join(' | ').slice(0, 500) + '\n     둘째 손: ' + ev.slice(0, 12).join(' | ').slice(0, 500)); }
 console.log(Object.entries(tab).map(([k, v]) => `발 ${k}: 두 손 모서리 ${v.ok}/${v.n}${v.fell ? ' · 떨어짐 ' + v.fell : ''}`).join(' · '));
+if (AUD.go || AUD.dn) console.log(`[뻗기 전 검사] 움직이는 중 걸림 없는 답으로 보냄 ${AUD.go}번(마지막 준비 뒤부터 센 것)${AUD.dn ? ` · 맞대어 본 ${AUD.dn}번 가운데 새 답이 보냄이 아닌 것 ${AUD.dbad} · 새 답에 걸림이 있는 것 ${AUD.djam}` : ''}`);
 console.log(`[실제 설정] ${C.name || C.id} · 완등 홀드 윗면 ${f2(top.max.y)} · 모서리 ${f2(wall.max.y)}(${wall.name}) · 먼저 보낸 손 ${FIRST ? '오른손' : '왼손'} · 손 사이 ${DX * 2}m · 스크립트 입력(사람 손 아님)`);
