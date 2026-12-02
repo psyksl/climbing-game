@@ -12,11 +12,12 @@ import { makeCourseState, courseSelect, courseReset, courseStep, courseView } fr
 import CLIPS from 'clip-data';
 import REFIDX from 'ref-data'; // 참고 자세 색인(캡처 빌드에만. 자작 빌드는 null)
 import { actInfo } from './clipact.js';
+import { makeDrillScene } from './drillscene.js';
 import GALLERY from 'gallery-data'; // 동작 보기용 자료(받은 동작 전부를 이 뼈대로 옮긴 값. 있을 때만)
 import { poseRaw } from './clipmotion.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.17.12';
+export const VERSION = 'p3d-0.17.13';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -209,6 +210,7 @@ let courseI = -1;
 const syncCourseI = () => { if (!world.gym) return; const c = courseView(gym).course, k = c ? world.courses.indexOf(c) : -1; if (k >= 0) courseI = k; };
 const courseAway = () => { syncCourseI(); if (!world.gym || courseI < 0 || courseI >= world.courses.length) return false; const C = world.courses[courseI], p = sim.body.pos; return sim.climb.on || Math.hypot(p.x - C.startPos[0], p.z - C.startPos[2]) > 0.8 || Math.abs(p.y - C.startPos[1]) > 0.3; };
 function wallStart() { if (gal.on) galOpen(false);
+  if (DSC) { DSC.start(); return; } // p3d-0.17.13: 한 파일 빌드의 카드에서는 T = 그 카드의 시험 자리로(잡은·디딘 상태까지 준비 — drillscene.js)
   // p3d-0.15.3: 코스를 다 돈 다음 한 번은 누르기 시험 조각(혼자 선 대) 앞이다(코스 선택 없음 = 자유 등반)
   // p3d-0.15.7(임시 — 키의 뜻은 GPT·사용자 결정): 코스의 시작 자리에서 떠나 있으면(벽에 붙었거나 0.8m 넘게 떨어져 있으면) T는 **같은 코스의 시작 자리로** 돌아간다. 시작 자리에 서 있을 때만 다음 코스로 넘어간다.
   //   전에는 T가 늘 다음 코스였다 — 떨어진 뒤 같은 코스를 다시 하려면 T를 열한 번 눌러야 했다(실패하고 빠르게 다시 시도하는 길이 없었다). 0.15.6의 안내문에 "실패하면 바로 T"라고 잘못 적었다
@@ -246,6 +248,8 @@ function playSave() { const wallS = WALLDATA ? JSON.stringify(WALLDATA) : '', ha
   toast(`기록을 저장했어요: ${name}${DRILL ? ` · ${DRILL.name}(${DRILL.wallLabel} · 손 옵션 ${DRILL.handsLabel})` : ''} (내려받기 폴더) — 이상한 동작이 나온 직후에 눌러 이 파일을 보내 주세요`); return name; }
 function physStep(inp) { const c = pending.splice(0), x = c.length ? { ...inp, cmd: (inp.cmd || []).concat(c) } : inp; if (REC) REC.push(JSON.parse(JSON.stringify(x))); playStep(x); sim.step(x); playTrace();
   if (globalThis.P3TRACE) { const K = sim.climb, B = sim.body; P3TRACE.push({ f: 'tick', tick: sim.tick, jump: !!x.jump, cmd: (x.cmd || []).map(q => q.type + (q.i ?? '')), on: !!K.on, h: K.hands.map(h => h.st), ft: K.feet.map(f => f.st), snap: K.rjSnap ? K.rjSnap.tick : null, held: !!K.rjHeld, push: K.push ? +K.push.t.toFixed(3) : null, rjPush: K.rjPush ? K.rjPush.tick : null, gnd: !!B.onGround, jh: !!B.jumpHeld, vy: +B.vel.y.toFixed(3) }); } }
+// 잠깐 두는 발판(시험·카드 시험 장면의 준비 — 이름 '시험 발판' 하나만, o 없으면 치움)
+function setTmpBox(o) { for (const w of [world, sim.world]) { const j = w.boxes.findIndex(b => b.name === '시험 발판'); if (j >= 0) w.boxes.splice(j, 1); if (o) w.boxes.push({ name: '시험 발판', min: new THREE.Vector3(...o.min), max: new THREE.Vector3(...o.max), kind: 'floor' }); w.edges = null; w.edgesN = -1; } }
 function reset(o) { sim.reset(o || world.spawn); courseReset(gym, sim.tick); syncOpt(); body = sim.body; pending.length = 0; aim.pick[0] = aim.pick[1] = false; aim.held[0] = aim.held[1] = null; playSeg('reset', o || world.spawn || null); }
 playSeg('load', null);
 
@@ -318,6 +322,13 @@ if (DRILL) { const st = document.createElement('style'); st.textContent = `#mode
       // 카드 안에서 난 입력은 카드까지는 가고(누르기·Tab·Enter) 거기서 멈춘다
       box.addEventListener(type, e => e.stopPropagation()); }
   if (!DRILL.mode) show(); }
+// p3d-0.17.13 카드별 시험 장면(drillscene.js): T = 그 카드의 시험 자리로(잡은·디딘 상태까지 실제 계산 걸음으로 준비) · 벽·턱 표시 · "해 볼 것". 카드를 고르면 처음에 한 번 준비한다
+const DSC = (() => { if (!DRILL || !DRILL.mode) return null; const M = DRILL.set.modes.find(m => m.id === DRILL.mode); if (!M || !M.scene) return null;
+  const T = BIND.find(b => b.id === 'wallStart'); if (T) T.label = '시험 자리로(이 카드의 시험 구간 — 잡은·디딘 상태까지 준비)';
+  return makeDrillScene({ sim, scene, reset, push: c => pending.push(c), tmpBox: setTmpBox, screenOf,
+    step: inp => { physStep({ mx: 0, mz: 0, cxSign, cmd: [], ...inp }); gymStep(PHY.DT); },
+    setCam: c => { if (!c) return; cam.yaw = c.yaw; cam.pitch = c.pitch; cam.dist = cam.eff = c.dist; cam.follow = null; cam.dirEff = null; if (c.target) cam.target.set(...c.target); } }, M.scene, DRILL.name); })();
+if (DSC) DSC.start();
 const CTX_KO = { ground: '지상 조작', wall: '벽 등반', view: '시점 보기(조작 멈춤)', gallery: '동작 시연', any: '언제나' };
 let helpFor = '';
 // 조작 안내(임시 배치): 평소에는 지금 문맥에서 쓰는 키만 보인다. 개발·시험용 키와 다른 문맥의 키는 "조작표 모두 보기"로 편다
@@ -337,6 +348,8 @@ function drawHelp() {
 // 손 보내기가 거부된 까닭의 플레이 문구(p3d-0.15.6, GPT의 0.15.5 검토 02_UI_FEEDBACK — 시안 반영, 사용자 확정 아님): [까닭, 힌트]. 자세한 까닭·cm는 개발 모드에서만 보인다(예측과 실제의 거리 오차가 커서 확정 수치처럼 내세우지 않는다)
 const HAND_WHY = why => (/^닿지 않음/.test(why) ? ['지금은 손이 닿지 않아요.', ''] : /자세 확인/.test(why) ? ['자세 확인이 끝나지 않았어요.', '다시 눌러 보세요.'] : /막|걸려|지나감|꺾이지|돌아가지|등지고/.test(why) ? ['지금 자세에서는 팔이 막혀요.', '몸이나 발 위치를 바꿔 보세요.'] : null);
 // 목표 자리의 짧은 반응(거부 · 예약 · 계산 중) — 손 이름표(tags[0·1])와 따로 둔다
+// p3d-0.17.13(사용자 지시 2026-12-02 "손과 발의 표시는 시야를 가린다"): 손·발 이름표(잡고 있음 · 디딤 · 보내는 중)는 한 파일 빌드(카드)에서 보이지 않는다 — 개발 모드(F2)나 ?tags=1이면 보인다(?tags=0이면 어디서나 숨김). 막힘·예약·취소의 짧은 반응과 겨눈 자리의 미리보기는 그대로
+const SHOWTAGS_D = params.get('tags') === '1' || (!DRILL && params.get('tags') !== '0');
 const fbTag = (() => { const d = document.createElement('div'); d.className = 'tag'; document.body.appendChild(d); return d; })();
 const tags = [0, 1, 2, 3, 4].map(() => { const d = document.createElement('div'); d.className = 'tag'; document.body.appendChild(d); return d; });
 const mark = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.MeshBasicMaterial({ color: '#ffffff', depthTest: false, transparent: true, opacity: 0.9 })); mark.renderOrder = 9; mark.visible = false; scene.add(mark);
@@ -346,7 +359,7 @@ const mark = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.Mes
 // p3d-0.8.5: 손인지 발인지는 부르는 쪽이 알려 준다. 0.8.4는 `pas` 값이 있는지로 갈랐는데 발에도 그 값(0)이 있어 발 이름표에 '당김 · 편 팔 버팀 · 당김 한계'가 나왔다
 const LOADT = (x, arm) => (DIAG ? ` <i>${arm ? `당김 ${(x.act || 0).toFixed(2)} · 편 팔 버팀 ${(x.pas || 0).toFixed(2)} · 고른 값 ${(x.loadS || 0).toFixed(2)} · 당김 한계 ${x.cap > 1e-3 ? x.cap.toFixed(2) : '0(더 못 냄)'}` : `미는 힘 ${(x.load || 0).toFixed(2)} · 고른 값 ${(x.loadS || 0).toFixed(2)} · 미는 한계 ${x.cap > 1e-3 ? x.cap.toFixed(2) : '0(더 못 냄)'}`}</i>` : '');
 function drawTags() {
-  const K = sim.climb, put = (d, p, html, cls, dx = 10) => { const s = screenOf(p); d.style.display = s.front ? 'block' : 'none'; d.style.left = `${s.x + dx}px`; d.style.top = `${s.y - 10}px`; d.className = `tag ${cls}`; d.innerHTML = html; };
+  const SHOWTAGS = SHOWTAGS_D || OPT.dev, K = sim.climb, put = (d, p, html, cls, dx = 10) => { const s = screenOf(p); d.style.display = s.front ? 'block' : 'none'; d.style.left = `${s.x + dx}px`; d.style.top = `${s.y - 10}px`; d.className = `tag ${cls}`; d.innerHTML = html; };
   tags.forEach(d => { d.style.display = 'none'; }); fbTag.style.display = 'none'; mark.visible = false;
   if (gal.on) return;
   // 두 손이 가까우면 이름표를 좌우로 벌린다(왼손은 왼쪽으로)
@@ -355,7 +368,8 @@ function drawTags() {
   // p3d-0.17.3: 꼭대기에 올라서 일어서면 한 줄로 알린다(문구 임시 — '정상 도달'을 코스의 완등과 따로 둘지는 결정 대기. 화면만, 계산은 읽지 않는다)
   { const now = sim.tick / 120; for (let k = K.log.length - 1; k >= 0 && now - K.log[k].t < 0.5; k--) { const e = K.log[k]; if (e.type === 'mantle' && /^(일어섬|손을 떼고 일어섬|윗면에 올라앉음)/.test(e.why || '') && topSeen !== e) { topSeen = e; toast('꼭대기에 올라섰어요. (임시 문구)', 3); } } }
   { const now = sim.tick / 120; for (let k = K.log.length - 1; k >= 0 && now - K.log[k].t < 0.9; k--) { const e = K.log[k]; if (e.type === 'cancel' && e.limb === 'hand' && K.hands[e.i].st === 'free') { put(tags[e.i], rig.bones[`hand.${e.i ? 'R' : 'L'}`].getWorldPosition(new THREE.Vector3()), `⤺ ${e.name} 보내기 취소`, 'pv'); break; } } }
-  K.hands.forEach((h, i) => { const n = i ? '오른손' : '왼손', dx = near && !i ? -112 : 10; const ARMT = h.arm ? ' · <b>◌ 예약</b>' : ''; if (h.st === 'hold') put(tags[i], h.grip, aim.pick[i] ? `◎ ${n} 옮길 곳 고르는 중 · <b>떼면 옮겨요</b>` : `● ${n} 잡고 있음${LOADT(h, true)}${ARMT}`, i ? 'R' : 'L', dx); else if (h.st === 'free' && h.arm) put(tags[i], h.arm.p, `◌ ${n} 예약 · 닿으면 잡아요.`, i ? 'R' : 'L', dx); else if (h.st === 'reach') put(tags[i], h.w, (h.drag ? `◌ ${n} 뻗는 중${h.edge ? ' · 떼면 잡기' : ''}` : `→ ${n} 보내는 중`) + (h.swivel ? ` · <b>⤴ 팔꿈치 돌리는 중 ${'◜◝◞◟'[Math.floor(sim.tick / 10) % 4]}</b>` : (h.blockT || 0) > 0.12 ? ' · <b>⤬ 팔 경로 막힘</b>' : (h.stopB && (h.selfBlock || 0) > 0.12) ? ' · <b>⤬ 몸에 막힘</b>' : (h.stopA && (h.armCross || 0) > 0.12) ? ' · <b>⤬ 다른 팔에 막힘</b>' : h.auto ? ' · <b>몸을 옮겨 닿는 중</b>' : ''), i ? 'R' : 'L', dx); });
+  if (DSC) { if (modeOpen) DSC.hide(); else DSC.draw(); }
+  if (SHOWTAGS) K.hands.forEach((h, i) => { const n = i ? '오른손' : '왼손', dx = near && !i ? -112 : 10; const ARMT = h.arm ? ' · <b>◌ 예약</b>' : ''; if (h.st === 'hold') put(tags[i], h.grip, aim.pick[i] ? `◎ ${n} 옮길 곳 고르는 중 · <b>떼면 옮겨요</b>` : `● ${n} 잡고 있음${LOADT(h, true)}${ARMT}`, i ? 'R' : 'L', dx); else if (h.st === 'free' && h.arm) put(tags[i], h.arm.p, `◌ ${n} 예약 · 닿으면 잡아요.`, i ? 'R' : 'L', dx); else if (h.st === 'reach') put(tags[i], h.w, (h.drag ? `◌ ${n} 뻗는 중${h.edge ? ' · 떼면 잡기' : ''}` : `→ ${n} 보내는 중`) + (h.swivel ? ` · <b>⤴ 팔꿈치 돌리는 중 ${'◜◝◞◟'[Math.floor(sim.tick / 10) % 4]}</b>` : (h.blockT || 0) > 0.12 ? ' · <b>⤬ 팔 경로 막힘</b>' : (h.stopB && (h.selfBlock || 0) > 0.12) ? ' · <b>⤬ 몸에 막힘</b>' : (h.stopA && (h.armCross || 0) > 0.12) ? ' · <b>⤬ 다른 팔에 막힘</b>' : h.auto ? ' · <b>몸을 옮겨 닿는 중</b>' : ''), i ? 'R' : 'L', dx); });
   // 목표 자리의 반응(p3d-0.15.6, 시안): ① 거부 = 그 손 색의 표식이 0.15초 밝게 반응하고 1초쯤 까닭을 보인다(손은 그대로 붙어 있다 — 손을 떼었다 다시 잡는 몸짓을 넣지 않는다) ② 잡은 채의 예약 = 목표에 작은 대기 표식 ③ 계산이 0.1초 넘게 걸리면 "자세 확인 중"(금방 끝나면 깜빡이지 않게 보이지 않는다)
   { const now = sim.tick / 120; let done = false;
     for (let k = K.log.length - 1; k >= 0 && now - K.log[k].t < 1.0 && !done; k--) { const e = K.log[k]; if (e.type !== 'reject' || e.limb !== 'hand') continue; const w = HAND_WHY(e.why); let tr = null; for (let j = k - 1; j >= 0 && e.t - K.log[j].t < 3; j--) if (K.log[j].type === 'try' && K.log[j].limb === 'hand' && K.log[j].i === e.i && K.log[j].p) { tr = K.log[j]; break; }
@@ -364,7 +378,7 @@ function drawTags() {
   const nearF = K.feet.every(f => f.st !== 'free') && (() => { const a = screenOf(K.feet[0].p), b = screenOf(K.feet[1].p); return Math.abs(a.y - b.y) < 22 && Math.abs(a.x - b.x) < 150; })();
   // p3d-0.17.3: '디딤 ↔ 닿아만 있음' 표시는 문턱 하나(0.05)에서 하중이 오르내리면 깜빡였다(GPT 통합 전달문 3절 — 사용자 영상 B 00:35.8). 켜는 문턱 0.06 · 끄는 문턱 0.03(그림만 — 계산은 읽지 않는다). OLDPLANTTAG = 전처럼
   K.feet.forEach((f, i) => { const ld = f.st === 'plant' ? f.loadS || 0 : 0; plantTag[i] = globalThis.OLDPLANTTAG ? ld > 0.05 : ld > 0.06 || (plantTag[i] && ld > 0.03); });
-  K.feet.forEach((f, i) => { const n = i ? '오른발' : '왼발', dx = nearF && !i ? -112 : 10; if (f.st === 'plant' && !(f.auto && f.box.kind === 'floor' && !DIAG)) put(tags[2 + i], f.p, plantTag[i] ? `▲ ${n} 디딤${LOADT(f, false)}` : `△ ${n} 닿아만 있음`, i ? 'R' : 'L', dx); else if (f.st === 'move') put(tags[2 + i], f.p, `→ ${n} 보내는 중${f.byAssist ? '(보조)' : ''}`, i ? 'R' : 'L', dx); });
+  if (SHOWTAGS) K.feet.forEach((f, i) => { const n = i ? '오른발' : '왼발', dx = nearF && !i ? -112 : 10; if (f.st === 'plant' && !(f.auto && f.box.kind === 'floor' && !DIAG)) put(tags[2 + i], f.p, plantTag[i] ? `▲ ${n} 디딤${LOADT(f, false)}` : `△ ${n} 닿아만 있음`, i ? 'R' : 'L', dx); else if (f.st === 'move') put(tags[2 + i], f.p, `→ ${n} 보내는 중${f.byAssist ? '(보조)' : ''}`, i ? 'R' : 'L', dx); });
   // 미리보기: 겨눈 자리를 지금 자세에서 잡을(디딜) 수 있는지. 실제 판정과 같은 함수. 몸이 움직이는 중이면 확정처럼 보이지 않게 "?"를 붙인다
   const tip = (html, x, y) => { const d = tags[4]; d.style.display = 'block'; d.className = 'tag pv'; d.innerHTML = html; const w = d.offsetWidth, h = d.offsetHeight, maxX = innerWidth - (help.offsetWidth + 22) - w; d.style.left = `${Math.max(6, Math.min(x + 16, maxX > 6 ? maxX : innerWidth - w - 6))}px`; d.style.top = `${Math.max(6, Math.min(y - h - 26 > 6 ? y - h - 26 : y + 22, innerHeight - h - 6))}px`;
     // 상태 판·조작표와 겹치면(p3d-0.15.5) 꼬리표만 옮긴다 — 겨눈 자리·판정은 그대로다. 먼저 겨눈 점의 아래쪽, 그래도 겹치면 판의 오른쪽·아래
@@ -482,14 +496,15 @@ function frame(now) {
   // 몸 좌우 입력의 기준: 화면에서 보이는 오른쪽. 시점이 몸의 옆(벽과 나란한 쪽)에 가까워 불안정할 때는 마지막 부호를 그대로 쓴다
   { const cr = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), d = -Math.cos(body.yaw) * cr.x + Math.sin(body.yaw) * cr.z; if (Math.abs(d) > 0.3) cxSign = d > 0 ? 1 : -1; }
   updateAim();
-  if (!gal.on && !paused) readCommands();
+  if (!gal.on && !paused && !(DSC && DSC.busy())) readCommands();
   if (input.wasPressed('bones')) { skel.visible = !skel.visible; rig.mesh.material.wireframe = skel.visible; if (human) for (const m of human.meshes) m.material.wireframe = skel.visible; }
   if (input.wasPressed('slow')) slow = !slow;
   if (input.wasPressed('motionMode') && sim.clipSet) sim.useClip = !sim.useClip;
   if (input.wasPressed('gallery') && GALLERY) galOpen(!gal.on);
   if (gal.on) { if (input.wasPressed('galNext')) galGo(1); if (input.wasPressed('galPrev')) galGo(-1); if (input.wasPressed('galCatNext')) galGo(1, true); if (input.wasPressed('galCatPrev')) galGo(-1, true); if (input.wasPressed('galProps')) gal.props = !gal.props; }
   // 입력 계측(p3d-0.17.4 뒤, 시험이 globalThis.P3TRACE 배열을 둘 때만 — 읽기만): 이 프레임의 문맥·키 상태·계산에 넘기는 입력
-  if (!paused) { const inpF = readInput(); if (globalThis.P3TRACE) P3TRACE.push({ f: 'frame', now: +now.toFixed(2), raw: +raw.toFixed(4), dtR: +dtR.toFixed(4), acc: +acc.toFixed(4), mode: input.st.mode, focus: document.hasFocus(), keys: input.peek(), jump: !!inpF.jump, tick: sim.tick }); frameCore(dtR, inpF); } else draw();
+  if (!paused && DSC && DSC.busy()) { DSC.tick(); updateCamera(dtR); draw(); drawHud(fpsS); } // 카드 시험 장면을 준비하는 동안(입력은 받지 않는다)
+  else if (!paused) { const inpF = readInput(); if (globalThis.P3TRACE) P3TRACE.push({ f: 'frame', now: +now.toFixed(2), raw: +raw.toFixed(4), dtR: +dtR.toFixed(4), acc: +acc.toFixed(4), mode: input.st.mode, focus: document.hasFocus(), keys: input.peek(), jump: !!inpF.jump, tick: sim.tick }); frameCore(dtR, inpF); } else draw();
   // 실행 성능 기록: 게임 계산을 한 프레임만 센다(멈춤·동작 보기는 빼고). 버린 시간 = 프레임 간격이 0.1초를 넘어 계산에 넣지 않은 몫
   if (PERF.cur) { const c = PERF.cur, lost = raw - dtR; PERF.frames++; PERF.real += raw; PERF.sim += c[0]; PERF.drop += lost; PERF.maxMs = Math.max(PERF.maxMs, raw * 1000); if (raw > 0.025) PERF.long++; PERF.stepMs += c[1]; PERF.drawMs += c[2]; PERF.steps += c[3]; PERF.win.push([raw, c[0], c[1], c[2], lost]); if (PERF.win.length > 300) PERF.win.shift(); }
   drawTags(); // 시험이 걸음을 직접 진행하는 동안 화면 쪽 계산은 멈춘다
@@ -506,7 +521,7 @@ window.__p3 = {
   VERSION, BIND, conflicts, PHY, rig, posture(p) { sim.opt.posture = p; sim.ref = p === 'ref' ? REFIDX : null; return !!(p !== 'ref' || (REFIDX && REFIDX.frames)); },
   effect: () => sim.effect(),
   gestures: () => gest.log.map(g => ({ ...g })), aimHeld: () => aim.held.map(v => !!v), aimPick: () => aim.pick.slice(),
-  worldBoxes: () => sim.world.boxes.map(x => ({ name: x.name || '', kind: x.kind || '', stair: !!x.stair, min: x.min.toArray(), max: x.max.toArray() })), drill: () => (DRILL ? { mode: DRILL.mode, no: DRILL.no, title: DRILL.title, wall: DRILL.wall, hands: DRILL.hands, wallLabel: DRILL.wallLabel, handsLabel: DRILL.handsLabel, open: modeOpen, paused } : null),
+  worldBoxes: () => sim.world.boxes.map(x => ({ name: x.name || '', kind: x.kind || '', stair: !!x.stair, min: x.min.toArray(), max: x.max.toArray() })), scene: () => (DSC ? DSC.state() : null), drill: () => (DRILL ? { mode: DRILL.mode, no: DRILL.no, title: DRILL.title, wall: DRILL.wall, hands: DRILL.hands, wallLabel: DRILL.wallLabel, handsLabel: DRILL.handsLabel, open: modeOpen, paused } : null),
   body: () => ({ pos: body.pos.toArray(), vel: body.vel.toArray(), yaw: body.yaw, onGround: body.onGround, charge: body.charge, t: body.t, events: body.events.slice() }),
   state: stateName, stats: () => ({ ...sim.motion.stats, stances: sim.motion.stats.stances.slice() }), resetStats: () => { Object.assign(sim.motion.stats, { maxSlide: 0, slideSum: 0, slideN: 0, maxRatio: 0, kneeFlip: 0, below: 0, stances: [], stanceMaxDev: 0, stanceMaxPath: 0 }); for (const L of sim.motion.legs) L.stance = null; },
   openStances: () => sim.motion.legs.filter(L => L.stance).map(L => ({ leg: L.s, maxDev: L.stance.maxDev, path: L.stance.path, kinds: L.stance.kinds.join('>') })),
@@ -516,7 +531,7 @@ window.__p3 = {
   lineClear: (a, b) => rayHit(world, new THREE.Vector3(...a), new THREE.Vector3(...b)) >= 1 - 1e-6,
   camInside: () => world.boxes.some(b => b.kind !== 'floor' && camera.position.x > b.min.x && camera.position.x < b.max.x && camera.position.y > b.min.y && camera.position.y < b.max.y && camera.position.z > b.min.z && camera.position.z < b.max.z),
   // 시험용: 보이지 않는 임시 발판을 놓고(o = { min, max }) 치운다(o = null) — 벽 꼭대기에 매달린 상태를 만들 때(test/top_out.mjs의 '시험 발판'과 같다)
-  tmpBox(o) { for (const w of [world, sim.world]) { const j = w.boxes.findIndex(b => b.name === '시험 발판'); if (j >= 0) w.boxes.splice(j, 1); if (o) w.boxes.push({ name: '시험 발판', min: new THREE.Vector3(...o.min), max: new THREE.Vector3(...o.max), kind: 'floor' }); w.edges = null; w.edgesN = -1; } },
+  tmpBox: o => setTmpBox(o),
   actInfo: () => actInfo(sim.climb),
   // 시험용(p3d-0.17.3): 보이는 손(사람형 몸)의 손목 자리·손바닥이 보는 쪽·손가락 첫 마디 자리와, 그 손의 굽힘·돌림·세움 값, 올라서기의 손바닥 짚기 무게
   handDbg: () => ['l', 'r'].map((h, i) => { const o = { fing: sim.fing[i], pron: sim.pron[i], gw: sim.gw[i], palm: sim.climb.act && sim.climb.act.palm ? sim.climb.act.palm[i] : 0, st: sim.climb.hands[i].st }; if (!human) return o; retarget.apply(sim.fing, sim.pron, sim.climb, sim.world, sim.gw);
