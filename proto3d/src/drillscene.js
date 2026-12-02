@@ -27,6 +27,7 @@ export function makeDrillScene(api, def, title) {
   const footOn = (i, name) => { const f = sim.climb.feet[i]; return f.st === 'plant' && f.box && f.box.name === name; };
   const condOk = c => { if (!c) return false; const K = sim.climb, b = sim.body;
     if (c.top !== undefined) return !K.on && b.onGround && b.pos.y > c.top - 0.12;
+    if (c.held) return !!(K.act && K.act.held); // 올라서다 W를 떼어 멈춘 상태(p3d-0.17.14)
     if (c.palm !== undefined) return K.hands.some(h => h.st === 'hold' && (h.palmS || 0) >= c.palm);
     if (c.feet) return c.feet.every(n => K.feet.some(f => f.st === 'plant' && f.box && f.box.name === n));
     if (c.hand) return holdOn(c.hand[0], c.hand[1]);

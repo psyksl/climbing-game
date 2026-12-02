@@ -17,7 +17,7 @@ import { groundAt } from './world.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0), DOWN = V(0, -1, 0), ZERO = V();
 const sm = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); }, PALM = V(0, -0.08, 0);
-export const ACT = { TB: 0.30, RATE: 1.0, BACK: 1.5, OUT_MAX: 0.32, ATT_D: 0.14, ATT_FADE: 6, PRESS_H: 0.26, PRESS_V: 1.4, PALM_T: 0.022, PALM_IN: 0.07, HAND_L: 0.17, TENT_MAX: 0.14, WRIST: 90 * Math.PI / 180, TILT_MAX: 30 * Math.PI / 180, TILT_V: 4.0, PLANT_W: 0.5, REL_HW: 0.5, AP_W0: 0.1, AP_T: 0.12, HOVER: 0.03, PL_T_AIR: 0.14, HAND_LM: 0.19, SOON_T: 0.45, REPLANT_D: 0.20, LIFT: 0.07, LIFT_MAX: 0.19, AIR_PITCH: 80 * Math.PI / 180, PL_T: 0.14, TILT_SOFT: 20 * Math.PI / 180, SHIFT_MAX: 0.12, SHIFT_V: 0.9, TOE_MAX: 25 * Math.PI / 180, TOE_T: 0.025, LOW_H: 1.80, R_HIP: 0.11, R_CHEST: 0.12, R_HEAD: 0.115, R_ANK: 0.05, R_TOE: 0.03, R_KNEE: 0.055,
+export const ACT = { TB: 0.30, RATE: 1.0, BACK: 1.5, HOLD_T: 0.15, HOLD_FV: 0.4, HOLD_IN: 0.05, OUT_MAX: 0.32, ATT_D: 0.14, ATT_FADE: 6, PRESS_H: 0.26, PRESS_V: 1.4, PALM_T: 0.022, PALM_IN: 0.07, HAND_L: 0.17, TENT_MAX: 0.14, WRIST: 90 * Math.PI / 180, TILT_MAX: 30 * Math.PI / 180, TILT_V: 4.0, PLANT_W: 0.5, REL_HW: 0.5, AP_W0: 0.1, AP_T: 0.12, HOVER: 0.03, PL_T_AIR: 0.14, HAND_LM: 0.19, SOON_T: 0.45, REPLANT_D: 0.20, LIFT: 0.07, LIFT_MAX: 0.19, AIR_PITCH: 80 * Math.PI / 180, PL_T: 0.14, TILT_SOFT: 20 * Math.PI / 180, SHIFT_MAX: 0.12, SHIFT_V: 0.9, TOE_MAX: 25 * Math.PI / 180, TOE_T: 0.025, LOW_H: 1.80, R_HIP: 0.11, R_CHEST: 0.12, R_HEAD: 0.115, R_ANK: 0.05, R_TOE: 0.03, R_KNEE: 0.055,
   TOP: { hang: ['Climbing (10)', 'Climbing (11)'], low: ['Braced Hang To Crouch', 'Braced Hang To Crouch (1)'] },
   // 일어서기: 동작 이름 · 이어 붙일 장면을 찾는 범위(f0~f1) · 끝 장면(선 자세) · 앞 동작의 끝 자세와 섞는 시간 · 동작의 발볼이 바닥에서 뜬 만큼 가운데 게임의 선 자세가 갖는 몫
   //   'Stand' = 손을 짚고 웅크린 자세 → 선 자세(두 발이 제자리, 돌지 않음). 장면 0~8은 거의 가만히 웅크린 구간이라 찾는 범위에서 뺐다(낮은 대에서 0.25초 멈춘 듯 보였다). 먼저 고른 'Standing Up (1)'은 일어서며 한 발을 20cm 뒤로 빼서 모서리 끝에서 뒤꿈치가 벽 밖으로 나갔다. EDGE = 발목이 모서리에서 안쪽으로 있어야 하는 거리
@@ -116,6 +116,9 @@ function plantNow(A, e, palm, hq) { const face = A.mid.dot(A.n), tp = palm.clone
 function plantStep(S, A, s, fix, f, dt) { if (globalThis.OLDACTWRIST || globalThis.OLDACTPALM || !A.P.press) { A.pl = null; return; }
   const K = S.climb, B = scratch.bones, face = A.mid.dot(A.n); A.pl = A.pl || [0, 1].map(() => ({ st: 'none', p: null, fd: null, th: 0, k: 0, last: null })); A.plBad = A.plBad || 0;
   const footOn = [0, 1].some(i => { const b = s.ball[i].clone().add(fix); return b.y > A.lipY - 0.03 && b.y < A.lipY + 0.08 && face - b.dot(A.n) > 0.03; });
+  // p3d-0.17.14(읽기용 — 아래 stepAct의 멈춤이 다음 걸음에 읽는다): 윗면에 올라와 **멈춰 있는** 발볼의 수(초속 HOLD_FV 아래 — 올라오는 중인 발은 지지가 아니다)와 그 안쪽 깊이
+  { const bw = [0, 1].map(i => s.ball[i].clone().add(fix)), prev = A.ballW; A.footN = 0; A.footIn = 9; for (const i of [0, 1]) { const b = bw[i], on = b.y > A.lipY - 0.06 && b.y < A.lipY + 0.08 && face - b.dot(A.n) > 0.03, // 아래로 6cm까지: 낮은 턱의 뛰어오르는 동작은 끝 자세의 발볼 뼈가 윗면 3~4cm 아래에 맞춰진다(잰 것)
+      v = prev ? b.distanceTo(prev[i]) / Math.max(dt, 1e-6) : 9; if (on && v < ACT.HOLD_FV) { A.footN++; A.footIn = Math.min(A.footIn, face - b.dot(A.n)); } } A.ballW = bw; }
   const want = V(); A.plShift = A.plShift || V();
   for (const e of [0, 1]) { const pl = A.pl[e], o = A.pl[1 - e], sd = e ? 'R' : 'L', wC = lerpArr(A.P.press[e], f) * (1 - sm(A.hw[e] || 0)) * (A.kind === 'stand' ? 1 : sm(A.w));
     const sh = s.sh[e].clone().add(fix), pole = worldPos(B[`foreArm.${sd}`]).add(fix).sub(sh).normalize(), now = plantNow(A, e, s.palm[e].clone().add(fix), s.hq[e]);
@@ -141,13 +144,34 @@ function plantStep(S, A, s, fix, f, dt) { if (globalThis.OLDACTWRIST || globalTh
     pl.k = clamp(pl.k + (pl.st === 'on' ? 1 : -1) * dt / T, 0, 1); pl.ka = clamp((pl.ka || 0) + (pl.st === 'air' ? 1 : -1) * dt / T, 0, 1); }
   // 몸을 옮기는 양(다음 걸음의 동작 원점에 더한다): 바라는 양으로 SHIFT_V까지 따라간다
   { const d = want.sub(A.plShift), L = d.length(), m = ACT.SHIFT_V * dt; A.plShift.addScaledVector(d, L > m ? m / L : 1); } }
+// 지금(앞 걸음에 확정된 값) 몸을 받치는 유효 지지의 이름('' = 없음): 윗면에 멈춰 있는 발 / 손 둘(모서리를 잡은 손 · 평평하게 짚은 손 — 든 각이 TILT_MAX의 절반 아래, 다 붙은 것)
+function actSupport(S, A) { if ((A.footN || 0) > 0) return (A.footN >= 2 ? '윗면의 두 발' : '윗면의 발'); const K = S.climb, pl = A.pl, got = [];
+  for (const e of [0, 1]) { if (K.hands[e].st === 'hold' && (A.hw[e] || 0) >= 1) got.push('잡은 손'); else if (pl && pl[e].st === 'on' && pl[e].th < ACT.TILT_MAX * 0.5 && pl[e].k >= 1) got.push('짚은 손'); }
+  return got.length >= 2 ? got.join(' + ') : ''; }
 // 손 e가 붙을 자리(손바닥): 실제로 잡은 자리 + 동작에서 그 손바닥이 처음 자리에서 옮겨 간 만큼(잡는 모양 → 손바닥으로 누르는 모양으로 바뀌는 몇 cm를 그대로 둔다)
 function palmGoal(A, e, f) { const F = A.P.F, i = clamp(Math.floor(f), 0, F.length - 1), j = Math.min(i + 1, F.length - 1), p = F[i].palm[e].clone().lerp(F[j].palm[e], clamp(f - i, 0, 1)).sub(F[0].palm[e]); return rotY(p, A.yaw).add(A.grip[e]); }
 // 걸음마다(stepClimb의 처음): 시각을 옮기고, 몸의 자리(b.pos)와 그리기가 읽을 값(A.O · A.hw · A.w)을 정한다. 접촉의 상태도 여기서만 바꾼다
 export function stepAct(S, inp, dt, api) { if (S.climb.act.kind === 'stand') return stepStand(S, inp, dt, api);
   const K = S.climb, b = S.body, A = K.act, P = A.P, fps = P.c.fps, up = (inp.cy || 0) > 0 && !inp.auto;
   if (!A.commit && A.t * fps >= P.commit - 1e-6 && up) { A.commit = true; for (const F of K.feet) if (F.st === 'plant') api.liftFoot(S, F.i, '올라서며 뗌'); }
-  A.t = clamp(A.t + (A.commit || up ? ACT.RATE : -ACT.BACK) * dt, A.t0, P.dur); A.up = up; const f = A.t * fps;
+  // p3d-0.17.14 조작권(GPT 0.17.13 검토 — "정상의 3.5초 잠금은 최종 조작으로 유지하지 않는다": 첫 손이 모서리를 떠난 뒤에는 W를 떼어도 끝까지 갔다):
+  //   첫 손이 떠난 뒤(commit) W를 떼면 곧바로 되돌리지 않고 **받아 둔다**(A.req). 유효 지지(actSupport — 윗면에 멈춰 있는 발 · 잡은/짚은 손 둘)가 있는 첫 걸음부터 HOLD_T초에 걸쳐 멈추고(A.held),
+  //   지지가 아직 없으면 생길 때까지만 이어 간다. 멈춘 뒤 W를 다시 누르면 이어 올라간다. 두 발이 윗면에 멈춰 있을 때는 옆·아래 이동 키나 점프로 바로 지상 조작으로 넘긴다(아래).
+  //   지지는 앞 걸음에 확정된 값(A.pl · A.footN)으로 본다. OLDACTHOLD = 전처럼(떠난 뒤에는 끝까지)
+  let rate = A.commit || up ? ACT.RATE : -ACT.BACK;
+  if (A.commit && !globalThis.OLDACTHOLD) { const sup = actSupport(S, A), r0 = A.rate ?? 1, want = up || !sup ? 1 : 0; A.rate = clamp(r0 + clamp(want - r0, -dt / ACT.HOLD_T, dt / ACT.HOLD_T), 0, 1); rate = ACT.RATE * A.rate; A.sup = sup;
+    if (!up && !A.req) { A.req = { t: A.t, tick: K.tick, sup0: K.tick }; A.req.sup0 = sup ? K.tick : -1; api.note(S, 'mantle', null, 0, sup ? `W를 뗌 → 멈춤(지지: ${sup})` : 'W를 뗌 → 유효 지지가 생길 때까지 이어 감', { at: +(A.t - A.t0).toFixed(2) }); }
+    if (A.req && A.req.sup0 < 0 && sup) { A.req.sup0 = K.tick; api.note(S, 'mantle', null, 0, `유효 지지가 생김(${sup})`, { at: +(A.t - A.t0).toFixed(2), wait: +((K.tick - A.req.tick) / 120).toFixed(2) }); }
+    if (A.req && !A.held && A.rate <= 1e-6) { A.held = true; api.note(S, 'mantle', null, 0, `멈춤 — 조작권 돌아옴(지지: ${sup || '-'})`, { at: +(A.t - A.t0).toFixed(2), wait: +((K.tick - A.req.tick) / 120).toFixed(2), feet: A.footN || 0 }); }
+    if (up && A.req) { if (A.held) api.note(S, 'mantle', null, 0, '다시 올라감', { at: +(A.t - A.t0).toFixed(2) }); A.req = null; A.held = false; }
+    // 두 발볼이 윗면 안쪽(모서리에서 HOLD_IN 넘게)에 멈춰 있으면 이동 입력을 받는다: 옆·아래 이동 키나 점프 → 그 자리(두 발목의 가운데)에서 지상 조작으로(웅크린 자세에서 0.3초 섞임 — 일어서다 넘길 때와 같은 길)
+    A.walk = !!A.held && (A.footN || 0) >= 2 && A.footIn >= ACT.HOLD_IN && !!A.ankMid;
+    if (A.walk && (inp.jump || (inp.cx || 0) || (inp.cy || 0) < 0) && !inp.auto) { for (const e of [0, 1]) if (K.hands[e].st === 'hold') api.releaseHand(S, e, '올라서며 손을 뗌'); for (const F of K.feet) if (F.st === 'plant') api.liftFoot(S, F.i, '올라서며 뗌');
+      // 설 자리 = 두 발목의 가운데. 발목이 모서리에서 EDGE(14cm)보다 가까우면 그만큼 안쪽으로(일어서기와 같은 값 — 받은 동작의 뒤따르는 발은 발볼이 모서리 6~9cm 안에 놓인다. 섞는 0.3초 동안 옮겨진다)
+      { const face = A.mid.dot(A.n), lack = Math.max(...A.ankW.map(a => a.dot(A.n))) - (face - ACT.STAND.EDGE); if (lack > 0) A.ankMid.addScaledVector(A.n, -Math.min(lack, ACT.STAND.EDGE_MAX)); }
+      b.pos.set(A.ankMid.x, A.lipY, A.ankMid.z); b.vel.set(0, 0, 0); b.yaw = A.hipYaw ?? b.yaw; K.ref.copy(b.pos); K.mtEnd = K.tick; K.act = null; api.note(S, 'mantle', null, 0, '윗면에서 조작으로 넘김(받은 동작)', { clip: A.name }); api.exit(S, true, { y: A.lipY, box: A.box }); return; } }
+  A.held = A.held && !globalThis.OLDACTHOLD;
+  A.t = clamp(A.t + rate * dt, A.t0, P.dur); A.up = up; const f = A.t * fps;
   // 손을 떼기 전에 W를 놓아 처음으로 돌아왔다 → 그만둔다(매달린 자세 그대로: 손·발의 상태는 건드리지 않았다)
   if (!A.commit && !up && A.t <= A.t0 + 1e-6) { b.pos.copy(A.pos0); b.vel.set(0, 0, 0); K.ref.copy(b.pos); K.act = null; api.note(S, 'mantle', null, 0, '올라서기를 그만둠(받은 동작)'); return; }
   A.w = clamp((A.t - A.t0) / ACT.TB, 0, 1);
@@ -156,9 +180,13 @@ export function stepAct(S, inp, dt, api) { if (S.climb.act.kind === 'stand') ret
   const O = A.O0.clone().addScaledVector(A.n, lerpArr(A.out, f)); if (A.plShift) O.add(A.plShift); scratch = scratch || buildCharacter(); let s = sample(scratch, S.acts, P.c, A.t, O, A.yaw); const fix = V(), REACH = 0.995 * (DIM.upperArm + DIM.foreArm);
   for (let it = 0; it < 3; it++) { const add = V(); let k = 0; for (const e of [0, 1]) { if (A.hw[e] < 1) continue; const wt = palmGoal(A, e, f).sub(s.palm[e].clone().sub(s.wrist[e])), d = wt.clone().sub(s.sh[e].clone().add(fix)), L = d.length(); if (L > REACH) { add.addScaledVector(d, (L - REACH) / L); k++; } } if (!k) break; fix.addScaledVector(add, 1 / k); }
   A.fix.copy(fix); A.O.copy(O).add(fix); A.f = f; plantStep(S, A, s, fix, f, dt);
+  A.ankW = s.ank.map(a => a.clone().add(fix)); A.ankMid = A.ankW[0].clone().add(A.ankW[1]).multiplyScalar(0.5); A.hipYaw = s.yaw;
   // 몸의 자리: 골반(섞기 전후) 아래 — 처음에는 매달린 몸의 원점, 끝에는 윗면을 디딘 두 발의 가운데(지상으로 넘길 자리)
   const wS = sm(A.w), hips = A.hipW0.clone().lerp(s.hips.clone().add(fix), wS), u = sm((A.t - 0.5 * P.dur) / (0.5 * P.dur)), endXZ = rotY(P.endMid, A.yaw).add(A.mid);
   b.pos.set(hips.x + (endXZ.x - hips.x) * u, hips.y - (A.off0 + (P.hipEnd - A.off0) * u) + (A.lipY - A.mid.y) * u, hips.z + (endXZ.z - hips.z) * u); b.vel.set(0, 0, 0); K.ref.copy(b.pos);
+  // p3d-0.17.14: W를 뗀 채 동작의 끝(윗면에 웅크린 자세)에 닿았으면 일어서기로 넘기지 않고 거기서 멈춘다(A.req — 위의 멈춤이 그대로 맡는다: W = 일어서기 · 옆·아래 이동 키·점프 = 지상 조작).
+  //   낮은 턱의 뛰어오르는 동작(두 손이 함께 떠남 — 공중에서는 지지가 없어 못 멈춘다)은 착지한 이 자리가 첫 유효 지지다. OLDACTHOLD = 전처럼 곧바로 일어섬
+  if (A.t >= P.dur - 1e-6 && A.req && !up && !globalThis.OLDACTHOLD) return;
   if (A.t >= P.dur - 1e-6) { for (const e of [0, 1]) if (K.hands[e].st === 'hold') api.releaseHand(S, e, '올라서며 손을 뗌'); for (const F of K.feet) if (F.st === 'plant') api.liftFoot(S, F.i, '올라서며 뗌');
     b.pos.set(endXZ.x, A.lipY, endXZ.z); b.yaw = A.yaw + P.yawEnd; api.note(S, 'mantle', null, 0, '윗면에 올라섬(받은 동작)', { clip: A.name });
     // 일어서기: 끝 자세(그리기와 같은 함수로 낸 것)를 찍어 두고, 가장 가까운 장면부터 받은 동작을 이어 튼다. 두 발의 가운데와 골반이 향한 쪽을 맞춘다
@@ -285,4 +313,4 @@ export function poseAct(S, rig = S.rig, api = null) { const K = S.climb, A = K.a
   rig.root.updateMatrixWorld(true);
   if (globalThis.ACTDBG && rig === S.rig) globalThis.ACTDBG(S, A); }
 // 시험·문서용: 동작 하나를 지형에 맞춰 처음부터 끝까지 틀었을 때의 어긋남(팔이 닿지 않아 몸을 옮긴 가장 큰 양 · 발목을 뺀 가장 큰 양은 시험이 뼈대에서 직접 잰다)
-export const actInfo = K => (K.act ? { kind: K.act.kind, name: K.act.name, t: K.act.t, dur: K.act.kind === 'stand' ? K.act.tEnd : K.act.P.dur, commit: K.act.commit, w: K.act.w, fix: K.act.fix.length(), out: lerpArr(K.act.out, K.act.f ?? 0), from: K.act.t0, pl: K.act.pl ? K.act.pl.map(p => ({ st: p.st, th: +(p.th * 180 / Math.PI).toFixed(1), k: +p.k.toFixed(2), ka: +(p.ka || 0).toFixed(2), wC: +(p.wC || 0).toFixed(2), sup: p.sup || '' })) : null, plBad: K.act.plBad || 0, over: K.act.over ? K.act.over.map(x => +x.toFixed(2)) : null, hw: K.act.hw ? K.act.hw.map(x => +(x || 0).toFixed(2)) : null, plShift: K.act.plShift ? +K.act.plShift.length().toFixed(3) : 0 } : null);
+export const actInfo = K => (K.act ? { kind: K.act.kind, name: K.act.name, t: K.act.t, held: !!K.act.held, walk: !!K.act.walk, rate: K.act.rate ?? 1, sup: K.act.sup || '', footN: K.act.footN || 0, footIn: K.act.footIn === undefined || K.act.footIn > 8 ? null : +K.act.footIn.toFixed(3), dur: K.act.kind === 'stand' ? K.act.tEnd : K.act.P.dur, commit: K.act.commit, w: K.act.w, fix: K.act.fix.length(), out: lerpArr(K.act.out, K.act.f ?? 0), from: K.act.t0, pl: K.act.pl ? K.act.pl.map(p => ({ st: p.st, th: +(p.th * 180 / Math.PI).toFixed(1), k: +p.k.toFixed(2), ka: +(p.ka || 0).toFixed(2), wC: +(p.wC || 0).toFixed(2), sup: p.sup || '' })) : null, plBad: K.act.plBad || 0, over: K.act.over ? K.act.over.map(x => +x.toFixed(2)) : null, hw: K.act.hw ? K.act.hw.map(x => +(x || 0).toFixed(2)) : null, plShift: K.act.plShift ? +K.act.plShift.length().toFixed(3) : 0 } : null);

@@ -1,16 +1,16 @@
 // 한 파일 훈련 빌드(p3d-0.17.10 — 사용자 지시 "실행용 HTML은 버전당 하나" · 0.17.11 — "켜면 모드 카드"): 빌드 HTML에 모드 목록과 벽 자료·손 옵션별 설정을 적어 넣는다(P3D_DRILL — main.js가 켤 때 카드로 보여 준다).
 //   고른 모드는 주소의 drill=모드 id(없으면 카드 화면). 벽 자료는 docs의 파일 그대로, 설정은 0.17.8~0.17.9의 드릴 설정 그대로다. 캡처 빌드로 만든 파일은 저장소·GPT 묶음에 넣지 않는다.
 // 사용: node tools/training_build.mjs <빌드.html> <출력.html>
-import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import { makeGymData } from '../src/world.js';
+import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import { makeGymData, makeGym } from '../src/world.js';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), [src, out] = process.argv.slice(2); if (!src || !out) { console.error('사용: node tools/training_build.mjs 빌드.html 출력.html'); process.exit(1); }
 const wall = f => JSON.parse(fs.readFileSync(path.join(HERE, '../docs', f), 'utf8')), OFF = 'use=1&keys=1&soft=1&pass=1&side=1&back=1&knee=1&kneemax=0.36&hand=2&topclip=1&foot=0';
 // 모드 = 카드 하나(벽 + 손 옵션 + 설명 + 중점적으로 볼 것). 판이 바뀌면 여기의 설명·볼 것을 그 판에 맞게 고친다(파일을 늘리지 않는다)
 const DRILL = {
-  walls: { vertical: { label: '수직 수정벽', data: wall('벽_설계_p3d-0.17.1_GPT_수직수정.json') }, shallow: { label: '얕고 좁은 턱', data: wall('벽_시험_p3d-0.17.8_수직수정_얕은좁은턱.json') }, overhang: { label: '높인 오버행', data: wall('벽_설계_p3d-0.17.1_GPT_오버행높이시험.json') } },
+  walls: { vertical: { label: '수직 수정벽', data: wall('벽_설계_p3d-0.17.1_GPT_수직수정.json') }, shallow: { label: '얕고 좁은 턱', data: wall('벽_시험_p3d-0.17.8_수직수정_얕은좁은턱.json') }, overhang: { label: '높인 오버행', data: wall('벽_설계_p3d-0.17.1_GPT_오버행높이시험.json') }, gym: { label: '클라이밍장(낮은 대)', data: null } },
   hands: { off: { label: '끔', profile: OFF }, on: { label: '켬', profile: OFF + '&grip=frame&palm=1' } },
   modes: [
     { no: 1, id: 'top', title: '꼭대기 올라서기', wall: 'vertical', hands: 'off', desc: '수직 벽을 올라 꼭대기 모서리를 두 손으로 잡고, W를 누르고 있으면 벽 위로 올라섭니다.',
-      focus: ['손을 떼고 다시 짚는 동안 손이 뒤집히거나 주먹이 되지 않는지(이번에 고친 것)', '다시 짚기 전에 손이 내려오며 손바닥이 미리 아래를 보는지', '모서리를 잡은 손이 윗면 위로 올라올 때 손바닥이 모서리를 넘어가는 모양이 어색하지 않은지'] },
+      focus: ['올라가는 도중에 W를 떼면 그 자리에서 멈추고, 다시 누르면 이어 올라가는지(이번에 넣은 것 — 전에는 손 하나가 떠난 뒤엔 끝까지 저절로 갔어요)', '멈춘 자세가 버틸 만해 보이는지(한 손은 모서리·한 손은 윗면을 짚음 / 윗면에 웅크림)', '손을 떼고 다시 짚는 동안 손이 뒤집히거나 주먹이 되지 않는지(0.17.12에서 고친 것)'] },
     { no: 2, id: 'press', title: '홀드 위로 몸 올리기', wall: 'vertical', hands: 'on', desc: '시작 홀드를 두 손으로 잡고 발판을 차례로 디디며 W로 몸을 홀드 위까지 올립니다. 손이 잡는 모양에서 누르는 모양으로 바뀝니다.',
       focus: ['손가락으로 누르는 손(몸에서 먼 쪽 손)이 손끝으로 윗면을 누르는 모양으로 보이는지(이번에 바꾼 것)', '차례를 기다리는 손의 손목이 옆으로 꺾여 보이지 않는지', '매달려 가만히 있을 때 몸이 저절로 튀어 오르지 않는지 · 손을 옮길 때 놓치는 일이 잦은지'] },
     { no: 3, id: 'edge', title: '얕은 턱 잡기', wall: 'shallow', hands: 'off', desc: '첫발 코스의 손 2~5번이 얕고 좁은 턱입니다(깊이 2cm · 8mm · 폭 4cm). 차례로 잡으며 오릅니다.',
@@ -19,12 +19,14 @@ const DRILL = {
       focus: ['잡은 손의 모양·닿는 거리가 "얕은 턱 잡기"와 어떻게 다른지', '얕은 턱 위로 몸을 올릴 때 손이 버티는지', '손을 옮길 때 놓치는 일이 더 잦은지'] },
     { no: 5, id: 'overhang', title: '기운 벽과 꼭대기', wall: 'overhang', hands: 'on', desc: '15° 기운 벽입니다. 두 손으로 매달리면 발이 뜨고, 발을 다시 디뎌 꼭대기까지 올라 올라섭니다.',
       focus: ['매달린 채 발을 다시 디딜 수 있는지', '기운 벽 꼭대기에서 올라설 때 두 손이 수직 벽과 같게 움직이는지', '몸이 저절로 튀거나 순간 이동하는 일은 없는지'] },
+    { no: 6, id: 'ledge', title: '가슴 높이 모서리 직접 잡기', wall: 'gym', hands: 'off', desc: '낮은 대(가슴 높이) 앞에 서서 모서리를 두 손으로 직접 잡고, W로 대 위에 올라섭니다. 준비된 상태가 아니라 처음부터 직접 잡는 시험입니다.',
+      focus: ['첫 손이 몸 가운데 앞을 잡은 뒤에도 둘째 손이 바로 옆을 잡는지(이번에 고친 것 — 전에는 "몸에 막혀 닿지 않음"으로 거부됐어요)', '둘째 손의 팔이 가슴 앞을 돌아갈 때 몸을 지나가거나 튀지 않는지', '대충 눌러도(두 손의 간격·순서를 바꿔도) 잡히는지'] },
   ] };
 for (const m of DRILL.modes) if (!DRILL.walls[m.wall] || !DRILL.hands[m.hands]) throw new Error('모드의 벽·손 옵션이 목록에 없다: ' + m.id);
 // 카드별 시험 장면(p3d-0.17.13 — 사용자 지시 2026-12-02: "T를 누르면 내가 테스트해야 되는 구간으로 이동하고, 턱을 잡고 있어야 되면 잡고 있는 상태에서, 어떤 식으로 동작해야 되는지 표시해 줘 · 벽이랑 턱에 표시해 줘도 좋아"):
 //   scene = { setup: 준비 동작(main.js의 drillscene이 계산 걸음으로 차례대로 — 실제 판정 그대로, 순간 이동 없음), cam, marks: 벽·턱에 그리는 표시(번호·글), steps: 화면의 "해 볼 것"(조건을 채우면 ✓) }.
 //   자리는 여기서 벽 자료(게임과 같은 makeGymData)로 숫자로 정해 넣는다 — 게임이 같은 자료에서 같은 상자를 만든다. 문구는 임시(GPT 시안 대기).
-const W3 = {}; for (const k of Object.keys(DRILL.walls)) W3[k] = makeGymData(DRILL.walls[k].data);
+const W3 = {}; for (const k of Object.keys(DRILL.walls)) W3[k] = DRILL.walls[k].data ? makeGymData(DRILL.walls[k].data) : makeGym();
 const BX = (w, name) => { const b = W3[w].boxes.find(x => x.name === name); if (!b) throw new Error(`상자 없음: ${w} ${name}`); return b; }, r3 = v => +v.toFixed(4), A = v => [r3(v.x), r3(v.y), r3(v.z)];
 const FRONT = (w, name, t = 0.5) => { const b = BX(w, name); return [r3(b.min.x + (b.max.x - b.min.x) * t), r3(b.max.y), r3(b.max.z)]; }, FOOT = (w, name) => { const b = BX(w, name); return [r3((b.min.x + b.max.x) / 2), r3(b.max.y - 0.012), r3(b.max.z)]; };
 const MK = (w, name, n, text, pad = 0.012) => { const b = BX(w, name); return { n, text, box: name, min: [r3(b.min.x - pad), r3(b.min.y - pad), r3(b.min.z - pad)], max: [r3(b.max.x + pad), r3(b.max.y + pad), r3(b.max.z + pad)] }; };
@@ -43,8 +45,9 @@ const KEYS = '손 = 마우스 왼쪽(왼손)·오른쪽(오른손) 버튼으로 
       { do: 'foot', i: 0, p: FOOT(w, '첫발 5'), box: '첫발 5' }, { do: 'idle', s: 0.6 }, { do: 'expect', hands: ['hold', 'hold'] }],
     marks: [{ n: 1, text: '두 손이 잡고 있는 꼭대기 모서리', min: [r3(x0 - 0.42), r3(lip - 0.02), r3(z - 0.02)], max: [r3(x0 + 0.42), r3(lip + 0.02), r3(z + 0.02)] }, { ...MK(w, '첫발 5', 0, '왼발(디딘 채)') }],
     steps: [{ text: '준비됨: 두 손으로 꼭대기 모서리를 잡고, 왼발은 한 칸 위 턱에 디뎠어요. 아무것도 누르지 말고 그대로 두세요.', pre: true },
-      { text: '<b>W를 계속 누르고 있기</b>(5초쯤) — 몸이 올라가고, 손이 모서리를 넘어 윗면을 짚었다가 떼고 다시 짚은 뒤 일어서요.', cond: { top: r3(lip) } },
-      { text: '볼 것: 손을 떼고 다시 짚는 동안 손이 <b>뒤집히거나 주먹이 되지</b> 않는지 · 다시 짚기 전에 손바닥이 미리 아래를 보는지. 시점은 V(시점 보기)를 누르고 마우스 오른쪽 끌기로 돌려요.' },
+      { text: '<b>W를 누르다가 2초쯤에 떼기</b>(한 손이 윗면을 짚은 뒤) — 그 자리에서 멈춰요. 전에는 떼어도 끝까지 저절로 올라갔어요.', cond: { held: true } },
+      { text: '<b>W를 다시 누르고 있기</b> — 이어서 올라가 윗면에 일어서요. (윗면에 웅크려 멈췄을 때는 A·D·S나 점프로 바로 움직일 수도 있어요.)', cond: { top: r3(lip) } },
+      { text: '볼 것: 멈춘 자세가 <b>버틸 만해 보이는지</b> · 손을 떼고 다시 짚는 동안 손이 뒤집히거나 주먹이 되지 않는지. 시점은 V(시점 보기)를 누르고 마우스 오른쪽 끌기로 돌려요.' },
       { text: '다시 보려면 <b>T</b>(이 자리로 다시 옮겨요).' }] }; }
 { // 2번 홀드 위로 몸 올리기 — 첫발 시작 홀드 두 손 + 발1·발2(손바닥 누르기 시험 palm_press와 같은 준비)
   const w = 'vertical', C = COURSE(w, 'first_steps'), st = C.holds.find(h => h.role === 'start').name, b = BX(w, st);
@@ -75,6 +78,15 @@ for (const k of [2, 3]) { // 3·4번 얕은 턱 — 시작 홀드 두 손 + 발1
       { text: '발을 다시 디디기 — <b>②</b> 발판으로(<b>Shift를 누른 채</b> 왼쪽·오른쪽 클릭). 닿지 않으면 다른 높이도 해 보세요.', cond: { anyFoot: 1 } },
       { text: '손을 올려 <b>③</b> 완등 홀드 → <b>④</b> 꼭대기 모서리를 두 손으로 잡고 <b>W를 누르고 있기</b>.', cond: { top: r3(top.max.y) } },
       { text: '볼 것: 몸이 저절로 튀거나 순간 이동하지 않는지 · 꼭대기에서 손이 뒤집히지 않는지. 다시 = <b>T</b>.' }] }; }
+{ // 6번 가슴 높이 모서리 직접 잡기 — 클라이밍장의 누르기 대(윗면 1.55m) 앞에 서서 시작(준비된 잡기 없음: 직접 잡는 것이 시험이다 — GPT 0.17.13 검토 "바닥에서 접근해 스스로 모서리를 잡는 시험도 같은 HTML에서")
+  const w = 'gym', T = BX(w, '누르기 대'), PP = W3[w].pressPiece, lip = T.max.y, z = T.max.z, xc = PP.startPos[0], seg = (x, n, text) => ({ n, text, min: [r3(x - 0.08), r3(lip - 0.02), r3(z - 0.02)], max: [r3(x + 0.08), r3(lip + 0.02), r3(z + 0.02)] });
+  DRILL.modes[5].scene = { cam: { yaw: 0.35, pitch: 0.28, dist: 3.4, target: [r3(xc), 1.25, r3(z + 0.25)] }, keys: KEYS, setup: [{ do: 'reset', pos: PP.startPos.map(r3), yaw: r3(PP.startYaw) }, { do: 'idle', s: 0.4 }],
+    marks: [seg(xc, 1, '왼손: 몸 가운데 앞'), seg(xc + 0.19, 2, '오른손: 바로 옆')],
+    steps: [{ text: '준비됨: 낮은 대(가슴 높이) 앞에 서 있어요. 이 카드는 처음부터 <b>직접 잡는</b> 시험이에요.', pre: true },
+      { text: '<b>왼손</b>(왼쪽 버튼)으로 <b>①</b> — 몸 가운데 앞의 모서리를 잡기.', cond: { hand: [0, '누르기 대'] } },
+      { text: '<b>오른손</b>(오른쪽 버튼)으로 <b>②</b> — 바로 옆 모서리를 잡기. 전에는 여기서 "몸에 막혀 닿지 않음"이 났어요.', cond: { hand: [1, '누르기 대'] } },
+      { text: '<b>W를 누르고 있기</b> — 대 위로 뛰어올라 서요.', cond: { top: r3(lip) } },
+      { text: '더 해 보기(<b>T</b>로 다시): 오른손부터 · 두 손을 더 넓게/좁게 · 일부러 대충 눌러 보기. 안 잡히면 화면의 까닭을 알려 주세요.' }] }; }
 for (const m of DRILL.modes) if (!m.scene) throw new Error('시험 장면이 없는 카드: ' + m.id);
 // 카드 번호(no)는 부르는 이름이다 — 카드를 더해도 있던 번호는 바꾸지 않는다(새 카드는 다음 번호).
 if (new Set(DRILL.modes.map(m => m.no)).size !== DRILL.modes.length || DRILL.modes.some(m => !(m.no >= 1))) throw new Error('모드 번호가 없거나 겹친다');
