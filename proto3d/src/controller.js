@@ -12,7 +12,13 @@ export const PHY = {
   PUSH_T: 0.08, LOW_G: 2.4, // p3d-0.6.0(사용자 결정 "언제나 즉시 점프"): 누르면 0.08초 뒤에 JUMP_V1로 뜬다. 오르는 동안 누르고 있지 않으면 중력을 LOW_G배로 받아 낮게 뛴다(바로 떼면 약 0.2m, 끝까지 누르면 약 0.49m)
   PUSH_T0: 0.14, PUSH_T1: 0.24, // 밀기: 떼고 나서 발을 디딘 채 다리를 펴는 시간(짧게 모으면 0.14초, 다 모으면 0.24초). 이 동안 발은 땅에 있다. 다 모았을 때 펴는 끝 빠르기 ≈ 뛰는 속도가 되게 맞춘 값
   CHARGE_MAX: 0.6, JUMP_V0: 2.0, JUMP_V1: 3.1, // 짧게 누르면 2.0m/s(약 0.2m), 0.6초 모으면 3.1m/s(약 0.49m)
+  // p3d-0.17.17 파워 점프(옵션 powerJump — 사용자 결정 2026-12-02: "Space를 뗀 시점에 동작 · 짧게 눌렀다 떼면 짧게 · 일정 시간 넘게 누르면 게이지 → 떼면 그만큼 · 누르면 앉고 떼면 점프 · 누른 시간으로 무릎을 더 굽히지 않는다"). 모두 실험값:
+  //   PJ_SIT_T = 앉는 데 걸리는 시간(누른 시간이 깊이를 정하지 않는다 — 앉는 동작이 끝나면 그대로다) · PJ_SPLIT = 이보다 길게 누르면 게이지 · PJ_PERIOD = 게이지가 0 → 1 → 0으로 한 번 오가는 시간(고른 빠르기 — GPT 0.17.15 검토의 1.6초)
+  //   PJ_PUSH0·1 = 떼고 나서 다리를 펴는 시간의 범위(앉은 깊이 × 2 / 뛰는 속도 — 고르게 빨라지며 펼 때 뜨는 순간의 빠르기가 뛰는 속도가 되는 시간) · PJ_MOVE = 게이지가 뜬 뒤의 걷는 빠르기(앉은 채)
+  PJ_SIT_T: 0.25, PJ_SPLIT: 0.30, PJ_PERIOD: 1.6, PJ_PUSH0: 0.10, PJ_PUSH1: 0.28, PJ_MOVE: 0.8,
 };
+// 파워 점프의 게이지(지상·벽이 같은 식): 누른 시간 t초 → 0~1. PJ_SPLIT 전에는 null(게이지 없음 = 짧은 점프)
+export const pjGauge = t => { if (t < PHY.PJ_SPLIT) return null; const u = ((t - PHY.PJ_SPLIT) / (PHY.PJ_PERIOD / 2)) % 2; return u < 1 ? u : 2 - u; };
 
 export function makeBody(pos = new THREE.Vector3(0, 0, 4), yaw = 0) { // 처음에는 벽을 등지고 넓은 쪽을 본다
   return { pos: pos.clone(), vel: new THREE.Vector3(), yaw, onGround: true, ground: 0, charge: 0, charging: false, airT: 0, landImpact: 0, events: [], t: 0, stepT: 0 };
@@ -23,7 +29,8 @@ export function stepBody(b, input, world) {
   const P = PHY, dt = P.DT; b.events.length = 0; b.t += dt;
   const want = new THREE.Vector2(input.mx || 0, input.mz || 0); if (want.length() > 1) want.normalize();
   const pressed = !!input.jump && !b.jumpHeld; b.jumpHeld = !!input.jump;
-  const top = input.crouch ? P.CROUCH : input.run ? P.RUN : P.WALK;
+  const pjG = input.pj && b.pj && b.onGround && !b.push && b.pj.g !== null; // 파워 점프: 게이지가 뜬 뒤에는 앉은 채 천천히만 움직인다(짧게 누르는 동안에는 달리던 빠르기 그대로)
+  const top = pjG ? P.PJ_MOVE : input.crouch ? P.CROUCH : input.run ? P.RUN : P.WALK;
   const yawErr = want.lengthSq() > 0.01 ? Math.abs(Math.atan2(Math.sin(Math.atan2(want.x, want.y) - b.yaw), Math.cos(Math.atan2(want.x, want.y) - b.yaw))) : 0;
   const turnK = b.onGround ? Math.max(0.03, THREE.MathUtils.clamp((Math.cos(yawErr) + 0.2) / 1.2, 0, 1) ** 2) : 1; // 뒤로 돌 때는 먼저 돌고 나서 속도를 낸다(사람처럼 돌며 걸음을 고쳐 디딘다)
   const tv = want.clone().multiplyScalar(top * turnK), hv = new THREE.Vector2(b.vel.x, b.vel.z);
@@ -34,15 +41,30 @@ export function stepBody(b, input, world) {
   const hvNow = new THREE.Vector2(b.vel.x, b.vel.z), face = hvNow.length() > 0.35 && hvNow.dot(want) > 0 ? hvNow : want; // 몸은 실제로 움직이는 쪽을 본다(벽에 막혀 옆으로 미끄러질 때 벽을 보지 않게)
   if (b.onGround && face.lengthSq() > 0.01 && want.lengthSq() > 0.01) { const ty = Math.atan2(face.x, face.y); let d = ty - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += THREE.MathUtils.clamp(d, -P.TURN * dt, P.TURN * dt); }
   // 점프: 누르는 순간 밀기 시작(달리던 속도는 그대로), 0.08초 뒤에 뜬다. 모으기는 없다(b.charging은 늘 거짓 — 옛 코드와 시험이 읽는 값이라 남겨 둔다)
-  b.charging = false; b.charge = 0;
+  if (!input.pj) { b.charging = false; b.charge = 0; b.pj = null; }
   // 웅크린 채 눌러도 서 있을 때와 같이 0.08초 뒤에 뜬다(다 펴지 못한 다리는 공중에서 편다 — 자세 쪽 처리). crouchK는 자세가 읽는다
   b.crouchK = (b.crouchK || 0) + ((input.crouch && b.onGround ? 1 : 0) - (b.crouchK || 0)) * (1 - Math.exp(-7 * dt));
-  if (pressed && b.onGround && !b.push) { b.push = { t: 0, k: 1, dur: P.PUSH_T, held: true }; b.events.push({ type: 'push', k: 1, t: b.t }); }
+  // p3d-0.17.17 파워 점프(input.pj — 옵션 powerJump): 누르는 순간이 아니라 **떼는 순간** 뛴다. 누르는 동안 앉고(b.charging — 동작 쪽의 '모으기' 길: 깊이는 PJ_SIT_T에 정해진 자세까지, 누른 시간으로 더 깊어지지 않는다),
+  //   PJ_SPLIT 전에 떼면 짧은 점프(JUMP_V0), 넘겨 누르면 게이지(b.pj.g)가 오가고 떼는 때의 값만큼(JUMP_V0 ~ JUMP_V1). 떼면 발을 디딘 채 다리를 펴고(b.push) 그 끝에 뜬다. 공중에서 누르고 있는 것은 높이를 바꾸지 않는다.
+  //   걸어서 떨어지면 취소한다. 끔(옛 규칙) = 누르면 0.08초 뒤에 뜨고 누르는 시간이 높이
+  if (input.pj) {
+    if (pressed && b.onGround && !b.push && !b.pj) b.pj = { t: 0, g: null };
+    if (b.pj && !b.onGround) b.pj = null;
+    if (b.pj && !b.push) {
+      if (input.jump) { b.pj.t += dt; b.pj.g = pjGauge(b.pj.t); const u = Math.min(1, b.pj.t / P.PJ_SIT_T); b.charging = true; b.charge = P.CHARGE_MAX * u * u * (3 - 2 * u); }
+      else { const tap = b.pj.g === null, k = b.pj.g ?? 0, v = P.JUMP_V0 + (P.JUMP_V1 - P.JUMP_V0) * k, kd = b.charge / P.CHARGE_MAX, dep = (P.JUMP_V0 + (P.JUMP_V1 - P.JUMP_V0) * kd) * (P.PUSH_T0 + (P.PUSH_T1 - P.PUSH_T0) * kd) / 2; b.pj = null; // dep = 앉은 깊이(동작 쪽 clipmotion.js의 pushD와 같은 식)
+        b.push = { t: 0, k, dur: THREE.MathUtils.clamp(2 * dep / v, P.PJ_PUSH0, P.PJ_PUSH1), v, pj: true, tap }; b.events.push({ type: 'push', k, t: b.t, pj: true, tap: b.push.tap }); }
+    }
+    if (b.push && b.onGround && !b.pj) { if ((b.push.t += dt) >= b.push.dur) { const k = b.push.k, v = b.push.v ?? P.JUMP_V1; b.push = null; b.vel.y = v; if (want.lengthSq() > 0.01) { const d = want.clone().normalize(), along = b.vel.x * d.x + b.vel.z * d.y, need = P.JUMP_H0 + P.JUMP_H1 * k; if (along < need) { b.vel.x += d.x * (need - along); b.vel.z += d.y * (need - along); } } b.onGround = false; b.airT = 0; b.events.push({ type: 'takeoff', k, vy: b.vel.y, t: b.t }); } }
+    else if (b.push && !b.onGround) b.push = null;
+    if (!b.pj) { b.charging = false; if (!b.push) b.charge = 0; }
+  }
+  else if (pressed && b.onGround && !b.push) { b.push = { t: 0, k: 1, dur: P.PUSH_T, held: true }; b.events.push({ type: 'push', k: 1, t: b.t }); }
   else if (b.push && b.onGround) {
     if (!input.jump) b.push.held = false;
     if ((b.push.t += dt) >= b.push.dur) { const k = b.push.held ? 1 : 0; b.push = null; b.vel.y = P.JUMP_V1; b.jumpRise = true; if (want.lengthSq() > 0.01) { const d = want.clone().normalize(), along = b.vel.x * d.x + b.vel.z * d.y, need = P.JUMP_H0 + P.JUMP_H1 * k; if (along < need) { b.vel.x += d.x * (need - along); b.vel.z += d.y * (need - along); } } b.onGround = false; b.airT = 0; b.events.push({ type: 'takeoff', k, vy: b.vel.y, t: b.t }); }
   } else if (b.push) b.push = null;
-  if (b.onGround || b.vel.y <= 0) b.jumpRise = false;
+  if (b.onGround || b.vel.y <= 0 || input.pj) b.jumpRise = false;
   // 적분
   if (!b.onGround) { b.vel.y -= P.G * dt * (b.jumpRise && !input.jump ? P.LOW_G : 1); b.airT += dt; }
   b.pos.addScaledVector(b.vel, dt);

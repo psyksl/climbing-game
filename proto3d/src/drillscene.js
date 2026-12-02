@@ -58,6 +58,8 @@ body.drill #hud:not(.dev){width:auto;max-width:min(360px,calc(100vw - 32px));bac
     if (c.hand) return holdOn(c.hand[0], c.hand[1]);
     if (c.hands) return c.hands.every((n, i) => holdOn(i, n));
     if (c.anyHand) return [0, 1].some(i => holdOn(i, c.anyHand));
+    // 파워 점프(p3d-0.17.17): 마지막 뜀이 지상/벽에서 짧게(tap) 또는 게이지 min 넘게였나
+    if (c.pj) { const L = sim.pjLast; return !!L && L.ctx === c.pj[0] && (c.pj[1] === 'tap' ? L.tap : !L.tap && L.k >= (c.pj[2] ?? 0)); }
     if (c.anyFoot) return K.feet.some(f => f.st === 'plant' && f.box && f.box.kind !== 'floor' && f.box.kind !== 'wall');
     return false; };
   function start() { job = { k: 0, t: 0, tries: 0, sent: false }; ready = false; fail = ''; failDetail = []; done = steps.map(() => false); readyT = -1; after = []; seen = new Set(); group.visible = false; tmpBox(null); }

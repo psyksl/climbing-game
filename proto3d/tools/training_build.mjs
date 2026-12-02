@@ -24,6 +24,9 @@ const DRILL = {
     // p3d-0.17.15(GPT 0.17.13 검토: "카드 1을 고르면 바로 동작을 볼 수 있는 흐름과 별도로, 바닥에서 접근해 스스로 모서리를 잡는 시험도 같은 HTML에서")
     { no: 7, id: 'climb-top', title: '바닥에서 꼭대기까지', wall: 'vertical', hands: 'off', desc: '1번 카드와 같은 수직 벽을 바닥에서 시작합니다. 첫발 코스를 직접 올라 꼭대기 모서리를 두 손으로 잡고, W로 올라섭니다.',
       focus: ['꼭대기 모서리를 스스로 잡을 수 있는지(1번 카드는 잡은 상태에서 시작해요)', '모서리를 잡은 뒤 W로 올라서는 흐름이 1번 카드와 같은지 · 도중에 W를 떼면 멈추는지', '오르는 중간에 손발을 놓치는 곳이 있는지'] },
+    // p3d-0.17.17(사용자 결정 2026-12-02 — 파워 점프): Space를 누르면 앉고 떼면 뜀 · 짧게 = 짧은 점프 · 길게 = 게이지
+    { no: 8, id: 'pjump', title: '파워 점프', wall: 'vertical', hands: 'off', desc: 'Space를 누르면 앉고, 떼는 순간 뜁니다. 짧게 눌렀다 떼면 짧게, 길게 누르면 게이지가 오가고 떼는 때의 세기만큼 뜁니다. 바닥에서 해 보고, 시작 홀드를 잡고 벽에서도 해 봅니다.',
+      focus: ['누르는 순간이 아니라 떼는 순간에 뛰는지 · 짧게 눌렀다 뗐을 때의 늦음이 거슬리는지', '게이지를 보고 세기를 맞출 만한지(오가는 빠르기 · 막대의 자리와 모양은 임시)', '벽에서는 굽힐 수 있는 만큼만 앉는지 — 발이 뜬 채 매달려 있으면 거의 못 앉고 낮게 뛰어요', '누른 채 A/D/S = 뛸 방향(몸은 옮기지 않아요)'] },
   ] };
 for (const m of DRILL.modes) if (!DRILL.walls[m.wall] || !DRILL.hands[m.hands]) throw new Error('모드의 벽·손 옵션이 목록에 없다: ' + m.id);
 // 카드별 시험 장면(p3d-0.17.13 — 사용자 지시 2026-12-02: "T를 누르면 내가 테스트해야 되는 구간으로 이동하고, 턱을 잡고 있어야 되면 잡고 있는 상태에서, 어떤 식으로 동작해야 되는지 표시해 줘 · 벽이랑 턱에 표시해 줘도 좋아"):
@@ -93,6 +96,15 @@ for (const k of [2, 3]) { // 3·4번 얕은 턱 — 시작 홀드 두 손 + 발1
       { mark: 2, now: '오른손으로 바로 옆 잡기', key: '{limbR}', more: '전에는 여기서 "몸에 막혀 닿지 않음"이 났어요', cond: { hand: [1, '누르기 대'] } },
       { now: 'W를 눌러 대 위로 올라서기', key: '{bodyU} 누르고 있기', cond: { top: r3(lip) } }],
     see: ['{wallStart}로 다시 — 오른손부터 · 두 손을 더 넓게/좁게 · 일부러 대충 눌러 보기', '안 잡히면 화면 왼쪽 위의 까닭을 알려 주세요'] }; }
+{ // 8번 파워 점프 — 첫발 코스 앞 바닥에서(준비는 서기만). 바닥의 짧은 점프 → 게이지 점프 → 시작 홀드를 잡고 벽에서
+  const w = 'vertical', C = COURSE(w, 'first_steps'), st = C.holds.find(h => h.role === 'start').name, b = BX(w, st), x0 = (b.min.x + b.max.x) / 2;
+  DRILL.modes[7].scene = { cam: camOf(C, { off: 0.6, dist: 3.6, pitch: 0.16, target: [r3(x0), 1.2, r3(b.max.z + 0.5)] }), setup: [{ do: 'reset', pos: C.startPos.map(r3), yaw: r3(C.startYaw) }, { do: 'idle', s: 0.4 }],
+    marks: [MK(w, st, 3, '시작 홀드(두 손)'), MK(w, '첫발 발1', 3, '왼발'), MK(w, '첫발 발2', 3, '오른발')],
+    ready: '첫발 코스 앞 바닥에 서 있어요.',
+    steps: [{ now: '바닥에서 짧게 눌렀다 떼기 — 짧은 점프', key: '{jump} 톡', more: '누르는 동안 앉고, 떼는 순간 뛰어요', cond: { pj: ['ground', 'tap'] } },
+      { now: '길게 눌러 게이지가 절반을 넘었을 때 떼기', key: '{jump} 누르고 있다가 떼기', more: '게이지는 0 → 100% → 0으로 오가요. 누른 시간이 길다고 더 깊이 앉지는 않아요', cond: { pj: ['ground', 'gauge', 0.5] } },
+      { mark: 3, now: '시작 홀드를 양손으로 잡고 두 발을 발판에 디딘 뒤, 길게 눌렀다 떼기', key: '{limbL} · {limbR} → {footMod} + {limbL} / {limbR} → {jump}', more: '벽에서는 무릎이 굽는 만큼만 앉아요. 발을 디디지 않고 매달린 채로도 해 보세요(거의 못 앉고 낮게 뛰어요)', cond: { pj: ['wall', 'gauge', 0.5] } }],
+    see: ['떼는 순간에 뛰는 느낌이 괜찮은지 · 짧은 점프가 늦게 느껴지는지', '게이지를 보고 세기를 맞출 만한지', '벽에서 뛴 뒤 손이 어떻게 되는지(높이 뛰면 잡던 손을 놓고 날아가요 — 다른 홀드를 겨눈 채 뛰어 보세요)', '{wallStart}로 다시'] }; }
 { // 7번 바닥에서 꼭대기까지 — 첫발 코스의 시작 자리(바닥)에서. 준비는 서기만(직접 하는 것이 시험이다)
   const w = 'vertical', C = COURSE(w, 'first_steps'), st = C.holds.find(h => h.role === 'start').name, L = BX(w, '입문 벽'), b = BX(w, st), x0 = (b.min.x + b.max.x) / 2, lip = L.max.y, z = L.max.z, fin = C.holds.find(h => h.role === 'top').name;
   DRILL.modes[6].scene = { cam: camOf(C, { off: 0.45, dist: 3.4, pitch: 0.2, target: [r3(x0), 1.5, r3(b.max.z + 0.3)] }), setup: [{ do: 'reset', pos: C.startPos.map(r3), yaw: r3(C.startYaw) }, { do: 'idle', s: 0.4 }],

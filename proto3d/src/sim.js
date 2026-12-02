@@ -29,8 +29,10 @@ export function makeSim(rig, world, clips = null, acts = null) {
     else { poseProc(S.motion, S.body); if (S.clip) { S.clip.reach = S.climb.hands.map(h => h.st === 'reach'); poseClip(S.clip, S.motion, S.body, view, groundAt, dt); } outBlend(S, dt); torsoClear(S, dt); groundHands(S, dt); measure(S.motion, S.body); }
     afterPose(S);
   };
-  S.reset = o => { S.body = o ? makeBody(new THREE.Vector3(...o.pos), o.yaw ?? 0) : makeBody(); viewAt = null; cull(); S.climb = makeClimb(); ground(); S.tick = 0; S.pw = null; S.poleS = null; S.tc = null; S.fing = [0.3, 0.3]; S.pron = [1, 1]; S.gw = [0, 0]; pose(0); };
+  S.reset = o => { S.body = o ? makeBody(new THREE.Vector3(...o.pos), o.yaw ?? 0) : makeBody(); viewAt = null; cull(); S.climb = makeClimb(); ground(); S.tick = 0; S.pjLast = null; S.pw = null; S.poleS = null; S.tc = null; S.fing = [0.3, 0.3]; S.pron = [1, 1]; S.gw = [0, 0]; pose(0); };
   S.step = inp => {
+    // p3d-0.17.17 파워 점프(옵션 powerJump): 지상 계산(controller.js)은 설정을 보지 않으므로 입력에 표시를 실어 넘긴다. 벽에 있는 동안에는 지상의 앉기 상태를 지운다(벽에서 돌아와 저절로 뛰지 않게)
+    if (optEffect(S.opt).pjump) { inp = { ...inp, pj: true }; if (S.climb.on) { S.body.pj = null; S.body.charging = false; S.body.charge = 0; } }
     cull(); const K = S.climb; K.events.length = 0; K.tick = S.tick; K.exited = false; S.inp = inp;
     for (const c of inp.cmd || []) command(S, c);
     // 받은 동작으로 꼭대기에 올라선 직후(clipact.js가 K.walkHold를 켠다): 누르고 있던 이동 키는 한 번 뗄 때까지 걷기로 읽지 않는다(점프는 그대로)
@@ -40,11 +42,13 @@ export function makeSim(rig, world, clips = null, acts = null) {
     //   착지하는 걸음에 새로 누른 것으로 읽혀 저절로 뛰었다(실제 키 이벤트: 두 손 놓기 + Space → 0.24m 아래 바닥에 내려서자마자 위 속도 2.94). 같은 걸음에 누른 Space는 그대로 새 누름이다(바닥에 선 채 놓고 뛰기). OLDJUMPHELD = 전처럼
     //   0.15초 안에 새로 누른 Space도 새 누름으로 둔다(Space를 손 놓기보다 한 걸음 먼저 눌러도 바닥에 선 채 뛴다 — 순서에 따라 무반응이 되지 않게).
     const jPrev = !!S.jPrev; if (inp.jump && !jPrev) S.jPressK = S.tick; S.jPrev = !!inp.jump;
-    const toGround = () => { ground(); if (!globalThis.OLDJUMPHELD) S.body.jumpHeld = jPrev && S.tick - (S.jPressK ?? -999) > 18; };
+    const toGround = () => { ground(); K.pj = null; if (!globalThis.OLDJUMPHELD) S.body.jumpHeld = jPrev && S.tick - (S.jPressK ?? -999) > 18; };
     const rj = relJumpTick(S, inp); if (rj && K.exited) { ground(); S.body.jumpHeld = true; }
     if (K.on) { stepClimb(S, inp, PHY.DT); if (K.exited) toGround(); }
     // B3: 웅크린 채 점프도 0.08초에 뜬다. 자작 모션은 p3d-0.8.0, 캡처 모션은 p3d-0.8.2(엉덩이 오름을 늦추는 처리, clipmotion.js)에서 풀었다
     else { stepBody(S.body, inp, view); if (rj) S.body.events.push({ type: 'takeoff', t: S.body.t, vy: rj.vy }); stepMotion(S.motion, S.body, inp, view, groundAt, PHY.DT); if (S.clip) stepClip(S.clip, S.motion, S.body, inp, PHY.DT, S.useClip); }
+    // 파워 점프의 마지막 뜀(화면·시험이 읽는다 — 계산은 읽지 않는다): 지상 = 밀기 시작 사건, 벽 = 밀기가 시작된 걸음
+    { const e = !K.on && S.body.events.find(x => x.type === 'push' && x.pj); if (e) S.pjLast = { ctx: 'ground', k: e.k, tap: !!e.tap, tick: S.tick }; else if (K.on && K.push && K.push.pj && !K.push.seen) { K.push.seen = true; S.pjLast = { ctx: 'wall', k: K.push.k, tap: !!K.push.tap, sit: K.push.sit, tick: S.tick }; } }
     pose(PHY.DT); fingStep(PHY.DT); S.tick++;
   };
   // 손가락의 굽힘(0 = 편 손, 0.3 = 쉬는 손, 1 = 잡은 손). 제어 뼈대에는 손가락이 없어 그림(human.js)이 이 값을 읽는다. 계산 걸음에서만 바뀐다(그리기 빈도와 무관)

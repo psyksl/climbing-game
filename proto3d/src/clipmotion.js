@@ -18,7 +18,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.Mat
 const UP = V(0, 1, 0), DOWN = V(0, -1, 0), SOLE = 0.02, LOCAL = { toe: V(0, -(DIM.ankleY - SOLE), DIM.ballZ), heel: V(0, -(DIM.ankleY - SOLE), DIM.heelZ) };
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const qYaw = new THREE.Quaternion(), qA = new THREE.Quaternion(), qB = new THREE.Quaternion(), qT = new THREE.Quaternion(), LEGS = ['upLeg.L', 'leg.L', 'foot.L', 'upLeg.R', 'leg.R', 'foot.R'];
-export const CLIP = { AIR_SYM: 0.8,
+export const CLIP = { AIR_SYM: 0.8, CHARGE_HIP_V: 1.5,
   LIFT: 0.015, AWAY: 0.035,  // 일찍 떼기: 캡처 자세에서 축이 되는 점이 이만큼(m) 들리거나 고정 자리에서 이만큼 멀어지면
   CON_LOC: 0.3,             // 걷기 동작이 이만큼 섞이기 전에는 두 발 모두 디딘 것으로 본다(서 있기)
   KIND: 0.012,              // 축 바꿈(뒤꿈치 ↔ 발끝): 다른 점이 이만큼 더 낮아야 한다
@@ -124,6 +124,8 @@ export function stepClip(C, M, body, input, dt, enabled) {
     if (ev('takeoff')) { a.v0 = ev('takeoff').vy; a.hs = gs; a.y0 = body.pos.y; a.apex = body.pos.y; } if (ev('walkoff')) { a.v0 = 0; a.hs = gs; }
     if (!body.onGround) a.apex = Math.max(a.apex ?? body.pos.y, body.pos.y);
     const J = W.jump; if (ev('push')) { const landing = a.kind === 'land' && a.w > 0.02 && !globalThis.OLDLANDPUSH; a.tt0 = C.cw > 0.15 ? J.timeFor(J.hipAt(m.G) - 0.30 * C.cw, 0, m.A) : 0; C.limOn = C.cw > 0.15; a.tuckW = C.limOn ? 0 : 1;
+      // p3d-0.17.17 파워 점프: 앉아 있던 자세(모으기 장면 a.tt)에서 밀기를 시작한다(p3d-0.5.0까지의 '모으고 떼면 뛴다'와 같은 길). 웅크리기(C)와 겹치면 둘 가운데 낮은 쪽
+      if (ev('push').pj && a.kind === 'charge' && (!(C.cw > 0.15) || J.hipAt(a.tt) < J.hipAt(a.tt0))) { a.tt0 = a.tt; C.limOn = false; a.tuckW = 1; }
       // p3d-0.17.3: 착지 동작 중(웅크려 내려앉는 중)에 뛰면, 밀기를 선 자세(tt0 = 0)에서 시작해 한 걸음에 골반이 7~13cm 튀었다(착지 뒤 1~8걸음 — test/release_jump.mjs SUP=fall).
       //   지금 착지 장면의 골반 높이와 같은 높이의 "내려가는 쪽" 장면에서 밀기를 시작한다(그 깊이에서 일어나며 뛴다). 웅크리고 있었으면 둘 가운데 낮은 쪽. OLDLANDPUSH = 전처럼
       if (landing) { const hL = J.hipAt(Math.min(a.tt, J.dur)), tL = J.timeFor(Math.max(hL, J.hipAt(m.A)), 0, m.A); if (!(C.cw > 0.15) || J.hipAt(tL) < J.hipAt(a.tt0)) a.tt0 = tL; } }
@@ -136,7 +138,12 @@ export function stepClip(C, M, body, input, dt, enabled) {
       a.tt = lerp(m.G, m.LD, Math.min(a.u, 1)); a.tuckW = Math.min(1, Math.max(C.limOn ? 0 : (a.tuckW ?? 1) + 6 * dt, clamp((a.u - 0.6) / 0.3, 0, 1))); a.fallW = a.v0 > 0.3 || globalThis.OLDWALLFALL ? clamp((a.u - 1) / 0.35, 0, 1) : clamp((body.airT - CLIP.DROP_FALL_T) / 0.35, 0, 1); }
     else if (body.push) { a.kind = 'push'; const pu = clamp((body.push.t + dt) / body.push.dur, 0, 1), h0 = J.hipAt(a.tt0); a.tt = J.timeFor(h0 + (J.hipAt(m.G) - h0) * (C.limOn ? pu : pu * pu), m.A, m.G); a.xf = smooth(clamp(pu / 0.35, 0, 1)); a.pu = pu; }
     // ↑ 엉덩이가 고르게 빨라지며 올라가 뜨는 순간 뛰는 속도가 된다. 동작의 "올라가는 쪽"(가장 낮은 장면 뒤)에서 같은 높이를 찾아 쓰고, 모으던 자세(내려가는 쪽, tt0)에서 그쪽으로 미는 시간의 첫 35% 동안 넘어간다
-    else if (body.charging) { a.kind = 'charge'; const k = clamp(body.charge / 0.6, 0, 1); a.tt = J.timeFor(J.hipAt(m.G) - pushD(k), 0, m.A); } // 모은 만큼만 웅크린다: 그 깊이에서 밀면 뜨는 순간의 빠르기가 물리의 뛰는 속도와 맞는다(동작의 가장 낮은 장면까지 가지 않는다)
+    else if (body.charging) { const k = clamp(body.charge / 0.6, 0, 1), hT = J.hipAt(m.G) - pushD(k);
+      // p3d-0.17.17 파워 점프: 착지 동작 중(깊이 내려앉은 자세)에 앉기가 시작되면 그 골반 높이에서 이어 간다(초속 CHARGE_HIP_V까지만 앉는 깊이 쪽으로) —
+      //   없으면 착지 자세(골반 0.59m)에서 앉기 시작 자세(0.85m)로 한 걸음에 26cm 튀었다(막 누르기 side_shift 씨앗 17: 착지하며 Space를 누름)
+      if (a.kind === 'land' && a.w > 0.02) a.chHip = Math.max(J.hipAt(m.A), J.hipAt(Math.min(a.tt, J.dur))); else if (a.kind !== 'charge') a.chHip = undefined;
+      if (a.chHip !== undefined) { a.chHip += clamp(hT - a.chHip, -CLIP.CHARGE_HIP_V * dt, CLIP.CHARGE_HIP_V * dt); if (Math.abs(hT - a.chHip) < 1e-4) a.chHip = undefined; }
+      a.kind = 'charge'; a.tt = J.timeFor(a.chHip ?? hT, 0, m.A); } // 모은 만큼만 웅크린다: 그 깊이에서 밀면 뜨는 순간의 빠르기가 물리의 뛰는 속도와 맞는다(동작의 가장 낮은 장면까지 가지 않는다)
     else if (a.kind === 'land') { a.tt += dt * a.rate; if (a.tt >= W.jump.dur - 0.05 || (gs > 1.0 && a.tt > m.LD + 0.15)) a.kind = 'none'; } // 움직이고 있으면 착지를 일찍 마친다(동작을 빨리 감지 않는다. 빨리 감으면 엉덩이가 내려앉는 빠르기가 물리보다 커진다)
     else a.kind = 'none';
     // 떨어지던 자세는 내려선 뒤에도 0.2초에 걸쳐 빠진다(p3d-0.8.0). 전에는 내려서는 걸음에 한 번에 빠져, 벽에서 놓고 떨어질 때마다 골반 28°·가슴 50°가 한 걸음에 튀었다

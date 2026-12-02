@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { DIM, headEll } from './rig.js';
 import { groundAt, pushOut, rayHit, narrowHold } from './world.js';
-import { PHY } from './controller.js';
+import { PHY, pjGauge } from './controller.js';
 import { aimBone, setWorldQuat, twoBone, worldPos } from './ik.js';
 import { featOf, lookup } from './refpose.js';
 import { fk as fbFK, makeFB, stepFB, solveStep as fbSolve, FBI, FBW, fbHeldPen, fbFollow, fbCom0 } from './fbik.js';
@@ -63,6 +63,11 @@ export const CL = { SLIDE_N: 6,
   //   SWING_A = 손으로만 매달렸을 때 A/D로 엉덩이를 흔드는 힘(가속, 벽과 나란한 쪽). 흔들리는 쪽과 같은 때에 넣으면 커지고 반대로 넣으면 줄어든다. HANG_DAMP = 매달려 흔들릴 때의 감쇠(초당)
   //   PUSH_A·PUSH_T = 벽에서 뛰기의 미는 가속과 시간(손발이 낼 수 있는 힘 안에서만 난다 — 디딘 발이 없으면 팔로 당기는 만큼만). 오르는 중에 떼면 밀기가 그때 끝난다
   //   FOLD = 팔이 다 접힌 거리(어깨~손목). 몸이 그보다 손에 가까워진 채 올라가면 그 손은 놓인다
+  // p3d-0.17.17 파워 점프(벽 — 옵션 powerJump, 모두 실험값): Space를 누르는 동안 기준 자리를 PJ_SIT_V로 내린다(앉기) — 처음 높이에서 PJ_SIT까지, 잡은 팔이 길이의 PJ_ARM까지 펴지기 전까지, 디딘 다리가 다 접히기 PJ_LEGM 전까지(끝에서는 PJ_BRAKE로 멈춘다).
+  //   떼면 민다: 뛰는 쪽 빠르기가 게이지만큼의 목표(PJ_V0 = 짧게·게이지 0 ~ PJ_V1 = 게이지 끝)에 이를 때까지 빨라지고, 그 뒤에는 그 빠르기로 다리가 펴지는 거리(앉은 깊이 + PJ_D0 = 앉지 않은 자세의 다리가 더 펴지는 몫)를 다 갈 때까지 민다.
+  //   미는 가속 = 목표 빠르기² ÷ (2 × 거리), PJ_AMIN ~ PUSH_A 사이 — 더 굽히지 못한 자세(팔이 다 펴짐 · 무릎이 다 접힘 · 디딘 발 없음)는 거리가 짧아 PUSH_A로도 목표에 못 미친다 = 그만큼 낮게 뛴다. 힘은 전처럼 손발이 낼 수 있는 만큼만.
+  //   PJ_TMAX = 미는 시간의 끝 · PJ_WAIT = 앉으며 내려가던 중에 떼면 멈출 때까지 기다리는 가장 긴 시간 · PJ_RJ0 = 두 손 놓고 발로 뛰기의 짧게·게이지 0의 세기(RJ_V의 배)
+  PJ_SIT: 0.40, PJ_SIT_V: 1.1, PJ_BRAKE: 5, PJ_WAIT: 0.15, PJ_ARM: 0.96, PJ_LEGM: 0.02, PJ_V0: 1.7, PJ_V1: 3.2, PJ_D0: 0.08, PJ_AMIN: 9, PJ_TMAX: 0.5, PJ_RJ0: 0.65, PJ_LETGO: 0.93, PJ_BACK_T: 2.5,
   SWIVEL_ACC: 300, SWING_A: 1.3, HANG_DAMP: 0.12, PUSH_A: 17, PUSH_T: 0.20, RJ_WIN: 0.15, OVER_LEG: 0.96, RJ_V: 2.6, RJ_ONE: 0.8, RJ_OUT: 0.5, RJ_SIDE: 1.0, RJ_BACK: [1.8, 1.4], FOLD: 0.24, ARM_BURST: 0.85, // ARM_BURST = 뛰는 동안(0.2초) 한 팔이 순간적으로 낼 수 있는 당기는 힘(몸무게 배). 평소 버티는 힘은 ARM_F
   // p3d-0.17.8 손가락 → 손바닥 누르기(옵션 palmPress — GPT 손목 검토 G1·G2, 사용자 결정 ⑧): 어깨가 잡은 자리보다 PALM_LO(아래) ~ PALM_HI(위)를 지나는 동안 손목 자리를 잡는 자리에서 윗면 위의 누르는 자리로 잇는다(첫 실험값 −10 ~ +25cm · 나갈 때 PALM_HYS만큼 늦게).
   //   PALM_V = 그 길(0 → 1)을 초당 · PALM_UP = 누르는 손목의 윗면 위 높이(손바닥 겉이 뼈 축에서 3cm — 메시에서 잰 값) · PALM_DW = 모서리에서 안쪽으로(손바닥 폭 ±4cm가 윗면에 들게) · PALM_MIN = 손바닥을 놓을 윗면의 가장 얕은 깊이 · PALM_PM = 모서리를 비켜 가는 경유점(앞면 밖) · PALM_WRIST = 누르는 손의 손목 한계(팔꿈치 고르기 — 팔굽혀펴기의 90°에 가까운 값). 모두 실험값
@@ -529,7 +534,9 @@ export const optEffect = opt => { const o = opt || {}, poseAssist = (!!o.poseAss
   const rjump = (!!o.relJump || !!globalThis.RELJUMP) && !globalThis.NORELJUMP;
   // palmp = 손가락 → 손바닥 누르기(p3d-0.17.8, 옵션 palmPress — PALMPRESS·NOPALMPRESS, GPT 손목 검토 G1·G2·P2): 누르기 켬 + 디딘 발이 있을 때, 어깨가 잡은 자리 위로 올라가면 손목 자리를 윗면 위로 옮긴다(palmTick)
   const palmp = (!!o.palmPress || !!globalThis.PALMPRESS) && !globalThis.NOPALMPRESS;
-  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys, side, back, knee, over, top, topc, fh, fsnap, rjump, palmp }; };
+  // pjump = 파워 점프(p3d-0.17.17, 옵션 powerJump — POWERJUMP·NOPOWERJUMP, 사용자 결정 2026-12-02): Space를 떼는 순간 뛴다. 누르는 동안 앉고(벽에서는 가동 범위까지 — pjTick), 길게 누르면 게이지
+  const pjump = (!!o.powerJump || !!globalThis.POWERJUMP) && !globalThis.NOPOWERJUMP;
+  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys, side, back, knee, over, top, topc, fh, fsnap, rjump, palmp, pjump }; };
 const footOnly = S => optEffect(S.opt).fh;
 // 높은 발의 범위를 관절 모듈에 적는다(판정·IK·전신 풀이가 같은 범위를 읽는다). 걸음·명령·미리보기의 들머리에서 부른다
 const syncHS = S => { const on = optEffect(S.opt).high, G = globalThis; HS.hip = on ? (G.HS_HIP ?? CL.HS_HIP) * deg : 0; HS.tw = on ? (G.HS_TW ?? CL.HS_TW) * deg : 0; HS.line = on ? (G.HS_LINE ?? CL.HS_LINE) * deg : 0; };
@@ -1831,7 +1838,7 @@ function grab(S, H) {
 // 벽 문맥으로 들어간다(첫 손이 잡힌 순간). 몸의 속도는 그대로. 땅에 서 있었으면 두 발은 지금 디딘 자리의 접촉이 된다
 function enter(S, why) {
   const K = S.climb, b = S.body, B = S.rig.bones, hip = worldPos(B.hips);
-  K.shrug[0] = 0; K.shrug[1] = 0; K.pendFoot = null; K.push = null; K.jumpHeld = !!(S.inp && S.inp.jump); K.on = true; K.mt = null; K.act = null; K.actWhy = ''; K.blend = { t: 0, q: Object.fromEntries(TORSO.map(n => [n, B[n].quaternion.clone()])) };
+  K.shrug[0] = 0; K.shrug[1] = 0; K.pendFoot = null; K.push = null; K.pj = null; K.pjBack = null; K.jumpHeld = !!(S.inp && S.inp.jump); K.on = true; K.mt = null; K.act = null; K.actWhy = ''; K.blend = { t: 0, q: Object.fromEntries(TORSO.map(n => [n, B[n].quaternion.clone()])) };
   K.blend.q.hips = B.hips.getWorldQuaternion(Q());
   for (const s of SIDES) { seedBend(S, 'kn' + s, `upLeg.${s}`, `leg.${s}`, `foot.${s}`); if (K.hands[s === 'L' ? 0 : 1].st === 'free') seedBend(S, 'el' + s, `upperArm.${s}`, `foreArm.${s}`, `hand.${s}`); }
   const wasGround = b.onGround, gy = b.ground;
@@ -1872,15 +1879,18 @@ function relSnap(S) { const K = S.climb, b = S.body; if (!optEffect(S.opt).rjump
   const P = K.rjPush; if (P && (K.tick - P.tick) / 120 <= CL.PUSH_T + CL.RJ_WIN && P.feet.length > pl.length) { pl = P.feet; pos = P.pos.clone(); pre = true; }
   if (!pl.length) { K.rjSnap = null; return; } const fwd = V(Math.sin(b.yaw), 0, Math.cos(b.yaw));
   K.rjSnap = { tick: K.tick, pos, nF: pl.length, feet: pl, out: fwd.clone().negate(), left: V(Math.cos(b.yaw), 0, -Math.sin(b.yaw)), pre }; note(S, 'rjSnap', null, 0, `두 손을 놓음 — 디딘 발 ${pl.length}개(${pl.join('·')})${pre ? ' · Space 먼저' : ''}`); }
-export function relJumpTick(S, inp) { const K = S.climb, b = S.body, press = !!inp.jump && !K.rjHeld; K.rjHeld = !!inp.jump;
+export function relJumpTick(S, inp) { const K = S.climb, b = S.body, pjm = optEffect(S.opt).pjump, press = pjm ? !inp.jump && !!K.rjHeld : !!inp.jump && !K.rjHeld; K.rjHeld = !!inp.jump;
+  // p3d-0.17.17 파워 점프 켬: 뛰는 때는 Space를 **떼는** 순간이다(두 손 놓기와 떼기가 RJ_WIN 안 — 어느 쪽이 먼저든). 세기는 게이지만큼(짧게 = PJ_RJ0배)
   // 힘주기 도중에 손을 하나 놓고 남은 손이 미끄러져 빠졌을 때(놓는 명령이 아니어서 relSnap이 불리지 않음)도 힘주기의 발 기록으로 스냅샷을 만든다
   if (!K.rjSnap && K.rjPush && optEffect(S.opt).rjump && K.on && !K.hands.some(h => h.st === 'hold') && K.tick - (K.rjRelT ?? -999) <= CL.RJ_WIN * 120 && (K.tick - K.rjPush.tick) / 120 <= CL.PUSH_T + CL.RJ_WIN) relSnap(S);
   const sn = K.rjSnap; if (!sn) return null;
+  if (pjm && !K.on && b.onGround) { K.rjSnap = null; return null; } // 이미 바닥에 내려선 몸은 지상 점프가 맡는다(선 몸에 뜀 속도를 주면 골반이 튄다)
   if (!optEffect(S.opt).rjump || (K.tick - sn.tick) / 120 > CL.RJ_WIN || K.hands.some(h => h.st === 'hold') || b.pos.distanceTo(sn.pos) > (sn.pre ? 0.25 : 0.08) || K.act) { K.rjSnap = null; return null; }
   if (!(press || sn.pre)) return null;
   const side = -(inp.cx || 0) * (inp.cxSign || 1), back = (inp.cy || 0) < 0, k = sn.nF >= 2 ? 1 : CL.RJ_ONE;
   const v = back ? sn.out.clone().multiplyScalar(CL.RJ_BACK[0]).add(V(0, CL.RJ_BACK[1], 0)) : V(0, CL.RJ_V, 0).addScaledVector(sn.out, CL.RJ_OUT).addScaledVector(sn.left, side * CL.RJ_SIDE);
-  v.multiplyScalar(k); K.rjSnap = null; K.push = null;
+  const kq = pjm ? (K.pj ? K.pj.g ?? 0 : K.push && K.push.pj ? K.push.k : 0) : null; if (kq !== null) v.multiplyScalar(CL.PJ_RJ0 + (1 - CL.PJ_RJ0) * kq);
+  v.multiplyScalar(k); K.rjSnap = null; K.push = null; K.pj = null;
   for (const F of K.feet) if (F.st === 'plant' || F.st === 'move') liftFoot(S, F.i, '뛰며 발을 뗌');
   // p3d-0.17.4: 벽 문맥의 몸 자리는 웅크리면 바닥보다 낮을 수 있다(디딘 발판이 낮을 때 −0.2m) — 그 채로 공중으로 넘기면 지상 계산이 바닥을 찾지 못해 끝없이 떨어졌다
   //   (막 누르기에 "두 손 놓기 + Space"를 섞은 시험 MASHRJ=1: 80번 가운데 10번이 바닥을 뚫음). 보통의 나가기(stepClimb 끝)처럼 몸 아래의 땅 위로 먼저 올린다. OLDRJFLOOR = 전처럼
@@ -2160,6 +2170,14 @@ export function stepClimb(S, inp, dt) {
     K.refT = r ? { w: clamp(1 - (r.dist - 0.4) / 0.6, 0, 1), yaw: r.pelvis.yaw * deg, knee: r.knee, dist: r.dist, clips: r.clips } : null; }
   if (K.blend && (K.blend.t += dt) >= CL.BLEND_T) K.blend = null;
   const held = K.hands.filter(h => h.st === 'hold'), planted = K.feet.filter(f => f.st === 'plant');
+  // p3d-0.17.17 파워 점프(옵션 powerJump): Space를 새로 누르면 앉기 시작(K.pj) — 누르고 있는 동안 W·A·S·D는 몸을 옮기지 않고 뛸 방향만 고른다(떼는 순간의 값 pjDir). 받칠 손·발이 다 없어지면 취소
+  const pjOn = optEffect(S.opt).pjump, pjDir = { cx: inp.cx || 0, cy: inp.cy || 0 };
+  if (!pjOn) { K.pj = null; K.pjBack = null; }
+  else { if (inp.jump && !K.jumpHeld && !K.push && !K.pj && (held.length || planted.length)) { K.pj = { t: 0, g: null, y0: K.ref.y, by0: b.pos.y }; note(S, 'sit', null, 0, '뛰려고 앉기 시작'); }
+    if (K.pj && !(held.length || planted.length)) K.pj = null;
+    if (K.pj) { inp = { ...inp, cx: 0, cy: 0 }; S.inp = inp; }
+    // 앉았다가 뛴 뒤에도 벽에 남아 있으면(약하게 뛰었거나 손이 버틴 채 내려옴) 앉기 전의 높이로 돌아온다 — W를 대신 누르는 것과 같은 길(inp.auto). 직접 W·S·A·D를 누르거나 다시 앉거나 PJ_BACK_T가 지나면 그만둔다
+    else if (K.pjBack) { const Bk = K.pjBack; if (K.push || b.vel.y > 0.3) Bk.t0 = K.tick; else if (pjDir.cx || pjDir.cy || !(held.length || planted.length) || K.mt || (K.tick - Bk.t0) / 120 > CL.PJ_BACK_T || K.ref.y >= Bk.y - 0.02) K.pjBack = null; else { inp = { ...inp, cy: 1, auto: true }; S.inp = inp; } } }
   // 몸은 잡은 턱 쪽을 본다
   // p3d-0.10.2(새 규칙): 턱의 옆면(끝)을 잡으면 그 법선이 벽과 나란해 몸이 45°를 초속 200°로 가속·감속 없이 돌았다(h3·m1·m3·m5). 옆면의 몫을 SIDE_FACE로 줄이고, 도는 빠르기에 가속 한계(TURN_ACC)를 둔다 — 최대 빠르기(TURN)는 그대로. 실험값
   // p3d-0.10.3(새 규칙, GPT의 0.10.2 검토 2번 "손목 방향과 몸 전체 방향을 분리"): 몸이 보는 쪽은 잡은 **면**의 법선이 아니라 그 턱이 붙은 **벽이 보는 쪽**(boxFacing: 상자의 열린 옆면 가운데 가장 넓은 것)으로 정한다.
@@ -2401,10 +2419,10 @@ export function stepClimb(S, inp, dt) {
   //   떨어지다 낮은 홀드를 한 손으로 잡은 몸이 바닥에 주저앉은 채 머물렀다(사용자 영상 C 00:38.8–41.5 — W도 '힘 부족'). 잡은 손이 따라오지 못하면 그 손은 평소의 판정(닿지 않음·당기는 방향)으로 풀린다. OLDFLOORSIT = 전처럼
   { const onFloor = planted.length && planted.every(f => f.box && f.box.kind === 'floor'); if ((inp.cy || 0) < 0 && onFloor) K.lowByS = true; if (!onFloor || b.pos.y >= (K.floorY ?? 0) - 0.03) { if (!onFloor || (inp.cy || 0) >= 0) K.lowByS = K.lowByS && onFloor && b.pos.y < (K.floorY ?? 0) - 0.03; }
     if (onFloor) K.floorY = planted[0].box.max.y;
-    if (!globalThis.OLDFLOORSIT && onFloor && !K.lowByS && !K.push && !K.mt && !(inp.cy || 0) && b.pos.y < K.floorY - 0.03) K.ref.y = Math.min(K.floorY, Math.max(K.ref.y, b.pos.y) + CL.FLOOR_STAND_V * dt);
+    if (!globalThis.OLDFLOORSIT && onFloor && !K.lowByS && !K.push && !K.pj && !K.mt && !(inp.cy || 0) && b.pos.y < K.floorY - 0.03) K.ref.y = Math.min(K.floorY, Math.max(K.ref.y, b.pos.y) + CL.FLOOR_STAND_V * dt);
     // 일어서려는데(저절로 또는 W) FLOOR_GIVEUP초 동안 오르지 못하면 잡은 손을 놓고 바닥에 선다 — 기운 벽 바로 아래처럼 선 키의 자리가 벽 속이면 잡은 채로는 일어설 수 없다(막 누르기 시험: 오버행 아래에서 한 손을 잡고 주저앉은 채 W가 듣지 않음).
     //   끼인 자세로 남기지 않는 마지막 길이다(그 손은 놓친다 — 기록에 까닭을 남긴다). S로 일부러 낮춘 몸은 W를 누를 때만 센다
-    const lowF = onFloor && b.pos.y < K.floorY - 0.08, want = lowF && !K.push && !K.mt && ((inp.cy || 0) > 0 || (!(inp.cy || 0) && !K.lowByS));
+    const lowF = onFloor && b.pos.y < K.floorY - 0.08, want = lowF && !K.push && !K.pj && !K.mt && ((inp.cy || 0) > 0 || (!(inp.cy || 0) && !K.lowByS));
     K.sitT = want && b.vel.y < 0.05 ? (K.sitT || 0) + dt : Math.max(0, (K.sitT || 0) - 2 * dt);
     if (!globalThis.OLDFLOORSIT && K.sitT > CL.FLOOR_GIVEUP && !K.feet.some(f => f.st === 'move')) { K.sitT = 0; for (const h of K.hands) if (h.st !== 'free') releaseHand(S, h.i, '바닥에서 일어서며 놓음'); } }
   if (!K.push && upLim < 9 && (inp.cy || 0) > 0) K.ref.y = Math.min(K.ref.y, Math.max(b.pos.y + upLim * 0.12, globalThis.OLDWSINK ? -9 : Math.min(K.wY0 ?? -9, K.ref.y)));
@@ -2413,13 +2431,31 @@ export function stepClimb(S, inp, dt) {
   if (fbOn(K) && hanging && !K.push && !(inp.cy || 0) && !(S.opt && S.opt.hangSink === false) && K.T) { let slack = 9; for (const h of held) slack = Math.min(slack, 0.96 * CL.ARM - K.T.sh[h.i].distanceTo(h.goal)); if (slack > 0.004 && slack < 9) K.ref.y -= Math.min(0.30, slack * 4) * dt; }
   // 벽에서 뛰기: 누르는 순간 밀기 시작(모으기 없음, 지상 점프와 같다). 방향 = 위 + 좌우(A/D) + 벽에서 조금 떨어지는 쪽. S를 누르고 있으면 벽을 차고 뒤로
   const jumpPress = !!inp.jump && !K.jumpHeld; K.jumpHeld = !!inp.jump;
-  if (jumpPress && !K.push && (held.length || planted.length)) {
+  // 파워 점프(p3d-0.17.17): 누르는 동안 = 앉기(기준 자리를 가동 범위까지 내린다) + 게이지, 떼는 순간 = 밀기 시작(게이지만큼의 세기 · 방향은 떼는 순간의 W·A·S·D)
+  if (pjOn) { const P = K.pj; if (P && inp.jump) { P.t += dt; P.g = pjGauge(P.t);
+      let room = K.mt ? 0 : CL.PJ_SIT - (P.y0 - K.ref.y);
+      if (K.T) { for (const h of held) if (K.T.sh[h.i].y < h.goal.y + 0.05) room = Math.min(room, CL.PJ_ARM * CL.ARM - K.T.sh[h.i].distanceTo(h.goal));
+        for (const f of planted) { if (!f.ank) continue; const hj = K.T.hj[f.i]; room = Math.min(room, hj.distanceTo(f.ank) - legMin(DIM.thigh, DIM.shin) - CL.PJ_LEGM); if (f.kind === 'top' && f.p) room = Math.min(room, hj.y - f.p.y - footNeedH(S, hj, f.p) - 0.01); } }
+      // 남은 거리에서 멈출 수 있는 빠르기까지만(제동 PJ_BRAKE) — 끝에서 몸이 지나쳐 내려가 무릎이 한계를 넘지 않게
+      P.lim = room < 0.01; P.v = Math.min(CL.PJ_SIT_V, Math.sqrt(2 * CL.PJ_BRAKE * Math.max(0, room)), Math.max(0, room) / dt); K.ref.y -= P.v * dt; P.d = P.by0 - b.pos.y; }
+    else if (P) { K.pj = null; const k = P.g ?? 0, sideJ = -pjDir.cx * (inp.cxSign || 1), back = pjDir.cy < 0, out = nW.lengthSq() > 0.01 ? nW.clone() : fwd.clone().negate();
+      const dir = back ? out.clone().multiplyScalar(0.85).add(V(0, 0.45, 0)) : V(0, 1 + 0.3 * Math.max(0, pjDir.cy), 0).addScaledVector(left, sideJ * 0.75).addScaledVector(out, 0.12);
+      if (optEffect(S.opt).rjump) K.rjPush = { tick: K.tick, pos: b.pos.clone(), feet: planted.filter(f => f.box && f.box.kind !== 'floor').map(f => f.box.name) };
+      K.pjBack = { y: P.y0, t0: K.tick };
+      K.push = { t: 0, dir: dir.normalize(), held: true, v0: b.vel.clone(), pj: true, k, tap: P.g === null, vT: CL.PJ_V0 + (CL.PJ_V1 - CL.PJ_V0) * k, by0: P.by0, sit: +(P.by0 - b.pos.y).toFixed(3) };
+      note(S, 'push', null, 0, `${back ? '벽을 차고 뒤로' : sideJ ? (sideJ > 0 ? '왼쪽 위로 뛰기' : '오른쪽 위로 뛰기') : '위로 뛰기'}(${P.g === null ? '짧게' : '게이지 ' + Math.round(k * 100) + '%'} · 앉은 깊이 ${Math.round((P.by0 - b.pos.y) * 100)}cm)`, { k, sit: K.push.sit }); } }
+  else if (jumpPress && !K.push && (held.length || planted.length)) {
     const out = nW.lengthSq() > 0.01 ? nW.clone() : fwd.clone().negate(), back = (inp.cy || 0) < 0;
     const dir = back ? out.clone().multiplyScalar(0.85).add(V(0, 0.45, 0)) : V(0, 1 + 0.3 * Math.max(0, inp.cy || 0), 0).addScaledVector(left, side * 0.75).addScaledVector(out, 0.12);
     if (optEffect(S.opt).rjump) K.rjPush = { tick: K.tick, pos: b.pos.clone(), feet: planted.filter(f => f.box && f.box.kind !== 'floor').map(f => f.box.name) };
     K.push = { t: 0, dir: dir.normalize(), held: true, v0: b.vel.clone() }; note(S, 'push', null, 0, back ? '벽을 차고 뒤로' : side ? (side > 0 ? '왼쪽 위로 뛰기' : '오른쪽 위로 뛰기') : '위로 뛰기');
   }
-  if (K.push) { if (!inp.jump) K.push.held = false; if ((K.push.t += dt) > CL.PUSH_T || !K.push.held) { const P = K.push; K.push = null; note(S, 'pushEnd', null, 0, '', { dv: +b.vel.clone().sub(P.v0).length().toFixed(2), vel: b.vel.toArray() }); } }
+  // 파워 점프의 밀기: 앉으며 내려가던 중에 떼면 내려가던 몸이 멈춘 때(가장 길게 PJ_WAIT)부터 센다 — 그 가장 낮은 자리에서 미는 거리(앉은 깊이 + PJ_D0)와 가속을 정한다.
+  //   (처음에는 0.2초의 밀기 그대로였다 — 내려가던 속도를 되돌리는 데 다 쓰여 0.3초 누른 점프가 0.1초 누른 점프보다 낮았고, 깊이 앉아 약하게 뛰면 앉기 전 높이에도 못 돌아왔다)
+  if (K.push && K.push.pj) { const P = K.push;
+    if (!P.go && (b.vel.dot(P.dir) >= -0.02 || (P.w = (P.w || 0) + dt) > CL.PJ_WAIT)) { P.go = true; P.v0 = b.vel.clone(); P.p0 = b.pos.clone(); P.dist = Math.max(0, P.by0 - b.pos.y) + CL.PJ_D0; P.a = clamp(P.vT * P.vT / (2 * P.dist), CL.PJ_AMIN, CL.PUSH_A); }
+    if (P.go && ((P.t += dt) > CL.PJ_TMAX || b.pos.clone().sub(P.p0).dot(P.dir) >= P.dist)) { K.push = null; K.pjFly = K.tick; note(S, 'pushEnd', null, 0, '', { dv: +b.vel.clone().sub(P.v0).length().toFixed(2), vel: b.vel.toArray(), t: +P.t.toFixed(3), k: P.k }); } }
+  else if (K.push) { if (!inp.jump) K.push.held = false; if ((K.push.t += dt) > CL.PUSH_T || !K.push.held) { const P = K.push; K.push = null; note(S, 'pushEnd', null, 0, '', { dv: +b.vel.clone().sub(P.v0).length().toFixed(2), vel: b.vel.toArray() }); } }
   if (held.length && planted.some(f => f.kind === 'smear')) { const c = V(); for (const h of held) c.add(h.goal); c.multiplyScalar(1 / held.length); const cur = K.ref.clone().sub(c).dot(nW); K.ref.addScaledVector(nW, clamp(CL.OUT_FEET + (K.wout || 0) - cur, -0.4 * dt, 0.4 * dt)); }
   // 균형 잡기(기준 자리를 받치는 발 위로):
   //   손으로 잡고 있을 때 = 발판 위의 발이 몸을 받치면 벽 쪽 깊이만 그 발 위로.
@@ -2469,6 +2505,7 @@ export function stepClimb(S, inp, dt) {
     // 잡은 팔이 다 접힐수록(어깨–손이 FOLD에 다가갈수록) 줄인다 — 맨틀(누르기)이 없어서, 접힌 팔로 빨리 오르면 "몸이 손을 지나 올라가 놓음"(초속 0.3m 넘게)이 걸려 손을 놓쳤다(다른 벽 시험 A→B→A)
     if ((inp.cy || 0) > 0 && K.T) for (const h of held) upK = Math.min(upK, clamp((K.T.sh[h.i].distanceTo(h.goal) - CL.FOLD - 0.03) / 0.10, 0, 1)); }
   const vCmd = !K.push && !globalThis.OLDRISE ? V(0, (inp.cy || 0) * Math.min(upV * (globalThis.OLDBRAKE ? upK : 1), upLim), 0).addScaledVector(left, hanging || !globalThis.RISE_SIDE ? 0 : side * CL.SHIFT_V) : V(); // 옆(A·D)은 옛 방식 그대로(RISE_SIDE = 시험용: 옆에도 건다 — 다른 벽 시험이 9개 깨졌다)
+  if (K.pj && K.pj.v && !K.push) vCmd.y -= K.pj.v; // 파워 점프의 앉기: 내리는 빠르기도 청한 빠르기로 센다(S로 내릴 때와 같다 — 없으면 기준 자리와의 차 8cm가 내는 초속 0.34m에 묶였다)
   if (K.mt && (K.mt.ph === 'stand' || K.mt.ph === 'over') && K.mt.vH && !K.push) vCmd.add(K.mt.vH); // 꼭대기 올라서기: 윗면의 발 쪽으로 가는 빠르기도 청한 빠르기로 센다(늦춤이 이 움직임을 붙잡지 않게)
   // 자동 이동이 버티는 팔을 본다(p3d-0.15.6, 옵션 autoGuard — GPT의 0.15.5 검토 3절 "자동 몸 맞추기·발 보조·몸 깊이 변경이 유지할 접촉을 미리 본다. 다음 작은 이동이 충돌하면 원인이 된 자동 성분을 줄이거나 멈춘다").
   //   사용자가 W·A·D·점프를 누르지 않는 동안(자동 몸 맞추기가 대신 누르는 것은 자동이다)에만 본다. 사용자가 직접 누르는 이동은 건드리지 않는다(W에는 0.12.0의 걸림 멈춤이 있다). 몸을 되감거나 손을 붙들어 두지 않는다 — 기준 자리(바람)만 줄인다.
@@ -2488,7 +2525,7 @@ export function stepClimb(S, inp, dt) {
   // p3d-0.15.7: 보호가 몸을 물리는 동안(K.guardHold — 걸림이 다 풀리면 끝)에는 걸린 팔을 놓치기까지의 시간을 W의 걸림 멈춤과 같은 0.6초로 본다(아래 jam 판정). 없으면 W를 떼는 순간 걸림 멈춤의 여유(0.6초)가 0.15초로 돌아가,
   //   걸리기 시작한 지 0.12초 만에 W를 뗀 길 f에서 물러나는 중인 손을 0.02초 뒤에 놓쳤다. 멈추는 데 걸리는 거리(옆으로 초속 0.3m)를 0.15초 안에 되돌릴 수 없다
   if (K.guardHold && !held.some(h => (h.jam || 0) > 0)) K.guardHold = false;
-  const aDes = K.push ? K.push.dir.clone().multiplyScalar(CL.PUSH_A) : K.ref.clone().sub(b.pos).multiplyScalar(CL.KP).addScaledVector(b.vel.clone().sub(vCmd), -CL.KD).clampLength(0, CL.ACC_MAX);
+  const aDes = K.push ? (K.push.pj ? (b.vel.dot(K.push.dir) < K.push.vT ? K.push.dir.clone().multiplyScalar(K.push.a ?? CL.PUSH_A) : V()) : K.push.dir.clone().multiplyScalar(CL.PUSH_A)) : K.ref.clone().sub(b.pos).multiplyScalar(CL.KP).addScaledVector(b.vel.clone().sub(vCmd), -CL.KD).clampLength(0, CL.ACC_MAX);
   if (hanging && !K.push) { aDes.x = 0; aDes.z = 0; }
   const T = torso(b, K), Fd = aDes.add(V(0, PHY.G, 0)).multiplyScalar(m), C = [], who = [], com = V(b.pos.x, b.pos.y + CL.COM_H, b.pos.z);
   // p3d-0.11.2(사용자 영상: 두 손으로 매달린 채 두 발을 매끈한 벽면의 엉덩이 높이 양옆에 댄 개구리 자세가 모든 영상에 나옴): 벽면을 디딘 발(smear)은 다리 축 방향으로만 거의 민다(옆으로 미는 힘 LEG_PERP_SMEAR 몸무게의 0.08배).
@@ -2567,6 +2604,9 @@ export function stepClimb(S, inp, dt) {
     h.bad = bad ? h.bad + dt : 0;
     // 잡은 채 몸이 움직여 팔이 제 몸을 지나가야 하는 자세가 되면(접힌 팔이 몸통에 걸림, 손이 등 뒤로 감) 그 손은 놓친다
     // 뛰어서 몸이 손을 지나 올라가면(팔이 다 접힌 채 위로 가는 중) 그 손은 놓인다(누르기로 바꾸는 동작 = 맨틀은 아직 없다)
+    // p3d-0.17.17 파워 점프: 뛰어오르는 몸의 어깨가 잡은 손보다 위로 가고 그 팔이 다 펴지려 하면(길이의 PJ_LETGO) 그 손은 놓는다 — 사람은 놓고 날아간다.
+    //   없으면 다 펴진 팔이 몸을 되잡은 뒤 "충격이 커서 놓침"으로 끝나 속도를 잃었다(두 손 + 두 발 · 게이지 100%: 오른 높이 0.35m — 게이지 50%의 0.43m보다 낮았다)
+    if (pjOn && ((K.push && K.push.pj) || K.tick - (K.pjFly ?? -999) < 96) && !h.mt && b.vel.y > 0.3 && K.T.sh[h.i].y > h.goal.y + 0.10 && K.T.sh[h.i].distanceTo(h.goal) > CL.PJ_LETGO * CL.ARM) { releaseHand(S, h.i, '뛰어오르며 놓음'); continue; }
     if (K.T.sh[h.i].distanceTo(h.goal) < CL.FOLD && b.vel.y > 0.3 && !(pressOn(S) && planted.length && !K.push) && !h.mt) { releaseHand(S, h.i, '몸이 손을 지나 올라가 놓음'); continue; }
     const jam = armCheck(S, h.i, K.T.sh[h.i], h.goal); h.jam = jam ? (h.jam || 0) + dt : 0; h.jamWhy = jam || '';
     if (h.jam > (K.jamStop || K.guardHold ? 0.6 : 0.15) && !h.mt) { releaseHand(S, h.i, `${jam} → 놓침`, 'slip'); continue; }
@@ -2603,6 +2643,9 @@ export function stepClimb(S, inp, dt) {
   //   그때는 두 발바닥의 가운데를 잇는 선까지의 거리로 잰다(선에서 TOPPLE 넘게 벗어나 그쪽으로 가고 있으면 균형을 잃음). 그 밖에는 전과 같다
   if (noHands && K.mt && K.feet.filter(f => f.st === 'plant' && f.kind === 'top' && f.box === K.mt.box).length === 2) { const [f0, f1] = K.feet, c0 = V((f0.patch.x0 + f0.patch.x1) / 2, 0, (f0.patch.z0 + f0.patch.z1) / 2), c1 = V((f1.patch.x0 + f1.patch.x1) / 2, 0, (f1.patch.z0 + f1.patch.z1) / 2), ab = c1.clone().sub(c0), p = V(b.pos.x, 0, b.pos.z), u = clamp(p.clone().sub(c0).dot(ab) / Math.max(ab.lengthSq(), 1e-6), 0, 1), q = c0.clone().addScaledVector(ab, u), dv = p.sub(q), d = dv.length(), away = d > 1e-6 ? (b.vel.x * dv.x + b.vel.z * dv.z) / d : 0;
     if (d > CL.TOPPLE + 0.05 && away > 0.15) for (const f of K.feet) liftFoot(S, f.i, '균형을 잃음'); }
+  // p3d-0.17.17 파워 점프: Space를 누른 채(앉은 채) 두 손을 놓았으면 RJ_WIN 동안은 균형을 잃지 않는다 — 그 안에 Space를 떼면 발로 뛴다(떼지 않으면 그 뒤에 전처럼 떨어진다).
+  //   없으면 손을 놓는 걸음에 발이 떨어져 바닥에 선 뒤, 0.13초 뒤의 떼기가 선 몸에 뜀 속도를 주어 골반이 한 걸음에 16cm 튀었다(막 누르기 first_steps 씨앗 8)
+  else if (noHands && pjOn && K.pj && K.rjSnap && (K.tick - K.rjSnap.tick) / 120 <= CL.RJ_WIN) { /* 버틴다 */ }
   else if (noHands) { const pl = K.feet.filter(f => f.st === 'plant' && f.kind === 'top'); if (pl.length) { let dmin = 9, away = 0; for (const f of pl) { const dx = b.pos.x - clamp(b.pos.x, f.patch.x0, f.patch.x1), dz = b.pos.z - clamp(b.pos.z, f.patch.z0, f.patch.z1), d = Math.hypot(dx, dz); if (d < dmin) { dmin = d; away = d > 1e-6 ? (b.vel.x * dx + b.vel.z * dz) / d : 0; } } if (dmin > CL.TOPPLE && away > 0.15) for (const f of pl) liftFoot(S, f.i, '균형을 잃음'); } }
   for (const x of [...K.hands, ...K.feet]) x.loadS = (x.loadS || 0) + ((x.st === 'hold' || x.st === 'plant' ? Math.min(x.load, 3) : 0) - (x.loadS || 0)) * (1 - Math.exp(-12 * dt));
   // 놓인 손은 어깨 아래의 쉬는 자리로 돌아간다(스프링. 전에는 그리는 쪽에서 한 걸음에 5%씩 당겨 처음에 너무 빨랐다 — 자세는 계산 걸음에서 정한다)
