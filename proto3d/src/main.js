@@ -17,7 +17,7 @@ import GALLERY from 'gallery-data'; // 동작 보기용 자료(받은 동작 전
 import { poseRaw } from './clipmotion.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.17.14';
+export const VERSION = 'p3d-0.17.15';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -241,7 +241,7 @@ function playTrace() { const g = PLAY.cur; if (!g || g.cut) return; const K = si
   if (g.trace.length > PLAY.TRACE_N * 2) g.trace = g.trace.slice(-PLAY.TRACE_N); }
 function playSave() { const wallS = WALLDATA ? JSON.stringify(WALLDATA) : '', hash = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };
   const d = new Date(), z = n => String(n).padStart(2, '0'), stamp = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`;
-  const out = { kind: 'p3d-play', version: VERSION, clipBuild: !!sim.clipSet, profile: globalThis.P3D_PROFILE || '', search: location.search, sw: SW_URL, drill: DRILL ? { mode: DRILL.mode, no: DRILL.no, title: DRILL.title, wall: DRILL.wall, wallLabel: DRILL.wallLabel, hands: DRILL.hands, handsLabel: DRILL.handsLabel } : null, grip: globalThis.GRIP_FRAME ? 'frame' : 'old', world: WALLDATA ? `벽 자료 ${hash(wallS)}` : WNAME || 'gym', saved: stamp, view: [innerWidth, innerHeight], ua: navigator.userAgent,
+  const out = { kind: 'p3d-play', version: VERSION, clipBuild: !!sim.clipSet, profile: globalThis.P3D_PROFILE || '', search: location.search, sw: SW_URL, drill: DRILL ? { mode: DRILL.mode, no: DRILL.no, title: DRILL.title, wall: DRILL.wall, wallLabel: DRILL.wallLabel, hands: DRILL.hands, handsLabel: DRILL.handsLabel, scene: DSC ? DSC.record() : null } : null, grip: globalThis.GRIP_FRAME ? 'frame' : 'old', world: WALLDATA ? `벽 자료 ${hash(wallS)}` : WNAME || 'gym', saved: stamp, view: [innerWidth, innerHeight], ua: navigator.userAgent,
     segs: PLAY.segs.map(g => ({ why: g.why, reset: g.reset, opt: g.opt, optEv: g.optEv, mode: g.mode, steps: g.n, cut: g.cut, inputs: g.inputs, trace: g.trace.slice(-PLAY.TRACE_N) })),
     end: { tick: sim.tick, limb: limbState(sim.climb), log: sim.climb.log.slice(-800).map(e => ({ k: e.k, t: e.t, type: e.type, limb: e.limb, i: e.i, name: e.name, why: e.why, cause: e.cause })) } };
   const name = `climb_record_${VERSION}_${stamp}.json`, a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -251,7 +251,8 @@ function physStep(inp) { const c = pending.splice(0), x = c.length ? { ...inp, c
 // 잠깐 두는 발판(시험·카드 시험 장면의 준비 — 이름 '시험 발판' 하나만, o 없으면 치움)
 function setTmpBox(o) { for (const w of [world, sim.world]) { const j = w.boxes.findIndex(b => b.name === '시험 발판'); if (j >= 0) w.boxes.splice(j, 1); if (o) w.boxes.push({ name: '시험 발판', min: new THREE.Vector3(...o.min), max: new THREE.Vector3(...o.max), kind: 'floor' }); w.edges = null; w.edgesN = -1; } }
 function reset(o) { sim.reset(o || world.spawn); courseReset(gym, sim.tick); syncOpt(); body = sim.body; pending.length = 0; aim.pick[0] = aim.pick[1] = false; aim.held[0] = aim.held[1] = null; playSeg('reset', o || world.spawn || null); }
-playSeg('load', null);
+// p3d-0.17.15(#137): 켤 때의 구간도 시작 자리를 적는다 — 다시 틀기가 그 자리·걸음 0으로 되돌려 시작한다(전에는 null이라 다시 틀기 도구가 페이지가 그동안 혼자 돈 걸음 위에서 이어 틀어, 걷기 시작한 걸음이 기록과 어긋나 보였다 — 0.278mm는 걷는 첫 걸음 하나의 몫)
+playSeg('load', { pos: sim.body.pos.toArray(), yaw: sim.body.yaw });
 
 const CAM = { AIR_BOX: 0.9, WALL_DEAD: 0.12, WALL_RATE: 2.5, LAND_T: 0.8 }, lerpN = (a, b, t) => a + (b - a) * t;
 function updateCamera(dt) {
@@ -325,7 +326,7 @@ if (DRILL) { const st = document.createElement('style'); st.textContent = `#mode
 // p3d-0.17.13 카드별 시험 장면(drillscene.js): T = 그 카드의 시험 자리로(잡은·디딘 상태까지 실제 계산 걸음으로 준비) · 벽·턱 표시 · "해 볼 것". 카드를 고르면 처음에 한 번 준비한다
 const DSC = (() => { if (!DRILL || !DRILL.mode) return null; const M = DRILL.set.modes.find(m => m.id === DRILL.mode); if (!M || !M.scene) return null;
   const T = BIND.find(b => b.id === 'wallStart'); if (T) T.label = '시험 자리로(이 카드의 시험 구간 — 잡은·디딘 상태까지 준비)';
-  return makeDrillScene({ sim, scene, reset, push: c => pending.push(c), tmpBox: setTmpBox, screenOf,
+  return makeDrillScene({ sim, scene, reset, push: c => pending.push(c), tmpBox: setTmpBox, screenOf, keyOf: id => (id === 'modeCards' ? 'Esc' : keyName((BIND.find(b => b.id === id) || { keys: ['?'] }).keys[0])),
     step: inp => { physStep({ mx: 0, mz: 0, cxSign, cmd: [], ...inp }); gymStep(PHY.DT); },
     setCam: c => { if (!c) return; cam.yaw = c.yaw; cam.pitch = c.pitch; cam.dist = cam.eff = c.dist; cam.follow = null; cam.dirEff = null; if (c.target) cam.target.set(...c.target); } }, M.scene, DRILL.name); })();
 if (DSC) DSC.start();
@@ -445,6 +446,11 @@ function drawHud(fps) {
   const C = sim.clip, cap = C && C.w > 0.5, footName = (L, i) => cap ? (C.feet[i].step ? '고쳐 디딤' : C.feet[i].lock ? (C.feet[i].kind === 'heel' ? '디딤(뒤꿈치)' : '디딤(발끝)') : '옮기는 중') : L.mode === 'plant' ? (L.heel > 0 ? '디딤(뒤꿈치 듦)' : '디딤') : L.mode === 'swing' ? '옮기는 중' : '공중';
   // p3d-0.15.5(GPT의 0.15.4 화면 검토 — 시범 값, 사용자 확정 아님): 일반 화면의 상태 판은 폭 320px, 판 번호 · 코스 줄 · 문맥과 접촉 · 중요한 안내 · 마지막 기록 한 줄만. 몸·자세 방식·동작·설정 전체·기록 다섯 줄은 개발 모드(F2)에서 본다
   hud.classList.toggle('dev', !!OPT.dev);
+  // p3d-0.17.15(GPT 0.17.13 검토의 카드 화면 시안): 카드 모드의 일반 화면은 왼쪽 위에 카드 제목 한 줄 + 판 번호(보조 글씨)와 꼭 알릴 것(오르기 막힘·올라서기 안내·손발을 보냈는데 안 된 까닭)만. 손·발 상태·설정 전문·기록은 F2
+  if (DSC && !OPT.dev) { const K = sim.climb, now = (K.tick || 0) / 120, last = [...K.log].reverse().find(e => /^(reject|slip)$/.test(e.type)), recent = last && now - last.t < 6 && now >= last.t;
+    hud.innerHTML = `<div class=dtitle>${DRILL.no}. ${DRILL.title}</div><div class=ver>${VERSION} · ${DRILL.wallLabel} · 손 옵션 ${DRILL.handsLabel}${SW_URL.length ? ' · 비교 스위치 ' + SW_URL.join(',') : ''} · ${keyName(BIND.find(b => b.id === 'devMode').keys[0])} 자세한 상태</div>`
+      + upLine(K) + mtLine(K) + (recent ? `<div class=log>${footLog(last) || handLog(last) || `${LOG_KO[last.type] || last.type} ${last.why || ''}`}</div>` : '') + (slow ? `<div class=slow>느리게 ×0.25</div>` : '');
+    return; }
   hud.innerHTML = (!OPT.dev ? `<div class=ver>${VERSION}${DRILL && DRILL.mode ? ` · ${DRILL.name}(${DRILL.wallLabel} · 손 옵션 ${DRILL.handsLabel}) · Esc = 모드 고르기` : ''}${SW_URL.length ? ' · 비교 스위치 ' + SW_URL.join(',') : ''}</div>` : `<div class=ver>3D 모션 시제품 ${VERSION}${OLDRISE_URL ? ' · W 옛 빠르기(?oldrise)' : ''} · ${BODY === 'old' ? '옛 몸(자작)' : '사람형 몸(Quaternius 마네킹, CC0) · 자세 ' + ({ fb: '전신 자세 풀이(O = 옛 규칙과 바꾸기)', rule: '옛 규칙 0.10.4(O = 전신 자세 풀이)', base: '0.10.0', solve: '함께 고르기(실험)', ref: '참고 자세(실험)' })[POSTURE] + (globalThis.GRIP_FRAME ? ' · 손 접촉 틀(실험)' : '')}${SW_URL.length ? ' · 비교 스위치 ' + SW_URL.join(',') : ''}</div>`)
     + (!OPT.dev ? '' : K.on ? `<div><b>동작</b> 벽 등반(IK) <span class=dim>· 지상 동작: ${sim.clipSet && sim.useClip ? '캡처' : '자작'}</span></div>` : `<div><b>모션</b> ${!sim.clipSet ? '자작(코드로 만든 동작)' : sim.useClip ? `캡처 동작${cap ? '' : ' → 지금은 자작(웅크림·점프·착지)'}` : '자작(코드로 만든 동작)'}</div>`)
     + gymLine() + `<div><b>문맥</b> <span class=ctx>${viewMode ? '시점 보기 · 조작 멈춤' : K.on ? '벽 등반' : '지상 조작'}</span> &nbsp; <b>상태</b> ${stateName()}${DIAG ? ` &nbsp; <b>속도</b> ${(K.on ? body.vel.length() : v).toFixed(2)} m/s` : ''}</div>`
