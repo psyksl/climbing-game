@@ -21,7 +21,7 @@ const short = d => (d < 0.01 ? `${Math.max(1, Math.round(d * 1000))}mm` : `${(d 
 const SIDES = ['L', 'R'], KO = { hand: ['왼손', '오른손'], foot: ['왼발', '오른발'] };
 const TORSO = ['hips', 'spine', 'chest', 'neck', 'head', 'shoulder.L', 'shoulder.R'];
 
-export const CL = { SLIDE_N: 6,
+export const CL = { SLIDE_N: 6, TC_HAND: 0.14, TC_HAND_MAX: 0.26, TC_HAND_V: 0.8, TC_NEAR: 0.6, TC_STALL: 0.30,
   MASS: 70,
   ARM: (DIM.upperArm + DIM.foreArm) * 0.995, PALM: DIM.palm, LEG: DIM.leg * 0.999, LEG_MIN_H: 0.30, FLOOR_SIT: 0.42, FLOOR_STAND_V: 0.7, FLOOR_FOOT_FAR: 0.28, FLOOR_POP_V: 1.6, FLOOR_GIVEUP: 0.9,
   SNAP: 0.14, CATCH: 0.004, TRY_T: 0.30,
@@ -377,7 +377,8 @@ function pickPole(S, sh, target, yaw, sx, qC, tb, B) {
   const e1 = u.clone().cross(e0), prev = S.pw && S.poleS && S.poleS['el' + (sx > 0 ? 'L' : 'R')], pa = prev ? Math.atan2(prev.dot(e1), prev.dot(e0)) : 0; let best = null;
   for (let j = 0; j < 24; j++) { const a = j * Math.PI / 12, an = a > Math.PI ? a - 2 * Math.PI : a, pl = e0.clone().multiplyScalar(Math.cos(a)).addScaledVector(e1, Math.sin(a)), ik = twoBone(sh, target, DIM.upperArm, DIM.foreArm, pl), th = armHit(S.world, sh, ik, tb), sf = armSelf(B, ik, sh);
     let dp = Math.abs(an - pa); if (dp > Math.PI) dp = 2 * Math.PI - dp;
-    const cost = 10 * (th ? th.d : 0) + 3 * sd(sf, 'body') + 3 * sd(sf, 'arm') + ARM_AW * armOver(sh, ik, sx, qC, yaw) + ELBOW_UP * Math.max(0, ik.mid.y - Math.max(sh.y, target.y)) + 0.004 * Math.abs(an) + (prev ? 0.006 * dp : 0); if (!best || cost < best.cost - 1e-7) best = { cost, pole: pl, self: sf }; }
+    const cost = 10 * (th ? th.d : 0) + 3 * sd(sf, 'body') + 3 * sd(sf, 'arm') + ARM_AW * armOver(sh, ik, sx, qC, yaw) + ELBOW_UP * Math.max(0, ik.mid.y - Math.max(sh.y, target.y)) + 0.004 * Math.abs(an) + (prev ? 0.006 * dp : 0); if (!best || cost < best.cost - 1e-7) best = { cost, pole: pl, self: sf };
+    if (globalThis.POLEDBG) globalThis.POLEDBG.push({ k: S.climb.tick, j, an: +(an * 180 / Math.PI).toFixed(0), th: th ? +(th.d * 1000).toFixed(1) : 0, box: th ? th.box : '', body: +(sd(sf, 'body') * 1000).toFixed(1), arm: +(sd(sf, 'arm') * 1000).toFixed(1), over: +armOver(sh, ik, sx, qC, yaw).toFixed(3), up: +Math.max(0, ik.mid.y - Math.max(sh.y, target.y)).toFixed(3), cost: +cost.toFixed(4), el: ik.mid.toArray().map(v => +v.toFixed(3)) }); }
   return best;
 }
 // 되돌린 시도(p3d-0.8.4): 제 머리(공)·몸통 가운데(캡슐)를 팔뚝의 장애물로 넣어 보았다. 손 조작 2로 손을 끌어 몸 앞을 가로지르는 장면에서 팔뚝 중심선이 머리·가슴에 드는 걸음이 123 → 142로 늘고,
@@ -1623,6 +1624,8 @@ function limbsStep(S, dt, only = null) {
     if (selfTouch || H.stopB) H.selfTot = (H.selfTot || 0) + dt; if (armTouch || H.stopA) H.armTot = (H.armTot || 0) + dt;
     if (globalThis.REACHDBG) globalThis.REACHDBG.push({ k: S.climb.tick, i: H.i, w: H.w.toArray().map(x => +x.toFixed(3)), dg: +H.w.distanceTo(H.goal).toFixed(3), dsh: +H.w.distanceTo(sh).toFixed(3), gsh: +H.goal.distanceTo(sh).toFixed(3), self: selfTouch, stopB: !!H.stopB, arm: armTouch, lock: !!H.lock });
     H.selfBlock = selfTouch || H.stopB ? (H.selfBlock || 0) + dt : 0; H.armCross = armTouch || H.stopA ? (H.armCross || 0) + dt : 0; H.stopB = false; H.stopA = false;
+    // 윗몸 세우기(torsoClear의 TC_HAND)를 걸 자리인가: 목표가 어깨 가까이(팔 길이의 TC_NEAR배 안 — 몸 바로 앞의 턱)이고 손목이 목표 TC_STALL 안까지 와 있을 때만. 멀리 뻗는 손(머리 위의 턱·교차)에는 걸지 않는다 — 세우면 어깨가 물러나 닿는 거리가 준다(옛 벽 회귀: 조건 없이 걸자 61 → 55)
+    H.tcNear = !S.dry && sh.distanceTo(H.goal) < CL.ARM * CL.TC_NEAR && H.w.distanceTo(H.goal) < CL.TC_STALL;
     const d = H.w.clone().sub(sh); if (d.length() > CL.ARM) H.w.copy(sh).addScaledVector(d.normalize(), CL.ARM);
     // B4: 뻗는 손이 벽·턱 속으로 들어가지 않는다. ① 이 걸음에 간 길(앞 자리 → 새 자리)이 지형을 가로지르면 닿은 데서 멈춘다(얇은 것을 한 걸음에 건너뛰지 않게) ② 그래도 겹치면 들어간 만큼 가장 얕은 쪽으로 빼낸다(손목 둘레 = 팔뚝 끝의 실제 반지름 3.6cm + 여유. p3d-0.8.2까지는 1.5cm여서 그려진 팔뚝 끝이 턱에 들어갔다. 잡을 때의 손목 자리는 턱 앞면에서 4cm 앞이라 막히지 않는다). 손은 겉면을 따라 미끄러져 간다
     let wristHit = false;
@@ -1640,7 +1643,15 @@ function limbsStep(S, dt, only = null) {
       const fd = R => (R.hit && R.hit.f ? R.hit.f.d : 0);
       let A = tryAt(H.w, null);
       H.blockAt = '';
-      if (fd(A) > 0) { const B = tryAt(w0, A.want); H.armBlock = true; H.blockAt = `${A.hit.f.box} ${Math.round(A.hit.f.d * 1000)}mm`; if (fd(B) < fd(A)) { H.w.copy(w0); H.poleWant = A.want; A = B; }
+      // p3d-0.17.18 팔꿈치 먼저 — 나아갈 자리의 팔꿈치 쪽으로(OLDPOLEAHEAD = 전처럼 바라는 방향 그대로):
+      //   바라는 방향(A.want)이 팔의 축(어깨 → 손목)과 거의 나란하면(바닥에 서서 어깨 바로 앞·위의 턱 — 접힌 팔: 방향 "아래·뒤"와 축 "위·앞"의 사이 150°) 실제 팔꿈치는 그 방향의 축에 수직인 몫이라
+      //   손목이 2cm 가는 사이 15° 넘게 돈다. 도는 빠르기의 한계(한 걸음에 남은 각의 1/4)로 나아간 자리의 팔꿈치가 덜 돌아 옆 발판에 1~3mm 걸리고 → 손목을 앞 자리로 되돌리면 그 자리의 팔꿈치는 이미 바라는 쪽이라 더 돌지 않아
+      //   → 걸음마다 같은 일이 되풀이되다 0.3초 뒤 "팔이 턱에 걸려 닿지 않음"(카드 7 실제 키·마우스의 첫 잡기 7/26 · 노드에서 선 시간만 바꿔 5/141 — 잡힌 것도 같은 자리에 0.05초 걸렸다가 잡기 보정으로 넘어갔다).
+      //   나아갈 자리에서 바라는 방향의 팔(늦지 않은 팔꿈치)이 지형에 들지 않으면, 앞 자리에서 **그 팔꿈치 쪽**으로 먼저 돈다 — 다음 걸음의 나아간 자리에서는 덜 돌아도 된다. 판정(겹치면 멈춤)은 그대로다
+      //   **나아가지 못할 때만**(팔뚝이 걸린 걸음이 SLIDE_N번 이어진 뒤 — H.blkRun): 조건 없이 걸면 옛 규칙으로 두세 걸음에 돌아 나가던 뻗기(옛 벽의 몸 방향 ±135°)가 다른 길로 가 잡음 둘을 잃었다
+      H.blkRun = fd(A) > 0 ? (H.blkRun || 0) + 1 : 0;
+      let wantA = A.want; if (fd(A) > 0 && A.want && H.blkRun > CL.SLIDE_N && !globalThis.OLDPOLEAHEAD) { const ikN = twoBone(sh, H.w, DIM.upperArm, DIM.foreArm, A.want), pN = ikN.mid.clone().sub(sh.clone().lerp(H.w, 0.5)); if (pN.lengthSq() > 1e-6 && !armHit(S.world, sh, ikN, tb)) { wantA = pN.normalize(); H.poleAhead = (H.poleAhead || 0) + 1; } }
+      if (fd(A) > 0) { const B = tryAt(w0, wantA); H.armBlock = true; H.blockAt = `${A.hit.f.box} ${Math.round(A.hit.f.d * 1000)}mm`; if (fd(B) < fd(A)) { H.w.copy(w0); H.poleWant = wantA; A = B; }
         // 빼낼 쪽은 해 보고 고른다: 겹친 면의 바깥쪽과 여섯 축 방향으로 손목을 조금 옮겨 보고, 그림의 팔뚝이 가장 덜 겹치는 쪽으로 간다.
         // (0.8.2는 "겹친 면의 바깥쪽으로, 깊이 ÷ t만큼"이었다. 팔을 접은 자세에서 팔꿈치 쪽이 겹쳤을 때 그렇게 밀면 손목이 어깨에 가까워지며 팔꿈치가 오히려 벽 속으로 들어갔다 — 표면으로 재니 5cm)
         for (let it = 0, left = 0.012 + shMv; it < 2 && fd(A) > 0 && left > 1e-4; it++) { const st = Math.min(left, Math.max(0.004, fd(A))); let best = null;
@@ -2854,10 +2865,11 @@ function reachArm(S, s, sh, target, yaw, sx, qC, want = null, tb = null) {
   const ovPrev = prev ? armOver(sh, twoBone(sh, target, DIM.upperArm, DIM.foreArm, prev), sx, qC, yaw) : 0;
   const pv0 = UNI && S.pw && S.poleS && S.poleS['el' + s] ? S.poleS['el' + s].clone() : null;
   let pole = bendDir(S, 'el' + s, sh, target, go, hit0 || want || far ? 23 : ovPrev > 0.12 ? 10 : 7, false, true), ik = twoBone(sh, target, DIM.upperArm, DIM.foreArm, pole);
+  const dbgPre = globalThis.__AT ? { pole: pole.toArray(), hit: armHit(S.world, sh, ik, tb) } : null;
   if (UNI && !globalThis.NOELFIXR) { const f = elbowFix(S, s, sh, target, pole, sx, qC, yaw, tb, globalThis.OLDELGATE ? 0.05 : (globalThis.ELGATE ?? 0.17)); if (f) { pole = f.pole; ik = f.ik;
     // 고친 팔꿈치도 앞 걸음의 상태에서 초속 REACH_POLE_W까지만 바뀐다(한 걸음에 보정이 들어서면 위팔이 43.7° 튀었다 — wall_check). 0.11.6의 그림 쪽 빠르기 한계(elA)를 상태로 옮긴 것
     if (pv0 && !globalThis.NOELFIXRATE) { const u = target.clone().sub(sh).normalize(), q0 = pv0.addScaledVector(u, -pv0.dot(u)); if (q0.lengthSq() > 1e-8) { q0.normalize(); const a = q0.angleTo(pole), mx = CL.REACH_POLE_W * PHY.DT; if (a > mx) { const ax2 = q0.clone().cross(pole); if (ax2.lengthSq() < 1e-10) ax2.copy(u); pole = q0.clone().applyAxisAngle(ax2.normalize(), mx); ik = twoBone(sh, target, DIM.upperArm, DIM.foreArm, pole); S.poleS['el' + s] = pole.clone(); S.poleS['el' + s + 'p'] = pole.clone(); } } } } }
-  if (globalThis.__AT) globalThis.__AT.push({ s, wp: wp.toArray(), go: go.toArray(), far, hit0: hit0 ? +hit0.d.toFixed(4) : 0, want: !!want, rate: hit0 || want || far ? 23 : 7 });
+  if (globalThis.__AT) { const hF = armHit(S.world, sh, ik, tb), hG = armHit(S.world, sh, twoBone(sh, target, DIM.upperArm, DIM.foreArm, go), tb), hW = armHit(S.world, sh, twoBone(sh, target, DIM.upperArm, DIM.foreArm, wp), tb); globalThis.__AT.push({ k: S.climb.tick, s, wp: wp.toArray(), go: go.toArray(), far, hit0: hit0 ? +hit0.d.toFixed(4) : 0, want: !!want, rate: hit0 || want || far ? 23 : 7, pre: dbgPre ? dbgPre.pole : null, preHit: dbgPre && dbgPre.hit ? `${dbgPre.hit.box} ${(dbgPre.hit.d * 1000).toFixed(1)}` : '', pole: pole.toArray(), hitF: hF ? `${hF.box} ${(hF.d * 1000).toFixed(1)}` : '', hitGo: hG ? `${hG.box} ${(hG.d * 1000).toFixed(1)}` : '', hitWp: hW ? `${hW.box} ${(hW.d * 1000).toFixed(1)}` : '', el: ik.mid.toArray(), tg: target.toArray(), over: +armOver(sh, ik, sx, qC, yaw).toFixed(3), overGo: +armOver(sh, twoBone(sh, target, DIM.upperArm, DIM.foreArm, go), sx, qC, yaw).toFixed(3), fixed: !!(dbgPre && dbgPre.pole && pole.angleTo(V(...dbgPre.pole)) > 1e-6), sh: sh.toArray() }); }
   // 팔꿈치 먼저(H.poleWant)에 넘기는 바라는 방향은 실제로 쓴 방향(go). OLDWANTWP = 후보(wp) — 위의 뻗는 팔꿈치 방향(p0)을 쓰는 동안 후보를 넘기면 다음 걸음에 p0로 다시 덮어써 둘이 다투다 손이 묶였다(foot2 옛 규칙 자세 0.37초)
   return { pole, ik, hit: armHit(S.world, sh, ik, tb), self: armSelf(B, ik, sh), want: globalThis.OLDWANTWP ? wp : go };
 }
@@ -2970,6 +2982,14 @@ export function torsoClear(S, dt) {
       if (ang > want) { want = ang; dir = V(o[1], 0, o[2]); }
     }
   }
+  // p3d-0.17.18 서서 뻗는 손이 제 가슴에 걸리면 윗몸을 조금 세운다(OLDTCHAND = 끔): 벽에 바짝 선 몸(홀드 앞면까지 28cm)의 가슴 앞면과 홀드 사이는 9.3cm인데 손목 둘레는 10cm다 —
+  //   가슴 높이의 턱을 몸 앞에서 잡으려는 손이 목표 9~11cm 앞에서 가슴에 0~16mm 걸려 섰고, 잡기 보정의 거리(막힌 손은 목표 10cm 안)에 들면 잡히고 아니면 "몸에 막혀 닿지 않음"
+  //   (바닥에 선 채 시작 홀드의 첫 잡기: 왼손 87/141 — 선 시간만 바꿈). 사람은 가슴을 세우거나 조금 젖혀 손이 지나갈 자리를 낸다. 그 뻗기가 끝날 때까지 세운 채로 둔다(걸음마다 오가지 않게).
+  //   세우는 쪽 = 몸의 뒤(보는 쪽의 반대) · TC_HAND(실험값). 몸의 자리·속도·접촉은 건드리지 않는다(자세만 — 위의 벽 비키기와 같은 길)
+  //   닫힌 고리(한 번 정한 각을 믿지 않는다): 청한 각 st.h는 TC_HAND에서 시작해, 세운 뒤에도 그 손이 가슴에 걸려 있는 동안 초속 TC_HAND_V로 TC_HAND_MAX까지 커진다(서 있는 동작의 어느 때냐에 따라 8°로 모자란 자세가 있었다 — 141 가운데 2)
+  if (!globalThis.OLDTCHAND && !S.climb.on && S.body.onGround) { let need = false, more = false; for (const H of S.climb.hands) { if (H.st !== 'reach') { H.tcNeed = false; continue; } const hit = (H.selfBlock || 0) > 0.04 && /가슴/.test(H.selfAt || '') && H.tcNear; if (hit) H.tcNeed = true; if (H.tcNeed) { need = true; if (hit) more = true; } }
+    st.h = need ? Math.min(CL.TC_HAND_MAX, Math.max(st.h || 0, CL.TC_HAND) + (more && st.a > (st.h || 0) - 0.01 ? CL.TC_HAND_V * dt : 0)) : 0;
+    if (need && st.h > want) { want = st.h; dir = V(-Math.sin(S.body.yaw), 0, -Math.cos(S.body.yaw)); } }
   if (dir) st.ax.copy(UP).cross(dir).normalize();
   st.a += clamp(want - st.a, -5 * dt, 5 * dt);
   if (st.a > 1e-3) setWorldQuat(B.spine, Q().setFromAxisAngle(st.ax, st.a).multiply(B.spine.getWorldQuaternion(Q())));

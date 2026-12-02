@@ -73,6 +73,7 @@ run(120, {}, [hand(0, A.L)]);
     rows.push({ yaw: Math.round(yaw * 180 / Math.PI), 손: i ? '오른손' : '왼손', 결과: g ? '잡음' : '거부', 까닭: r ? r.why : '', pen: sim.climb.stats.pen, self: sim.climb.stats.selfPen, palm: sim.climb.stats.palmErr, what: sim.climb.stats.penWhat });
   }
   out.cases['2 몸의 방향을 바꿔 가며 같은 턱 잡기'] = rows;
+  if (process.env.ROWS) for (const r of rows) console.log(`      (방향 ${r.yaw}° ${r.손}) ${r.결과}${r.까닭 ? ' · ' + r.까닭 : ''}`);
   const ok = rows.filter(r => r.결과 === '잡음'), bad = ok.filter(r => r.pen || r.self || r.palm > 0.002);
   check('몸 방향 8가지 × 두 손: 잡은 경우에는 팔이 벽·몸을 지나가지 않고, 등진 방향은 거부된다', bad.length === 0 && rows.some(r => r.결과 === '거부') && ok.length > 0, `잡음 ${ok.length} · 거부 ${rows.length - ok.length}(${[...new Set(rows.filter(r => r.까닭).map(r => r.까닭.replace(/\(\d+cm 모자람\)/, '')))].join(', ')}) · 잡았는데 관통 ${bad.length}${bad.length ? ' ' + JSON.stringify(bad) : ''}`); }
 

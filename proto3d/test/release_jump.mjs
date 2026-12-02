@@ -4,7 +4,7 @@
 // 지지 상태: hf2 = 두 손 + 두 발(발판) · hf1 = 두 손 + 한 발 · h = 두 손 + 발은 바닥(낮은 벽이라 발을 떼도 바닥에 닿는다) · hang = 높은 홀드에 두 손만(발이 뜸) · floor = 바닥에 선 채 두 손
 //   land = 바닥에 선 채 놓은 뒤 · fall = 높은 홀드에서 놓아 떨어진 뒤 착지하고 LAND걸음 뒤
 // 입력 순서: jumpLate = Space → 0.1초 뒤 왼손 놓기 → 0.07초 뒤 오른손 놓기(실제 키 이벤트에서 본 순서) · same = 두 손 놓기와 Space를 같은 걸음 · relThen = 두 손 놓기 → 다음 걸음 Space · jumpThen = Space → 다음 걸음 두 손 놓기 · jump = Space만 · rel = 두 손 놓기만 · back = S+Space(벽을 차고 뒤로)
-// 사용: WALL=벽.json [COURSE=first_steps] [SUP=hf2,hf1,h,hang,floor,land,fall] [LAND=0] [ORD=same,relThen,jumpThen,jump,rel] [MODE=clip] [드리는 설정의 스위치들] [VERB=1] node test/release_jump.mjs
+// 사용: WALL=벽.json [WAIT0=30(첫 손을 보내기 전에 서 있는 걸음 — 준비의 두 손이 W 뒤에 풀리는지가 이 값에 갈린다: 0.17.17·0.17.18 모두 16가지 가운데 2)] [COURSE=first_steps] [SUP=hf2,hf1,h,hang,floor,land,fall] [LAND=0] [ORD=same,relThen,jumpThen,jump,rel] [MODE=clip] [드리는 설정의 스위치들] [VERB=1] node test/release_jump.mjs
 import { prov, provLine, provOptLine } from './provenance.mjs';
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href);
@@ -35,10 +35,11 @@ function prepHang(sup) { const plat = HI.max.y - 1.75, x0 = (HI.min.x + HI.max.x
 const OPTS = { wallRest: false, footAssist: E.FOOT === '1', grabAssist: true, poseAssist: true, posture: 'fb', easy: true, press: true, autoBody: true, linkPose: E.LINK === '1' };
 function prep(sup) { if (sup === 'hang' || sup === 'fall') return prepHang(sup);
   sim.reset({ pos: C.startPos, yaw: C.startYaw }); Object.assign(sim.opt, OPTS); if (first) { console.log(provOptLine(sim)); first = false; }
-  inp = {}; step(30); step(1, [hand(0, -0.12)]); until(() => sim.climb.hands[0].st === 'hold'); step(1, [hand(1, 0.12)]); until(() => sim.climb.hands[1].st === 'hold'); step(60);
+  inp = {}; step(+(E.WAIT0 || 30)); step(1, [hand(0, -0.12)]); until(() => sim.climb.hands[0].st === 'hold'); step(1, [hand(1, 0.12)]); until(() => sim.climb.hands[1].st === 'hold'); step(60);
   if (sup === 'floor') return sig();
-  const kL = sim.climb.log.length; step(1, [foot(0, FL)]); until(() => sim.climb.feet[0].st === 'plant' && sim.climb.feet[0].box && sim.climb.feet[0].box.name === FL.name, 360); step(30); step(1, [foot(1, FR)]); until(() => sim.climb.feet[1].st === 'plant' && sim.climb.feet[1].box && sim.climb.feet[1].box.name === FR.name, 360); step(30); if (E.VERB === '3') console.log('   준비 기록: ' + sim.climb.log.slice(kL).filter(e => e.limb === 'foot').map(e => `${e.type}/${e.i} ${e.name || ''} ${e.why || ''}`).join(' | '));
+  const kL = sim.climb.log.length; step(1, [foot(0, FL)]); until(() => sim.climb.feet[0].st === 'plant' && sim.climb.feet[0].box && sim.climb.feet[0].box.name === FL.name, 360); step(30); step(1, [foot(1, FR)]); until(() => sim.climb.feet[1].st === 'plant' && sim.climb.feet[1].box && sim.climb.feet[1].box.name === FR.name, 360); step(30); if (E.VERB === '4') console.log('   준비 기록(손·몸): ' + sim.climb.log.filter(e => e.limb !== 'foot').map(e => `${e.k ?? ''} ${e.type}/${e.limb || ''}${e.i ?? ''} ${e.name || ''} ${e.why || ''}`).join(' | ').slice(0, 1500)); if (E.VERB === '3') console.log('   준비 기록: ' + sim.climb.log.slice(kL).filter(e => e.limb === 'foot').map(e => `${e.type}/${e.i} ${e.name || ''} ${e.why || ''}`).join(' | '));
   inp = { cy: 1 }; step(+(E.WUP || 30)); inp = {}; step(60); if (E.VERB === '3') console.log('   W 뒤 기록: ' + sim.climb.log.slice(kL).filter(e => e.limb === 'foot' && e.type !== 'try').map(e => `${Math.round(e.t * 120)}:${e.type}/${e.i} ${e.name || ''} ${e.why || ''}`).join(' | ') + ' · ' + sig());
+  if (E.VERB === '4') console.log('   W 뒤 기록(손·몸): ' + sim.climb.log.slice(kL).filter(e => e.limb !== 'foot').map(e => `${e.k ?? ''} ${e.type}/${e.limb || ''}${e.i ?? ''} ${e.name || ''} ${e.why || ''}`).join(' | ').slice(0, 1500) + ' · ' + sig());
   if (sup === 'hf1') { step(1, [rel('foot', 1)]); step(90); }
   if (sup === 'h' || sup === 'land') { step(1, [rel('foot', 0), rel('foot', 1)]); step(150); }
   if (sup === 'land') { step(1, [rel('hand', 0), rel('hand', 1)]); until(() => !sim.climb.on && sim.body.onGround, 360); step(+(E.LAND || 0)); }
