@@ -16,7 +16,7 @@ const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftsha
 await pg.goto('file://' + build + '?noshadow&drill=climb-top' + (E.Q || '')); await pg.waitForTimeout(2000);
 const P = (f, a) => pg.evaluate(f, a), tick = () => P(() => __p3.tick());
 for (let k = 0; k < 60; k++) { await pg.waitForTimeout(500); const s = await P(() => __p3.scene()); if (s && s.ready) break; }
-const st = () => P(() => { const L = __p3.climb(); return { on: L.on, h: L.hands.map(h => ({ st: h.st, box: h.box || '', why: h.why || '', grip: h.grip, w: h.w })), f: L.feet.map(f => ({ st: f.st, box: f.box || '', why: f.why || '' })), y: __p3.body().pos[1], t: __p3.tick(), gnd: __p3.body().onGround }; });
+const st = () => P(() => { const L = __p3.climb(); return { on: L.on, h: L.hands.map(h => ({ st: h.st, box: h.box || '', why: h.why || '', grip: h.grip, w: h.w })), f: L.feet.map(f => ({ st: f.st, box: f.box || '', why: f.why || '' })), y: __p3.body().pos[1], pos: __p3.body().pos, yaw: L.yaw, t: __p3.tick(), gnd: __p3.body().onGround }; });
 const untilTicks = async k => { const t0 = await tick(); for (let i = 0; i < 600; i++) { await pg.waitForTimeout(40); if (await tick() - t0 >= k) return; } };
 const lastReject = (limb, i, k0) => P(([limb, i, k0]) => { const L = __p3.climbLog().filter(e => e.k >= k0 && e.limb === limb && e.i === i && /reject|deny|slip|cancel/.test(e.type)); return L.length ? `${L[0].type} ${L[0].why || ''}` : ''; }, [limb, i, k0]);
 const r3 = a => (a ? a.map(v => +v.toFixed(3)) : null);
@@ -31,14 +31,14 @@ async function hand(i, nm, t = 0.5, dy = 0) { const p = front(nm, t, dy);
   // 몸을 올려도 놓은 뒤 가라앉으면(한 발로 선 때) 다시 모자란다 → 사람이 하듯 W를 누른 채 겨누고 누른다(HOLDW=0이면 0.17.15까지처럼 떼고 누름)
   let wDown = false;
   if (!pr.ok && pr.short !== undefined) { await pg.keyboard.down('KeyW'); wDown = true; const t0 = await tick(); for (let k = 0; k < 40; k++) { await pg.waitForTimeout(60); pr = await P(([i, p]) => __p3.probe('hand', i, p), [i, p]); if (pr.ok || (await tick()) - t0 > 144) break; } wT = +(((await tick()) - t0) / 120).toFixed(2); if (E.HOLDW === '0') { await pg.keyboard.up('KeyW'); wDown = false; await untilTicks(24); pr = await P(([i, p]) => __p3.probe('hand', i, p), [i, p]); } }
-  await aimAt(p); const ag = await P(() => __p3.aimGrip()), tip = (await P(() => __p3.tagsText())).filter(x => /왼손|오른손/.test(x)).join(' ').replace(/\s+/g, ' ').slice(0, 80), k0 = await tick();
+  await aimAt(p); const x0s = await st(), ag = await P(() => __p3.aimGrip()), tip = (await P(() => __p3.tagsText())).filter(x => /왼손|오른손/.test(x)).join(' ').replace(/\s+/g, ' ').slice(0, 80), k0 = await tick();
   await pg.mouse.down({ button: i ? 'right' : 'left' }); await pg.waitForTimeout(70); await pg.mouse.up({ button: i ? 'right' : 'left' });
   let r = null, goal = null; for (let k = 0; k < 140; k++) { await pg.waitForTimeout(50); const x = await st(), h = x.h[i]; if (h.st === 'reach' && !goal) goal = h.grip; if (h.st === 'hold' && h.box === nm) { r = '잡음'; break; } if (x.t - k0 > 60 && h.st !== 'reach' && !(h.st === 'hold' && h.box !== nm && x.t - k0 < 120)) { r = `못 잡음(${h.why || '-'})`; break; } if (x.t - k0 > 480) { r = `못 잡음(시간 · ${h.st})`; break; } }
   if (wDown) await pg.keyboard.up('KeyW');
   await untilTicks(24); const x = await st();
   // 잡았다가 곧 풀린 것(잡기 보정이 새 잡기를 취소 등)은 잡음으로 세지 않는다(0.17.16: 꼭대기의 둘째 손이 그랬다)
   if (r === '잡음' && !(x.h[i].st === 'hold' && x.h[i].box === nm)) r = '잡았다가 풀림';
-  steps.push({ step: `${i ? '오른손' : '왼손'} → ${nm}`, res: r, wT, aim: r3(p), aimGrip: r3(ag), probe: { ok: pr.ok, why: pr.why || '', short: pr.short }, tip, goal: r3(goal), wrist: r3(x.h[i].w), rej: await lastReject('hand', i, k0), hands: x.h.map(h => h.box || h.st), feet: x.f.map(f => f.box || f.st), y: +x.y.toFixed(2), at: +(x.t / 120).toFixed(2) });
+  steps.push({ step: `${i ? '오른손' : '왼손'} → ${nm}`, res: r, wT, aim: r3(p), aimGrip: r3(ag), probe: { ok: pr.ok, why: pr.why || '', short: pr.short }, tip, goal: r3(goal), wrist: r3(x.h[i].w), rej: await lastReject('hand', i, k0), hands: x.h.map(h => h.box || h.st), feet: x.f.map(f => f.box || f.st), y: +x.y.toFixed(2), at: +(x.t / 120).toFixed(2), pos0: r3(x0s.pos), yaw0: +x0s.yaw.toFixed(3), grips0: x0s.h.map(h => r3(h.grip)) });
   return r === '잡음'; }
 async function foot(i, nm) { const p = front(nm, 0.5, -0.012);
   // 사람이 하듯: 미리보기가 "다리가 그렇게는 올라가지 않음"이면 W로 몸을 올리고(최대 1.2초) 디딘다
@@ -74,6 +74,6 @@ check('다시 W로 윗면에 섬', !!top, top ? `몸 높이 ${top.y.toFixed(2)}m
 for (const s of steps) say(`  ${String(s.at).padStart(6)}초 ${s.step}: ${s.res}${s.wT ? ` · 먼저 W ${s.wT}초` : ''}${s.rej ? ` · 첫 거부 "${s.rej}"` : ''}${s.aim ? ` · 겨눈 ${s.aim} · 맞춘 ${s.aimGrip} · 미리보기 ${s.probe.ok ? '닿음' : s.probe.why}${s.tip ? ` "${s.tip}"` : ''} · 손 목표 ${s.goal} · 손목 ${s.wrist}` : ''} · 손 ${s.hands.join('/')} · 발 ${s.feet.join('/')} · 몸 ${s.y}m`);
 check('페이지 오류 없음', !errs.length, errs.join(' / '));
 // EVDUMP=1 — 거부·보호·놓침·막힘 기록을 모두(걸린 팔·까닭까지 — p3d-0.17.19 뒤: 어느 팔이 왜 걸려 뻗기를 그만뒀는지)
-if (E.EVDUMP) for (const l of await P(() => __p3.climbLog().filter(e => /reject|deny|guard|slip|blk|cancel|plan/.test(e.type)).map(e => `${e.t.toFixed(2)} ${e.type}${e.limb ? '/' + e.limb + (e.i ?? '') : ''} ${e.name || ''} ${e.why || ''}${e.other !== undefined ? ' · 걸린 팔 ' + e.other + ' ' + (e.jam ?? '') + ' ' + (typeof e.why === 'string' ? '' : JSON.stringify(e.why)) : ''}${e.blk ? ' ' + JSON.stringify(e.blk).slice(0, 160) : ''}`))) say('    ev ' + l.slice(0, 300));
+if (E.EVDUMP) for (const l of await P(() => __p3.climbLog().filter(e => /reject|deny|guard|slip|blk|cancel|plan/.test(e.type)).map(e => `${e.t.toFixed(2)} ${e.type}${e.limb ? '/' + e.limb + (e.i ?? '') : ''} ${e.name || ''} ${e.why || ''}${e.jamWhy !== undefined ? ` · 검사: ${e.act} · ${e.lose ? '오른' : '왼'}팔 ${e.when} ${(+e.at).toFixed(2)}초 "${e.jamWhy}" 모자람 ${(+e.far).toFixed(3)}` : ''}${e.other !== undefined ? ' · 걸린 팔 ' + e.other + ' ' + (e.jam ?? '') + ' ' + (typeof e.why === 'string' ? '' : JSON.stringify(e.why)) : ''}${e.blk ? ' ' + JSON.stringify(e.blk).slice(0, 160) : ''}`))) say('    ev ' + l.slice(0, 300));
 if (E.OUT) fs.writeFileSync(E.OUT, JSON.stringify({ build: path.basename(build), noise: NOISE, seed: E.SEED || 1, stop, lipOk, held, top: !!top, steps, log }, null, 1));
 await b.close(); say(`실패 ${fails}`); process.exit(fails ? 1 : 0);
