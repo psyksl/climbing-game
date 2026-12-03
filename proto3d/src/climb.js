@@ -950,6 +950,7 @@ function* planDecideG(S, i, goal, sn) { const a = yield* planReachG(S, i, goal, 
   if (a.when === 'reach') { if (a.far > 0.02) return { act: 'deny', kind: 'far', why: `닿지 않음(${short(a.far)} 모자람)`, a };
     // 지키며 뻗으면 뻗는 동안은 버티고 닿는다 → 보낸다(잡은 뒤에 풀리는 것은 아래 줄과 같이 막지 않는다)
     const g = guardOk ? yield* planReachG(S, i, goal, true, sn) : null; if (g && g.far <= 0.02 && (g.lose < 0 || g.when === 'settle')) return { act: 'guard', a, g, after: g.lose >= 0 };
+    if (g && g.lose < 0 && g.far <= (globalThis.PLAN_GFAR ?? 0.02)) return { act: 'guard', a, g, near: true };
     return { act: 'deny', kind: 'jam', why: '버티는 팔이 몸에 걸려 그렇게는 뻗지 못함', a, g }; }
   const g = guardOk ? yield* planReachG(S, i, goal, true, sn) : null; if (g && g.lose < 0 && g.far <= 0.02) return { act: 'guard', a, g };
   return { act: 'go', a, g, after: true }; }
