@@ -1,0 +1,528 @@
+{
+  "name": "능선 컵 경기장",
+  "id": "ridge-cup",
+  "brand": "RIDGE CUP",
+  "subline": "BOULDERING",
+  "faces": {
+    "slab": {
+      "name": "왼쪽 슬랩",
+      "base": "#BEBAB0"
+    },
+    "vertical": {
+      "name": "중앙 수직벽",
+      "base": "#DDD9CB"
+    },
+    "steep": {
+      "name": "오른쪽 리턴",
+      "base": "#94A6AD"
+    }
+  },
+  "holds": {
+    "햇살 시작": {
+      "visual": "jug",
+      "id": "sunline.hand.01"
+    },
+    "햇살 2": {
+      "visual": "jug",
+      "id": "sunline.hand.02"
+    },
+    "햇살 3": {
+      "visual": "dish",
+      "id": "sunline.hand.03"
+    },
+    "햇살 4": {
+      "visual": "crimp",
+      "id": "sunline.hand.04"
+    },
+    "햇살 5": {
+      "visual": "jug",
+      "id": "sunline.hand.05"
+    },
+    "햇살 6": {
+      "visual": "pocket",
+      "id": "sunline.hand.06"
+    },
+    "햇살 7": {
+      "visual": "pinch",
+      "id": "sunline.hand.07"
+    },
+    "햇살 8": {
+      "visual": "jug",
+      "id": "sunline.hand.08"
+    },
+    "햇살 완등": {
+      "visual": "jug",
+      "id": "sunline.hand.09"
+    },
+    "능선 시작": {
+      "visual": "jug",
+      "id": "ridgeline.hand.01"
+    },
+    "능선 2": {
+      "visual": "crimp",
+      "id": "ridgeline.hand.02"
+    },
+    "능선 3": {
+      "visual": "dish",
+      "id": "ridgeline.hand.03"
+    },
+    "능선 4": {
+      "visual": "pinch",
+      "id": "ridgeline.hand.04"
+    },
+    "능선 5": {
+      "visual": "jug",
+      "id": "ridgeline.hand.05"
+    },
+    "능선 6": {
+      "visual": "jug",
+      "id": "ridgeline.hand.06"
+    },
+    "능선 7": {
+      "visual": "crimp",
+      "id": "ridgeline.hand.07"
+    },
+    "능선 8": {
+      "visual": "jug",
+      "id": "ridgeline.hand.08"
+    },
+    "능선 완등": {
+      "visual": "jug",
+      "id": "ridgeline.hand.09"
+    },
+    "물길 시작": {
+      "visual": "jug",
+      "id": "riverline.hand.01"
+    },
+    "물길 2": {
+      "visual": "jug",
+      "id": "riverline.hand.02"
+    },
+    "물길 3": {
+      "visual": "pocket",
+      "id": "riverline.hand.03"
+    },
+    "물길 4": {
+      "visual": "pinch",
+      "id": "riverline.hand.04"
+    },
+    "물길 5": {
+      "visual": "jug",
+      "id": "riverline.hand.05"
+    },
+    "물길 6": {
+      "visual": "jug",
+      "id": "riverline.hand.06"
+    },
+    "물길 7": {
+      "visual": "crimp",
+      "id": "riverline.hand.07"
+    },
+    "물길 8": {
+      "visual": "sloper",
+      "id": "riverline.hand.08"
+    },
+    "물길 9": {
+      "visual": "jug",
+      "id": "riverline.hand.09"
+    },
+    "물길 완등": {
+      "visual": "jug",
+      "id": "riverline.hand.10"
+    },
+    "가로지르기 시작": {
+      "visual": "jug",
+      "id": "switchback.hand.01"
+    },
+    "가로지르기 2": {
+      "visual": "jug",
+      "id": "switchback.hand.02"
+    },
+    "가로지르기 3": {
+      "visual": "sloper",
+      "id": "switchback.hand.03"
+    },
+    "가로지르기 4": {
+      "visual": "pinch",
+      "id": "switchback.hand.04"
+    },
+    "가로지르기 5": {
+      "visual": "jug",
+      "id": "switchback.hand.05"
+    },
+    "가로지르기 6": {
+      "visual": "jug",
+      "id": "switchback.hand.06"
+    },
+    "가로지르기 7": {
+      "visual": "pinch",
+      "id": "switchback.hand.07"
+    },
+    "가로지르기 8": {
+      "visual": "pocket",
+      "id": "switchback.hand.08"
+    },
+    "가로지르기 9": {
+      "visual": "crimp",
+      "id": "switchback.hand.09"
+    },
+    "가로지르기 완등": {
+      "visual": "jug",
+      "id": "switchback.hand.10"
+    },
+    "폭풍 시작1": {
+      "visual": "jug",
+      "id": "storm.hand.01"
+    },
+    "폭풍 시작2": {
+      "visual": "jug",
+      "id": "storm.hand.02"
+    },
+    "폭풍 3": {
+      "visual": "dish",
+      "id": "storm.hand.03"
+    },
+    "폭풍 4": {
+      "visual": "crimp",
+      "id": "storm.hand.04"
+    },
+    "폭풍 5": {
+      "visual": "pinch",
+      "id": "storm.hand.05"
+    },
+    "폭풍 6": {
+      "visual": "jug",
+      "id": "storm.hand.06"
+    },
+    "폭풍 7": {
+      "visual": "pinch",
+      "id": "storm.hand.07"
+    },
+    "폭풍 8": {
+      "visual": "crimp",
+      "id": "storm.hand.08"
+    },
+    "폭풍 9": {
+      "visual": "jug",
+      "id": "storm.hand.09"
+    },
+    "폭풍 완등": {
+      "visual": "jug",
+      "id": "storm.hand.10"
+    },
+    "햇살 발1": {
+      "visual": "foot",
+      "id": "sunline.foot.01"
+    },
+    "햇살 발2": {
+      "visual": "foot",
+      "id": "sunline.foot.02"
+    },
+    "햇살 발3": {
+      "visual": "foot",
+      "id": "sunline.foot.03"
+    },
+    "햇살 발4": {
+      "visual": "foot",
+      "id": "sunline.foot.04"
+    },
+    "햇살 발5": {
+      "visual": "foot",
+      "id": "sunline.foot.05"
+    },
+    "햇살 발6": {
+      "visual": "foot",
+      "id": "sunline.foot.06"
+    },
+    "햇살 발7": {
+      "visual": "foot",
+      "id": "sunline.foot.07"
+    },
+    "햇살 발8": {
+      "visual": "foot",
+      "id": "sunline.foot.08"
+    },
+    "햇살 발9": {
+      "visual": "foot",
+      "id": "sunline.foot.09"
+    },
+    "햇살 발10": {
+      "visual": "foot",
+      "id": "sunline.foot.10"
+    },
+    "능선 발1": {
+      "visual": "foot",
+      "id": "ridgeline.foot.01"
+    },
+    "능선 발2": {
+      "visual": "foot",
+      "id": "ridgeline.foot.02"
+    },
+    "능선 발3": {
+      "visual": "foot",
+      "id": "ridgeline.foot.03"
+    },
+    "능선 발4": {
+      "visual": "foot",
+      "id": "ridgeline.foot.04"
+    },
+    "능선 발5": {
+      "visual": "foot",
+      "id": "ridgeline.foot.05"
+    },
+    "능선 발6": {
+      "visual": "foot",
+      "id": "ridgeline.foot.06"
+    },
+    "능선 발7": {
+      "visual": "foot",
+      "id": "ridgeline.foot.07"
+    },
+    "능선 발8": {
+      "visual": "foot",
+      "id": "ridgeline.foot.08"
+    },
+    "능선 발9": {
+      "visual": "foot",
+      "id": "ridgeline.foot.09"
+    },
+    "능선 발10": {
+      "visual": "foot",
+      "id": "ridgeline.foot.10"
+    },
+    "물길 발1": {
+      "visual": "foot",
+      "id": "riverline.foot.01"
+    },
+    "물길 발2": {
+      "visual": "foot",
+      "id": "riverline.foot.02"
+    },
+    "물길 발3": {
+      "visual": "foot",
+      "id": "riverline.foot.03"
+    },
+    "물길 발4": {
+      "visual": "foot",
+      "id": "riverline.foot.04"
+    },
+    "물길 발5": {
+      "visual": "foot",
+      "id": "riverline.foot.05"
+    },
+    "물길 발6": {
+      "visual": "foot",
+      "id": "riverline.foot.06"
+    },
+    "물길 발7": {
+      "visual": "foot",
+      "id": "riverline.foot.07"
+    },
+    "물길 발8": {
+      "visual": "foot",
+      "id": "riverline.foot.08"
+    },
+    "물길 발9": {
+      "visual": "foot",
+      "id": "riverline.foot.09"
+    },
+    "물길 발10": {
+      "visual": "foot",
+      "id": "riverline.foot.10"
+    },
+    "물길 발11": {
+      "visual": "foot",
+      "id": "riverline.foot.11"
+    },
+    "물길 발12": {
+      "visual": "foot",
+      "id": "riverline.foot.12"
+    },
+    "가로지르기 발1": {
+      "visual": "foot",
+      "id": "switchback.foot.01"
+    },
+    "가로지르기 발2": {
+      "visual": "foot",
+      "id": "switchback.foot.02"
+    },
+    "가로지르기 발3": {
+      "visual": "foot",
+      "id": "switchback.foot.03"
+    },
+    "가로지르기 발4": {
+      "visual": "foot",
+      "id": "switchback.foot.04"
+    },
+    "가로지르기 발5": {
+      "visual": "foot",
+      "id": "switchback.foot.05"
+    },
+    "가로지르기 발6": {
+      "visual": "foot",
+      "id": "switchback.foot.06"
+    },
+    "가로지르기 발7": {
+      "visual": "foot",
+      "id": "switchback.foot.07"
+    },
+    "가로지르기 발8": {
+      "visual": "foot",
+      "id": "switchback.foot.08"
+    },
+    "가로지르기 발9": {
+      "visual": "foot",
+      "id": "switchback.foot.09"
+    },
+    "가로지르기 발10": {
+      "visual": "foot",
+      "id": "switchback.foot.10"
+    },
+    "가로지르기 발11": {
+      "visual": "foot",
+      "id": "switchback.foot.11"
+    },
+    "폭풍 발1": {
+      "visual": "foot",
+      "id": "storm.foot.01"
+    },
+    "폭풍 발2": {
+      "visual": "foot",
+      "id": "storm.foot.02"
+    },
+    "폭풍 발3": {
+      "visual": "foot",
+      "id": "storm.foot.03"
+    },
+    "폭풍 발4": {
+      "visual": "foot",
+      "id": "storm.foot.04"
+    },
+    "폭풍 발5": {
+      "visual": "foot",
+      "id": "storm.foot.05"
+    },
+    "폭풍 발6": {
+      "visual": "foot",
+      "id": "storm.foot.06"
+    },
+    "폭풍 발7": {
+      "visual": "foot",
+      "id": "storm.foot.07"
+    },
+    "폭풍 발8": {
+      "visual": "foot",
+      "id": "storm.foot.08"
+    },
+    "폭풍 발9": {
+      "visual": "foot",
+      "id": "storm.foot.09"
+    },
+    "폭풍 발10": {
+      "visual": "foot",
+      "id": "storm.foot.10"
+    },
+    "폭풍 발11": {
+      "visual": "foot",
+      "id": "storm.foot.11"
+    },
+    "햇살 발11": {
+      "visual": "foot",
+      "id": "sunline.foot.11"
+    },
+    "햇살 발12": {
+      "visual": "foot",
+      "id": "sunline.foot.12"
+    },
+    "홀드 1": {
+      "visual": "mini"
+    },
+    "홀드 2": {
+      "visual": "crimp"
+    },
+    "홀드 3": {
+      "visual": "pinch"
+    },
+    "홀드 4": {
+      "visual": "foot"
+    },
+    "홀드 5": {
+      "visual": "mini"
+    },
+    "홀드 6": {
+      "visual": "crimp"
+    },
+    "홀드 7": {
+      "visual": "pinch"
+    },
+    "홀드 8": {
+      "visual": "mini"
+    },
+    "홀드 9": {
+      "visual": "crimp"
+    },
+    "홀드 10": {
+      "visual": "pinch"
+    },
+    "홀드 11": {
+      "visual": "foot"
+    }
+  },
+  "routes": [
+    {
+      "id": "sunline",
+      "name": "햇살",
+      "grade": "입문 · 슬랩에서 옆으로 체중 이동",
+      "color": "#EFB22D",
+      "face": "slab",
+      "u": -5.31,
+      "startY": 1.49,
+      "finishU": -3.58,
+      "top": 3.215
+    },
+    {
+      "id": "ridgeline",
+      "name": "능선",
+      "grade": "중급 · 반대쪽으로 돌아서 완등",
+      "color": "#497DEE",
+      "face": "slab",
+      "u": -3.35,
+      "startY": 1.53,
+      "finishU": -5.15,
+      "top": 3.225
+    },
+    {
+      "id": "riverline",
+      "name": "물길",
+      "grade": "입문 · 수직벽 대각선 이동",
+      "color": "#54C38A",
+      "face": "vertical",
+      "u": -1.36,
+      "startY": 1.52,
+      "finishU": 0.95,
+      "top": 3.41
+    },
+    {
+      "id": "switchback",
+      "name": "가로지르기",
+      "grade": "중급 · 핀치와 가로 돌파",
+      "color": "#F06848",
+      "face": "vertical",
+      "u": 1.24,
+      "startY": 1.5,
+      "finishU": -0.83,
+      "top": 3.24
+    },
+    {
+      "id": "storm",
+      "name": "폭풍",
+      "grade": "상급 · 리턴 벽의 좁은 엣지",
+      "color": "#B282E5",
+      "face": "steep",
+      "u": 1.07,
+      "startY": 1.56,
+      "finishU": 2.91,
+      "top": 3.44
+    }
+  ]
+}

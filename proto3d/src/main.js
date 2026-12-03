@@ -15,9 +15,11 @@ import { actInfo } from './clipact.js';
 import { makeDrillScene } from './drillscene.js';
 import GALLERY from 'gallery-data'; // 동작 보기용 자료(받은 동작 전부를 이 뼈대로 옮긴 값. 있을 때만)
 import { poseRaw } from './clipmotion.js';
+import { addArenaArt } from './arena_art.js';
+import { mountArenaMenu } from './arena_menu.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.17.25';
+export const VERSION = 'p3d-0.17.26';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -25,7 +27,7 @@ export const VERSION = 'p3d-0.17.25';
 //   고른 모드는 주소의 drill=모드 id — 카드를 고르면 그 주소로 다시 연다(새 출발점에서 시작. 벽·손목 자리를 도중에 바꾸지 않는다). 주소에 모드가 없으면 카드 화면(뒤에는 첫 모드의 벽이 멈춘 채 있다).
 //   여기서 P3D_WALL · P3D_PROFILE을 정하므로 아래는 전과 같은 길이다. (0.17.10의 왼쪽 아래 "훈련 설정" 상자 — GPT 시안 — 는 이 화면으로 바꿨다)
 const DRILL = (() => { const D = globalThis.P3D_DRILL; if (!D || !Array.isArray(D.modes) || !D.modes.length || !D.walls || !D.hands) return null; const id = new URLSearchParams(location.search).get('drill'), M = D.modes.find(m => m.id === id) || null, B = M || D.modes[0];
-  globalThis.P3D_WALL = D.walls[B.wall].data; globalThis.P3D_PROFILE = D.hands[B.hands].profile; const no = m => m.no || D.modes.indexOf(m) + 1; return { mode: M ? M.id : null, no: M ? no(M) : 0, noOf: no, title: M ? M.title : '', name: M ? `${no(M)}번 ${M.title}` : '', wall: B.wall, hands: B.hands, wallLabel: D.walls[B.wall].label, handsLabel: D.hands[B.hands].label, set: D }; })();
+  globalThis.P3D_WALL = D.walls[B.wall].data; globalThis.P3D_ARENA = D.walls[B.wall].art || null; globalThis.P3D_PROFILE = D.hands[B.hands].profile; const no = m => m.no || D.modes.indexOf(m) + 1; return { mode: M ? M.id : null, no: M ? no(M) : 0, noOf: no, title: M ? M.title : '', name: M ? `${no(M)}번 ${M.title}` : '', wall: B.wall, hands: B.hands, wallLabel: D.walls[B.wall].label, handsLabel: D.hands[B.hands].label, set: D }; })();
 const params = new URLSearchParams(globalThis.P3D_PROFILE || ''); for (const [k, v] of new URLSearchParams(location.search)) params.set(k, v);
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: params.has('test') });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = !params.has('noshadow');
@@ -41,8 +43,10 @@ const WNAME = params.get('world') || (params.has('test') || params.has('manual')
 const WALLDATA = globalThis.P3D_WALL && params.get('world') !== 'gym' ? globalThis.P3D_WALL : null;
 // 홀드 모양 시안(그림만 — 손 홀드 둥근 막대 · 발판 쐐기, GPT 시안): 열 때 한 번 정한다
 const HOLD_SHAPE = params.get('shape') === '1';
-const world = WNAME === 'corner' ? makeFixtureWorld() : WNAME === 'old' ? makeWorld() : WALLDATA ? makeGymData(WALLDATA) : makeGym(); buildWorldMeshes(world, scene, { shape: HOLD_SHAPE });
-if (world.gym) { Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 13, bottom: -3 }); sun.shadow.mapSize.set(2048, 2048); sun.position.set(2, 14, 8); scene.fog = new THREE.Fog('#cfd6dc', 40, 90); } // 클라이밍장은 12m 벽을 멀리서도 보게 안개를 멀리
+// p3d-0.17.26 능선 컵(GPT 벽 — 사용자 "앞으로 벽은 이걸로"): 벽 자료에 그림 자료(P3D_ARENA — GPT의 arena.style.json)가 함께 있으면 홀드를 깎은 모양으로 그리고 경기장(방·조명·이름표)을 더한다 — 그림만
+const world = WNAME === 'corner' ? makeFixtureWorld() : WNAME === 'old' ? makeWorld() : WALLDATA ? makeGymData(WALLDATA) : makeGym(), ARENA_ART = WALLDATA && world.arena && globalThis.P3D_ARENA ? globalThis.P3D_ARENA : null; buildWorldMeshes(world, scene, { shape: HOLD_SHAPE, arena: ARENA_ART });
+if (world.gym) { Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 13, bottom: -3 }); sun.shadow.mapSize.set(2048, 2048); sun.position.set(2, 14, 8); scene.fog = new THREE.Fog('#cfd6dc', 40, 90); }
+if (ARENA_ART) addArenaArt(THREE, scene, world, ARENA_ART); // 클라이밍장은 12m 벽을 멀리서도 보게 안개를 멀리
 const rig = buildCharacter(); scene.add(rig.root);
 const skel = new THREE.SkeletonHelper(rig.mesh); skel.visible = false; scene.add(skel);
 // 사람형 몸(p3d-0.10.0, 기본): 제어 뼈대(rig)는 계산에만 쓰고 숨긴다. 그릴 때마다 제어 뼈대의 확정된 자세를 새 몸에 옮긴다(human.js — 계산 상태를 바꾸지 않는다). 옛 몸: 주소에 ?body=old
@@ -216,9 +220,9 @@ function wallStart() { if (gal.on) galOpen(false);
   // p3d-0.15.3: 코스를 다 돈 다음 한 번은 누르기 시험 조각(혼자 선 대) 앞이다(코스 선택 없음 = 자유 등반)
   // p3d-0.15.7(임시 — 키의 뜻은 GPT·사용자 결정): 코스의 시작 자리에서 떠나 있으면(벽에 붙었거나 0.8m 넘게 떨어져 있으면) T는 **같은 코스의 시작 자리로** 돌아간다. 시작 자리에 서 있을 때만 다음 코스로 넘어간다.
   //   전에는 T가 늘 다음 코스였다 — 떨어진 뒤 같은 코스를 다시 하려면 T를 열한 번 눌러야 했다(실패하고 빠르게 다시 시도하는 길이 없었다). 0.15.6의 안내문에 "실패하면 바로 T"라고 잘못 적었다
-  if (world.gym && courseAway()) { const C = world.courses[courseI], n = C.frame.n; reset({ pos: C.startPos, yaw: C.startYaw }); cam.yaw = Math.atan2(n[0], n[2]) + 0.25; cam.pitch = 0.12; cam.dist = cam.eff = 3.6; cam.follow = null; cam.dirEff = null; cam.target.set(C.startPos[0], 1.3, C.startPos[2]); courseSelect(gym, C, sim.tick); return; }
+  if (world.gym && courseAway()) { const C = world.courses[courseI], n = C.frame.n; reset({ pos: C.startPos, yaw: C.startYaw }); cam.yaw = Math.atan2(n[0], n[2]) + (C.arenaCameraYaw ?? 0.25); cam.pitch = 0.12; cam.dist = cam.eff = 3.6; cam.follow = null; cam.dirEff = null; cam.target.set(C.startPos[0], 1.3, C.startPos[2]); courseSelect(gym, C, sim.tick); return; }
   if (world.gym) { courseI = (courseI + 1) % (world.courses.length + (world.pressPiece ? 1 : 0)); if (courseI === world.courses.length) { const P = world.pressPiece; reset({ pos: P.startPos, yaw: P.startYaw }); cam.yaw = 0.25; cam.pitch = 0.12; cam.dist = cam.eff = 3.6; cam.follow = null; cam.dirEff = null; cam.target.set(P.startPos[0], 1.3, P.startPos[2]); courseSelect(gym, null, sim.tick); return; }
-    const C = world.courses[courseI], n = C.frame.n; reset({ pos: C.startPos, yaw: C.startYaw }); cam.yaw = Math.atan2(n[0], n[2]) + 0.25; cam.pitch = 0.12; cam.dist = cam.eff = 3.6; cam.follow = null; cam.dirEff = null; cam.target.set(C.startPos[0], 1.3, C.startPos[2]); courseSelect(gym, C, sim.tick); return; }
+    const C = world.courses[courseI], n = C.frame.n; reset({ pos: C.startPos, yaw: C.startYaw }); cam.yaw = Math.atan2(n[0], n[2]) + (C.arenaCameraYaw ?? 0.25); cam.pitch = 0.12; cam.dist = cam.eff = 3.6; cam.follow = null; cam.dirEff = null; cam.target.set(C.startPos[0], 1.3, C.startPos[2]); courseSelect(gym, C, sim.tick); return; }
   reset({ pos: world.fixture ? [-0.45, 0, -2.58] : [-0.9, 0, -2.58], yaw: Math.PI }); cam.yaw = 0.25; cam.pitch = 0.12; cam.dist = cam.eff = 3.6; cam.follow = null; cam.dirEff = null; cam.target.set(-0.9, 1.3, -2.58); }
 // 누르는 동안 뻗던 손을 거둔다(B2): 시점 보기 전환·손 조작 방식 바꾸기·창이 가려지거나 포커스를 잃음. 새로 잡지 않고 다른 접촉은 그대로 둔다
 // p3d-0.8.3(GPT P1-A): 아직 읽지 않은 누름도 버린다. 단추를 누른 뒤 첫 화면 프레임이 오기 전에 마우스가 화면을 벗어나면, 취소할 때는 아직 뻗기(aim.held)가 없어 아무것도 하지 않고
@@ -287,6 +291,9 @@ function updateCamera(dt) {
 // 클라이밍장의 코스 상태(화면·기록만 — 물리는 모른다). p3d-0.15.1: 선택한 코스 / 잡고 있는 홀드 / 시도 / 기록을 나눴다(course.js. GPT의 0.15.0 검토: 잡은 홀드의 색이 곧 코스여서
 //   다른 색을 잡으면 코스 이름이 바뀌고 앞 코스의 "완등!"이 남았다). 문구는 임시(GPT에 디자인 요청)
 const gym = makeCourseState(world.courses || []);
+// p3d-0.17.26 능선 컵의 코스 고르기(왼쪽 아래 — GPT 시안): 고르면 그 코스의 시작 자리로(T와 같은 길). 카드 화면 뒤에서는 띄우지 않는다
+if (ARENA_ART && (!DRILL || DRILL.mode)) mountArenaMenu(ARENA_ART, id => { const k = (world.courses || []).findIndex(c => c.id === id); if (k < 0) return false; if (gal.on) galOpen(false); courseI = k; const C = world.courses[k], n = C.frame.n;
+  reset({ pos: C.startPos, yaw: C.startYaw }); cam.yaw = Math.atan2(n[0], n[2]) + (C.arenaCameraYaw ?? 0.25); cam.pitch = 0.12; cam.dist = cam.eff = 3.6; cam.follow = null; cam.dirEff = null; cam.target.set(C.startPos[0], 1.3, C.startPos[2]); courseSelect(gym, C, sim.tick); return true; });
 function gymStep(dt) { if (!world.gym) return; const K = sim.climb; courseStep(gym, { tick: sim.tick, on: K.on, onGround: !!body.onGround, pos: [body.pos.x, body.pos.y, body.pos.z], hands: K.hands.map(h => ({ st: h.st, box: h.st === 'hold' && h.edge ? h.edge.box : null })) }, dt); }
 // 코스 줄(p3d-0.15.2, GPT의 0.15.1 재검토 — 임시): 위에는 "자유 등반 · 코스 · 시도"만 짧게. 기록은 완등한 뒤에만, 손 홀드 색 준수(손만 검사하는 실험 규칙)는 진단(I)에서만 보인다
 const gymLine = () => { if (!world.gym) return ''; const v = courseView(gym), C = v.course, T = v.try, R = v.rec, sec = x => `${x.toFixed(1)}초`;

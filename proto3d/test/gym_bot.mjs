@@ -7,7 +7,7 @@
 import { prov, provLine, provOptLine } from './provenance.mjs';
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href);
-const { makeCourseState, courseSelect, courseStep, courseView } = await imp('course.js');
+const { makeCourseState, courseSelect, courseStep, courseView } = await imp('course.js'), { arenaGripPoint, arenaSupport } = await imp('arena.js');
 const { buildCharacter } = await imp('rig.js'), { makeGym: makeGym0, makeGymData, rayHit } = await imp('world.js'), { makeSim } = await imp('sim.js'), { limbState, aimGrip, aimFoot, probeHand, probeFoot, optEffect } = await imp('climb.js'), THREE = await import('three');
 const E = process.env, CLIPS = E.MODE === 'clip' ? JSON.parse(fs.readFileSync(path.join(HERE, '../assets_local/clips.json'), 'utf8')) : null, rig = buildCharacter();
 // FNOISE=n(발만 따로 흔드는 크기 — 손은 NOISE 그대로. 발 옵션 없이 "발이 발판을 디딘 상태"를 만들어 견줄 때) · LIP=1(완등 뒤 벽 윗모서리로 두 손 → W로 올라서기 — 받은 동작 방식은 TOPCLIP=1과 동작 자료가 있어야 한다) · HANGAT=n(손 홀드 n번을 잡은 뒤 두 발을 떼고 매달렸다가 발을 다시 디딘다 — 기운 면의 재디딤)
@@ -34,8 +34,10 @@ function climbCourse(courseId, seed) {
   const CG = makeCourseState(world.courses); courseSelect(CG, C, 0);
   let look = null, inp = {}, fell = false, onWall = false, topT = 0, after = false; // after = 완등 뒤의 단계(윗모서리)에서는 완등 판정으로 멈추지 않는다
   const say = s => { log.push(`${f2(sim.tick / 120)} ${s}`); if (TRACE) console.log(`  ${f2(sim.tick / 120)} ${s}${E.TRACE === '2' ? ` · 몸 ${sim.body.pos.toArray().map(f2).join(',')}` : ''}`); };
+  // p3d-0.17.26: 능선 컵 코스는 그 코스의 카메라 돌림(course.arenaCameraYaw — GPT 자료의 카메라_옆, main.js와 같음). 그 밖은 전과 같은 0.88 · 3.46
+  const CAMT = C.arenaCameraYaw === undefined ? 0.88 : 3.567 * Math.sin(C.arenaCameraYaw), CAMN = C.arenaCameraYaw === undefined ? 3.46 : 3.567 * Math.cos(C.arenaCameraYaw);
   // 카메라: 등 뒤 3.6m·0.25rad 비스듬히(main.js의 T). 화면처럼 벽·기둥에 막히면 그 앞까지 당긴다(옆면 코스는 비스듬한 쪽이 옆 벽 속이었다)
-  const cam = () => { const tg = sim.body.pos.clone().add(V3(0, 1.3, 0)), c = tg.clone().addScaledVector(t, 0.88).addScaledVector(n, 3.46).add(V3(0, 0.43, 0)), k = rayHit(world, tg, c, true); return k < 1 ? tg.lerp(c, Math.max(0.2, k - 0.05)) : c; };
+  const cam = () => { const tg = sim.body.pos.clone().add(V3(0, 1.3, 0)), c = tg.clone().addScaledVector(t, CAMT).addScaledVector(n, CAMN).add(V3(0, 0.43, 0)), k = rayHit(world, tg, c, true); return k < 1 ? tg.lerp(c, Math.max(0.2, k - 0.05)) : c; };
   // 화면에서 겨누기: q(세계 자리)를 옆(t)·위로 흔들어 시선을 쏘고 처음 닿은 곳(쉬운 조작이면 조준 맞춤). 겨눈 곳(look)은 맞추기 전의 닿은 점
   const aimAt = (q, hand, fi = 0) => { const NZ = !hand && E.FNOISE !== undefined ? +E.FNOISE : NOISE, nx = (rnd() * 2 - 1) * NZ, ny = (rnd() * 2 - 1) * NZ, c0 = cam(), q2 = q.clone().addScaledVector(t, nx).add(V3(0, ny, 0)), d = q2.clone().sub(c0).normalize(), far = c0.clone().addScaledVector(d, 40), k = rayHit(world, c0, far), hit = k < 1 ? c0.clone().lerp(far, k) : null;
     if (hit) look = hit.toArray(); const g = hand && EASY && hit ? aimGrip(world, c0, d, hit, sim.climb.hands.filter(h => h.st === 'hold').map(h => h.grip)) : null;
@@ -53,8 +55,10 @@ function climbCourse(courseId, seed) {
     return ''; };
   const L = () => limbState(sim.climb), held = () => L().hands.map(h => (h.st === 'hold' ? h.box : ''));
   // 홀드의 앞 모서리 가운데(홀드 상자에서 면이 보는 쪽으로 가장 나온 자리, 윗면 높이). 기운 면에서는 홀드마다 깊이가 다르다
-  const frontPt = h => { const c = h.min.clone().add(h.max).multiplyScalar(0.5), half = Math.abs(n.x) * (h.max.x - h.min.x) / 2 + Math.abs(n.z) * (h.max.z - h.min.z) / 2; return c.addScaledVector(n, half).setY(h.max.y); };
-  const footPt = (f, du = 0) => { const c = f.min.clone().add(f.max).multiplyScalar(0.5); return c.clone().addScaledVector(t, du).setY(f.max.y); };
+  // p3d-0.17.26: 돌린 홀드(능선 컵)는 감싸는 상자의 윗면이 아니라 돌린 모서리의 가운데 · 돌린 발판은 돌린 윗면의 가운데를 겨눈다(감싸는 상자의 윗면은 홀드보다 최대 7cm 위다 — 봇이 서툰 것)
+  const frontPt = h => h.arenaRotation ? arenaGripPoint(h, 0) : frontPt0(h), footPt = (f, du = 0) => f.arenaRotation && f.arenaRotation.v.y >= 0.66 && !du ? arenaSupport(f, f.arenaRotation.origin.clone().addScaledVector(f.arenaRotation.normal, f.arenaRotation.half.z * 0.5), Infinity).p : footPt0(f, du);
+  const frontPt0 = h => { const c = h.min.clone().add(h.max).multiplyScalar(0.5), half = Math.abs(n.x) * (h.max.x - h.min.x) / 2 + Math.abs(n.z) * (h.max.z - h.min.z) / 2; return c.addScaledVector(n, half).setY(h.max.y); };
+  const footPt0 = (f, du = 0) => { const c = f.min.clone().add(f.max).multiplyScalar(0.5); return c.clone().addScaledVector(t, du).setY(f.max.y); };
   // 손 하나를 홀드로: 미리보기가 안 되면 발 올리기 → W → 그래도 안 되면 보낸다. 돌려주는 값 = 'ok' | 'top' | 'fell' | 까닭
   const sendHand = (i, h, du, jump) => { let q = frontPt(h).addScaledVector(t, du);
     for (let attempt = 0; attempt < 3; attempt++) {

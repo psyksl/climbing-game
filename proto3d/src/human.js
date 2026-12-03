@@ -9,6 +9,7 @@ import DATA from './human_data.json' with { type: 'json' };
 import { DIM } from './rig.js';
 import { makeHandFit, EDGE_D } from './handfit.js';
 import { palmHandDir, CL } from './climb.js';
+import { arenaPosePenetration, arenaPoseDistance } from './arena.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const UP = V(0, 1, 0), FWD = V(0, 0, 1);
@@ -259,7 +260,7 @@ export function makeRetarget(ctrl, H) {
           for (const rr of [0, 0.15, 0.3, 0.45, 0.6]) for (let a = 0; a <= 110; a += 5) { const r = a * Math.PI / 180; setF(f, r, r * rr, r * rr * 0.6); let pen = 0;
             const J = [`${f}_01_${h}`, `${f}_02_${h}`, `${f}_03_${h}`, `${f}_04_leaf_${h}`].map(nm => wp(H.bones[nm])), pts = [J[1], J[2], J[3], J[0].clone().lerp(J[1], 0.5), J[1].clone().lerp(J[2], 0.5), J[2].clone().lerp(J[3], 0.5)];
             for (const p of pts) for (const bx of near) pen = Math.max(pen, inBox(p, bx, FINGER_RH));
-            const pad = wp(H.bones[`${f}_03_${h}`]).lerp(wp(H.bones[`${f}_04_leaf_${h}`]), 0.5), gap = Math.sqrt(Math.max(box.min.x - pad.x, 0, pad.x - box.max.x) ** 2 + Math.max(box.min.y - pad.y, 0, pad.y - box.max.y) ** 2 + Math.max(box.min.z - pad.z, 0, pad.z - box.max.z) ** 2) - FINGER_RH;
+            const pad = wp(H.bones[`${f}_03_${h}`]).lerp(wp(H.bones[`${f}_04_leaf_${h}`]), 0.5), gap = (box.arenaRotation ? arenaPoseDistance(box, pad) : Math.sqrt(Math.max(box.min.x - pad.x, 0, pad.x - box.max.x) ** 2 + Math.max(box.min.y - pad.y, 0, pad.y - box.max.y) ** 2 + Math.max(box.min.z - pad.z, 0, pad.z - box.max.z) ** 2)) - FINGER_RH;
             const sc = pen * 4000 + Math.abs(gap - 0.003) * 1000 + Math.abs(rr - 0.3) * 2; if (!best || sc < best.sc) best = { a, rr, sc }; (cand || (cand = [])).push([a, rr, sc]); }
           // p3d-0.11.7(⑪): 격자의 가장 좋은 칸 하나가 아니라 가장 좋은 칸 둘레(값 차이 FING_T 안)의 무게 평균 — 손이 조금씩 움직일 때 가장 좋은 칸이 이웃 칸과 번갈아 바뀌어 손가락이 떨었다(h3 5.4초, 0.1초에 오간 길 83°). OLDFINGSM = 전처럼
           if (!globalThis.OLDFINGSM && !globalThis.NOFINGSOFT && cand) { let wS = 0, aS = 0, rS = 0; for (const [a, rr, sc] of cand) { const w = Math.exp(-(sc - best.sc) / FING_T); wS += w; aS += w * a; rS += w * rr; } best = { a: aS / wS, rr: rS / wS, sc: best.sc }; }
@@ -335,7 +336,8 @@ export function makeRetarget(ctrl, H) {
   return { apply, info: tmp };
 }
 // 점이 상자(r만큼 부풀림) 안에 든 깊이(가장 얕은 면까지). 밖이면 0
-function inBox(p, b, r) { const d = Math.min(p.x - (b.min.x - r), b.max.x + r - p.x, p.y - (b.min.y - r), b.max.y + r - p.y, p.z - (b.min.z - r), b.max.z + r - p.z); return Math.max(0, d); }
+// p3d-0.17.26: 돌린 홀드(arena.js)는 돌린 틀 안에서
+function inBox(p, b, r) { if (b.arenaRotation) return arenaPosePenetration(b, p, r); const d = Math.min(p.x - (b.min.x - r), b.max.x + r - p.x, p.y - (b.min.y - r), b.max.y + r - p.y, p.z - (b.min.z - r), b.max.z + r - p.z); return Math.max(0, d); }
 // 회전 q(지역)를 축 a 둘레의 비틀림 각으로(스윙-트위스트 분해)
 function twistAbout(q, a) { const n = a.clone().normalize(), p = V(q.x, q.y, q.z).dot(n), t = new THREE.Quaternion(n.x * p, n.y * p, n.z * p, q.w); if (t.lengthSq() < 1e-12) return 0; t.normalize(); let ang = 2 * Math.acos(THREE.MathUtils.clamp(t.w, -1, 1)); if (V(t.x, t.y, t.z).dot(n) < 0) ang = -ang; if (ang > Math.PI) ang -= 2 * Math.PI; if (ang < -Math.PI) ang += 2 * Math.PI; return ang; }
 // 새 몸의 손바닥 자리(제어 뼈대의 CL.PALM과 같은 거리를 손가락 쪽으로)와 발볼·발끝 — 접촉 오차를 잴 때

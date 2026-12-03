@@ -1,6 +1,8 @@
 // 검증용 지형(옛 작은 벽. p3d-0.14.0부터 화면에서는 쓰지 않는다 — 회귀 시험의 기준 장면): 축에 나란한 상자들(정식 스테이지의 미술과 분리). 위를 향한 면 = 올라설 수 있는 면, 옆면 = 막힘.
 // W1(기본 이동)용 바닥·낮은 단·계단과, W2(작은 벽 등반)용 벽·턱·모서리·낮은 발판을 함께 둔다(W2 접촉은 다음 판).
 import * as THREE from 'three';
+import { applyArenaContacts, isArenaData, arenaRay } from './arena.js';
+import { makeArenaHold } from './arena_art.js';
 
 export function makeWorld() {
   const B = (name, min, max, kind = 'block') => ({ name, min: new THREE.Vector3(...min), max: new THREE.Vector3(...max), kind });
@@ -147,11 +149,14 @@ export function makeGymData(D) { const deg = Math.PI / 180;
   const faces = Object.fromEntries(Object.entries(D.면).map(([k, f]) => [k, { o: f.원점, t: f.오른쪽, n: f.바깥, u: f.가로범위, h: f.높이, ...(f.기울기_도 ? { tilt: f.기울기_도, step: f.조각높이 || 0.15 } : {}) }]));
   const courses = (D.코스 || []).map(C => ({ id: C.id, name: C.이름, grade: C.난이도 || '', color: C.색, face: C.면, at: C.기준가로 || 0, hands: C.손홀드.map(h => [h.가로, h.윗면높이, h.폭, h.역할 || 'hand', h.방법, h.깊이, h.두께]), feet: (C.발판 || []).map(f => [f.가로, f.윗면높이, f.폭]) }));
   const press = (D.따로선것 || []).find(q => q.조각 === 'press' && (q.종류 || 'block') === 'block');
-  return makeGym({ faces, courses, walls: D.벽.map(w => ({ name: w.이름, min: w.최소, max: w.최대 })), volumes: (D.볼륨 || []).map(v => [v.면, v.가로, v.아래높이, v.폭, v.높이, v.깊이, v.색]),
+  const W = makeGym({ faces, courses, walls: D.벽.map(w => ({ name: w.이름, min: w.최소, max: w.최대 })), volumes: (D.볼륨 || []).map(v => [v.면, v.가로, v.아래높이, v.폭, v.높이, v.깊이, v.색]),
     freeHolds: (D.코스밖홀드 || []).map(h => ({ f: h.면, u: h.가로, y: h.윗면높이, w: h.폭, th: h.두께 || 0.07, d: h.깊이 || 0.06, color: h.색 })),
     pieces: (D.따로선것 || []).map(q => ({ name: q.이름, kind: q.종류 || 'block', min: q.최소, max: q.최대, color: q.색, colorTop: q.윗면색, edgeTop: q.모서리색, piece: q.조각, face: q.바깥 })),
     spawn: D.시작자리 ? { pos: D.시작자리.자리, yaw: (D.시작자리.방향_도 ?? 180) * deg } : null, pressStart: press ? { startPos: [(press.최소[0] + press.최대[0]) / 2, 0, press.최대[2] + 0.42], startYaw: Math.PI } : null,
     paint: (D.칠 || []).map(q => ({ face: q.면, pts: q.꼭짓점, color: q.색 })), mats: (D.매트 || []).map(q => ({ min: q.최소, max: q.최대, color: q.색 || '#2c3e63', y: q.높이 })) });
+  // p3d-0.17.26 능선 컵(GPT 벽): 홀드 형태·돌림·발판 치수가 있는 자료면 그것을 상자에 얹는다(arena.js — 다른 벽 자료는 그대로). OLDARENA = 얹지 않음
+  if (isArenaData(D) && !globalThis.OLDARENA) { applyArenaContacts(W, D, surfOff); W.arena = true; }
+  return W;
 }
 
 
@@ -233,7 +238,10 @@ function holdShape(b, mats) { const n = b.face, t = new THREE.Vector3(n.z, 0, -n
 
 export function buildWorldMeshes(world, scene, opt = {}) {
   const col = world.gym ? { floor: '#8d8a84', block: '#b9b2a2', wall: '#d8d2c4', ledge: '#c98a4a', foothold: '#c9a04a' } : { floor: '#9aa28f', block: '#b9b2a2', wall: '#a39a8a', ledge: '#c98a4a', foothold: '#c9a04a' };
+  // p3d-0.17.26: 능선 컵(opt.arena = 그림 자료 — GPT의 arena.style.json)은 홀드·발판·볼륨을 GPT의 깎은 모양으로(같은 원점·같은 돌림 — 그림만). 방·조명·이름표는 main.js가 addArenaArt로
+  const arenaMats = opt.arena ? new Map() : null;
   for (const b of world.boxes) { if (b.hidden) continue;
+    if (opt.arena) { const h = makeArenaHold(THREE, b, opt.arena, arenaMats); if (h) { scene.add(h); continue; } }
     const s = new THREE.Vector3().subVectors(b.max, b.min), c = new THREE.Vector3().addVectors(b.max, b.min).multiplyScalar(0.5);
     // colorTop = 윗면만 다른 색(면 재질 여섯 가운데 +y), edgeTop = 윗면 둘레의 선 — 둘 다 그림만 한다(상자의 치수·충돌은 그대로)
     const mat = color => new THREE.MeshStandardMaterial({ color, roughness: b.course ? 0.7 : 0.95 }), side = mat(b.color || col[b.kind] || '#bbb'), m = new THREE.Mesh(new THREE.BoxGeometry(s.x, s.y, s.z), b.colorTop ? [side, side, mat(b.colorTop), side, side, side] : side);
@@ -262,7 +270,7 @@ export function buildWorldMeshes(world, scene, opt = {}) {
     // 칠(면 위 4mm): 면의 기울기를 따라
     const tri = (pts, color) => { const g = new THREE.BufferGeometry(), A = []; for (let k = 1; k + 1 < pts.length; k++) for (const [u, y] of [pts[0], pts[k], pts[k + 1]]) { const q = P(u, y, dOf(y) + 0.004); A.push(q.x, q.y, q.z); } g.setAttribute('position', new THREE.Float32BufferAttribute(A, 3)); g.computeVertexNormals(); scene.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color, roughness: 1, side: THREE.DoubleSide }))); };
     for (const q of PAINT) if (FS[q.face] === F) tri(q.pts, q.color); }
-  if (typeof document === 'undefined') return;
+  if (typeof document === 'undefined' || opt.arena) return;
   const tape = (h, color, below) => { const n = h.face || V3(0, 0, 1), c = h.min.clone().add(h.max).multiplyScalar(0.5), back = c.clone().addScaledVector(n, -((n.x ? h.max.x - h.min.x : h.max.z - h.min.z) / 2 - 0.003));
     const m = new THREE.Mesh(new THREE.PlaneGeometry(0.10, 0.10), new THREE.MeshStandardMaterial({ color, roughness: 1 })); m.position.copy(back).setY(h.min.y - below); m.lookAt(m.position.clone().add(n)); scene.add(m); };
   const tag = (C, h) => { const cv = document.createElement('canvas'); cv.width = 256; cv.height = 80; const g = cv.getContext('2d'); g.fillStyle = C.color; g.fillRect(0, 0, 256, 80); g.fillStyle = ['#e8c21e', '#f4f2ea', '#45b8e0', '#ee7d21', '#e36fa8'].includes(C.color) ? '#222' : '#fff';
@@ -283,6 +291,8 @@ export function rayHit(world, a, b, skipFloor = false) {
       let u = (bx.min[ax] - a[ax]) / d[ax], v = (bx.max[ax] - a[ax]) / d[ax]; if (u > v) [u, v] = [v, u];
       t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) { ok = false; break; }
     }
+    // p3d-0.17.26: 돌린 홀드(arena.js)는 감싸는 상자에 닿았으면 돌린 틀 안에서 다시 잰다
+    if (ok && bx.arenaRotation && t0 < best) t0 = arenaRay(bx, a, d);
     if (ok && t0 > 0 && t0 < best) best = t0;
   }
   return best;

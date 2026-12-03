@@ -8,15 +8,16 @@
 //   가장 좋은 칸 둘레의 무게 평균을 쓴다(격자 칸이 번갈아 바뀌어 손가락이 떨지 않게 — p3d-0.11.7과 같은 방법). 격자의 손 틀 자리는 처음에 한 번 만들어 둔다.
 import * as THREE from 'three';
 import { buildHand, POSES, fullAngles, mixAngles, LONG, THUMB } from './handpose.js';
+import { arenaPosePenetration, arenaPoseDistance } from './arena.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const FING = ['index', 'middle', 'ring', 'pinky'];
 const _m1 = new THREE.Matrix4(), _m2 = new THREE.Matrix4();
 function basis(a, s, m) { const x = a.clone().normalize(), y = s.clone().addScaledVector(x, -s.dot(x)).normalize(), z = x.clone().cross(y); return m.makeBasis(x, y, z); }
 function alignQ(aL, sL, aW, sW) { basis(aW, sW, _m1); basis(aL, sL, _m2); return new THREE.Quaternion().setFromRotationMatrix(_m1.multiply(_m2.transpose())); }
-// 점이 상자(r만큼 부풀림) 안에 든 깊이 · 점과 상자 겉의 거리
-const inBox = (p, b, r) => Math.max(0, Math.min(p.x - (b.min.x - r), b.max.x + r - p.x, p.y - (b.min.y - r), b.max.y + r - p.y, p.z - (b.min.z - r), b.max.z + r - p.z));
-const boxGap = (p, b) => Math.hypot(Math.max(b.min.x - p.x, 0, p.x - b.max.x), Math.max(b.min.y - p.y, 0, p.y - b.max.y), Math.max(b.min.z - p.z, 0, p.z - b.max.z));
+// 점이 상자(r만큼 부풀림) 안에 든 깊이 · 점과 상자 겉의 거리(p3d-0.17.26: 돌린 홀드는 돌린 틀 안에서 — arena.js)
+const inBox = (p, b, r) => b.arenaRotation ? arenaPosePenetration(b, p, r) : Math.max(0, Math.min(p.x - (b.min.x - r), b.max.x + r - p.x, p.y - (b.min.y - r), b.max.y + r - p.y, p.z - (b.min.z - r), b.max.z + r - p.z));
+const boxGap = (p, b) => b.arenaRotation ? arenaPoseDistance(b, p) : Math.hypot(Math.max(b.min.x - p.x, 0, p.x - b.max.x), Math.max(b.min.y - p.y, 0, p.y - b.max.y), Math.max(b.min.z - p.z, 0, p.z - b.max.z));
 const sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
 
 // IWER 손 틀(relaxed 뼈대 — 손바닥뼈는 자세마다 같다)
