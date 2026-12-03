@@ -853,8 +853,8 @@ function legCheck(S, i, hj, ank, tol = CL.HIP_TOL) {
 //   조건은 놓침 판정(아래 held 고리)과 같다 — 팔이 85% 넘게 펴져(잡은 뒤 몸이 조금만 흔들려도 팽팽해져 하중을 받는다. 93%로 두었을 때는 92%로 잡은 손이 곧 팽팽해져 놓쳤다) 당기는 방향이 턱이 버티는 범위(GRIP_ANG) 밖이고, 하중을 받는 발이 없다(발이 받치면 그 손의 하중이 작아 미끄러지지 않는다)
 // 몸 아래(수평 자리)에서 가장 높은 지형 윗면의 높이(없으면 0)
 function groundBelow(world, p) { let y = 0; for (const x of world.boxes) if (p.x > x.min.x && p.x < x.max.x && p.z > x.min.z && p.z < x.max.z && x.max.y <= p.y + 0.05) y = Math.max(y, x.max.y); return y; }
-// p3d-0.17.26 당기는 방향을 잴 축: 돌린 홀드(능선 컵)는 돌린 모서리의 위쪽(edge.up), 그 밖은 세로축(OLDARENACONE = 늘 세로축). 돌려주는 값 = { down, side } — side는 벽에서 나오는 몫과 모서리를 따라가는 몫의 합
-function pullCone(pull, n, edge) { const up = edge && edge.up && !globalThis.OLDARENACONE ? edge.up : null, out = Math.max(0, pull.dot(n));
+// p3d-0.17.26 당기는 방향을 잴 축: 기본은 세로축 · 비교 옵션 ARENACONE을 켜면 돌린 홀드(능선 컵)는 돌린 모서리의 위쪽(edge.up). 돌려주는 값 = { down, side } — side는 벽에서 나오는 몫과 모서리를 따라가는 몫의 합
+function pullCone(pull, n, edge) { const up = edge && edge.up && globalThis.ARENACONE ? edge.up : null, out = Math.max(0, pull.dot(n));
   if (!up) return { down: -pull.y, side: Math.hypot(out, pull.clone().addScaledVector(n, -pull.dot(n)).setY(0).length()) };
   return { down: -pull.dot(up), side: Math.hypot(out, pull.clone().addScaledVector(n, -pull.dot(n)).addScaledVector(up, -pull.dot(up)).length()) }; }
 function sidePull(S, i, sh, goal, n, edge) { const K = S.climb; if (!K.on || globalThis.OLDSIDEPULL || !K.hands.some((o, j) => j !== i && o.st === 'hold') || S.body.vel.length() > 0.6 || sh.distanceTo(goal) < 0.85 * CL.ARM || K.feet.some(f => f.st === 'plant' && (f.load || 0) > 0.15)) return '';
@@ -2662,9 +2662,9 @@ export function stepClimb(S, inp, dt) {
   K.accS.lerp(b.vel.clone().sub(v0).multiplyScalar(1 / dt).clampLength(0, 25), 1 - Math.exp(-30 * dt));
   // 손: 당겨지는 방향이 턱이 버티는 범위를 벗어나거나 충격이 크면 미끄러진다
   for (const h of held) {
-    // p3d-0.17.26 돌린 홀드(능선 컵 — 사용자 결정 ⑤ "힘 방향을 함께 돌린다"): 버티는 범위를 세로축이 아니라 돌린 모서리의 위쪽(edge.up)을 축으로 잰다. 17° 돌린 햇살 3을 잡은 손이 몸이 그 기운 쪽 아래에 있는데도
-    //   "당기는 방향이 턱에서 벗어남"으로 풀렸다(감싸는 상자 끔에서는 버팀). OLDARENACONE = 늘 세로축
-    const upC = h.edge && h.edge.up && !globalThis.OLDARENACONE ? h.edge.up : null;
+    // p3d-0.17.26 비교 옵션 ARENACONE(기본 끔 — 사용자 결정 ⑤ "힘 방향을 함께 돌린다"의 힘 방향 몫): 버티는 범위를 돌린 모서리의 위쪽(edge.up)을 축으로 잰다.
+    //   켜면 능선 컵 봇(±8cm · 5코스 × 씨앗 5) 완등 7 → 0/25 · 미끄러짐 10 → 27(잃음 7 · 얻음 0) — 봇이 몸을 옆으로 옮겨 맞추지 않는다. 몸 자리를 함께 다루기 전에는 기본으로 두지 않는다
+    const upC = h.edge && h.edge.up && globalThis.ARENACONE ? h.edge.up : null;
     const pull = K.T.sh[h.i].clone().sub(pullAt(h)).normalize(), { down, side } = pullCone(pull, h.n, h.edge);
     // 잡기 보정(p3d-0.11.4): 막 잡은 손(NEW_T 안)은 몸이 그 손 아래로 흔들려 오는 동안 당기는 방향의 한계를 ASSIST_GRIP_ANG까지 넓힌다(다른 손을 놓고 흔들려 오는 첫 0.3~0.5초에 각이 커서 곧바로 놓쳤다)
     const gAng = assistOn(S) && K.tick - (h.grabTick ?? -1e9) < CL.NEW_T / dt ? CL.ASSIST_GRIP_ANG : CL.GRIP_ANG;
