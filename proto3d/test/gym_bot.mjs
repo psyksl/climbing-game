@@ -22,7 +22,7 @@ const ladder = (s, k) => { const hands = [[-0.18, 1.50, 0.32, 'start'], [0.18, 1
 const WALLD = E.WALL ? JSON.parse(fs.readFileSync(E.WALL, 'utf8')) : null, makeGym = o => (WALLD ? makeGymData(WALLD) : makeGym0(o));
 const GYMOPT = LAD ? { courses: LAD.map(ladder) } : E.FILLER ? { filler: +E.FILLER } : {};
 const mulberry = a => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-console.log(provLine(prov()), `· 쉬운 조작 ${EASY ? '켬' : '끔'} · 누르기 ${E.PRESS === '1' ? '켬' : '끔'} · 자동 몸 맞추기 ${E.AUTOBODY !== '0' ? '켬' : '끔'} · 보조가 잡은 손을 놓지 않음 ${E.KEEP === '1' ? '켬' : '끔'} · 흔들기 ${NOISE * 100}cm${E.WBUD ? ' · W 길이 ' + E.WBUD : ''}${E.JIT ? ' · 시작 자리 옮김 ' + E.JIT + 'm' : ''}${E.PICK === '1' ? ' · 손 명령 = 손 조작 2의 떼어 보내기' : ''}`);
+console.log(provLine(prov()), `· 쉬운 조작 ${EASY ? '켬' : '끔'} · 누르기 ${E.PRESS === '1' ? '켬' : '끔'} · 자동 몸 맞추기 ${E.AUTOBODY !== '0' ? '켬' : '끔'} · 보조가 잡은 손을 놓지 않음 ${E.KEEP === '1' ? '켬' : '끔'} · 흔들기 ${NOISE * 100}cm${E.WBUD ? ' · W 길이 ' + E.WBUD : ''}${E.JIT ? ' · 시작 자리 옮김 ' + E.JIT + 'm' : ''}${E.PICK === '1' ? ' · 손 명령 = 손 조작 2의 떼어 보내기' : ''}${E.STEPMAX ? ` · 한 걸음 ${E.STEPMAX}m · 옆 ${E.STEPLAT || 0.5}m` : ''}`);
 
 function climbCourse(courseId, seed) {
   const world = makeGym(LAD ? { courses: GYMOPT.courses.filter(c => c.id === courseId), free: false } : { ...GYMOPT, free: E.FREE !== '0' }), C = world.courses.find(c => c.id === courseId), sim = makeSim(rig, world, CLIPS, ACTS), rnd = mulberry(seed * 7919 + courseId.length);
@@ -92,9 +92,14 @@ function climbCourse(courseId, seed) {
   const footCount = (i, f, before) => { const x = L().feet[i], FS = res.footStat || (res.footStat = { 보냄: 0, 겨눈발판: 0, 다른발판: 0, 벽면: 0, 손홀드: 0, 그밖: 0, 못디딤: 0, 못디딤_있던발유지: 0, 못디딤_있던발잃음: 0 }), bx = x.st === 'plant' ? world.boxes.find(b => b.name === x.box) : null; FS.보냄++;
     if (x.st !== 'plant') { FS.못디딤++; if (before) FS.못디딤_있던발잃음++; } else if (x.box === f.name) FS.겨눈발판++; else if (before && x.box === before && !(bx && bx.kind === 'wall')) { FS.못디딤++; FS.못디딤_있던발유지++; } else if (bx && bx.kind === 'foothold') FS.다른발판++; else if (bx && (bx.kind === 'wall' || x.kind === 'smear')) FS.벽면++; else if (bx && bx.kind === 'ledge') FS.손홀드++; else FS.그밖++; };
   // 발 올리기: 다음 손 홀드가 닿지 않을 때, 아래쪽 발부터 코스의 발판 가운데 디딜 수 있는(미리보기 = 같은 판정) 더 높은 곳으로. 다음 손 홀드보다 1m 넘게 낮은 것만
+  // #162(p3d-0.17.26 뒤) STEPMAX=m(기본 끔 = 전처럼): 한 걸음에 올리는 발판을 디디고 있는 높은 발(없으면 바닥) 위 m까지로, 몸에서 옆으로 STEPLAT(기본 0.5m) 안으로 묶는다 — 봇은 닿는 발판 가운데 가장 높은 것을 골라
+  //   바닥에서 첫 발을 0.62 ~ 0.77m에 올렸고(능선 컵 실패 18 가운데 다수의 첫 무너짐), 같은 상태에서 다른 발판을 고르거나 W만 눌러도 다음 홀드를 잡았다(갈래 시험 17/17). 사람이 발을 올리는 높이의 가운데값은 37cm · 넷에 한 번 51cm 넘게(등반 영상 분석 — 추정값)
+  // 잰 것(능선 컵 · 씨앗 1~5 × 코스 다섯): 기본 7/25 · STEPMAX 0.5 → 1/25 · 0.4 → 2/25 — 첫 높은 발의 미끄러짐은 줄었지만 뒤 구간이 높은 발을 써야 해 40 ~ 66cm 모자람으로 멈춤 → 봇 기본으로 두지 않음
+  const STEPMAX = E.STEPMAX ? +E.STEPMAX : null, STEPLAT = +(E.STEPLAT || 0.5);
+  const stepOk = (f, Lf) => { if (STEPMAX === null) return true; const sup = Math.max(0, ...Lf.filter(x => x.st === 'plant').map(x => x.p[1])); return f.max.y <= sup + STEPMAX && Math.abs(uOf(f.min.clone().add(f.max).multiplyScalar(0.5)) - bodyU()) <= STEPLAT; };
   const stepUp = h => { const Lf = L().feet, order = [0, 1].sort((a, b) => ((Lf[a].p || [0, -9])[1]) - ((Lf[b].p || [0, -9])[1]));
     for (const i of order) { const cur = Lf[i].st === 'plant' ? Lf[i].p[1] : -1, other = Lf[1 - i].st === 'plant' ? Lf[1 - i].box : '';
-      const cand = C.footholds.filter(f => f.max.y > cur + 0.05 && f.max.y < h.max.y - 0.95 && f.name !== other).map(f => ({ f, du: 0 })).filter(c => probeFoot(sim, i, footPt(c.f)).ok).sort((a, b) => b.f.max.y - a.f.max.y);
+      const cand = C.footholds.filter(f => f.max.y > cur + 0.05 && f.max.y < h.max.y - 0.95 && f.name !== other && stepOk(f, Lf)).map(f => ({ f, du: 0 })).filter(c => probeFoot(sim, i, footPt(c.f)).ok).sort((a, b) => b.f.max.y - a.f.max.y);
       if (TRACE && !cand.length) say(`  ${i ? '오른발' : '왼발'}(지금 ${Lf[i].box || '-'}) 올릴 발판 없음: ${C.footholds.filter(f => f.max.y > cur + 0.05 && f.max.y < h.max.y - 0.95 && f.name !== other).map(f => `${f.name} ${probeFoot(sim, i, footPt(f)).why}`).join(' / ')} · 몸 y ${f2(sim.body.pos.y)}`);
       if (!cand.length) continue; const f = cand[0].f, before = Lf[i].st === 'plant' ? Lf[i].box : '', p = aimAt(footPt(f), false, i); say(`${i ? '오른발' : '왼발'} → ${f.name}`);
       let z = step(1, [{ type: 'foot', i, p: p.toArray() }]); if (z) return z; for (let k = 0; k < 15; k++) { z = step(10); if (z) return z; const x = L().feet[i]; if (x.st === 'plant' && x.box === f.name) break; if (x.st === 'free' && k > 3) break; }
