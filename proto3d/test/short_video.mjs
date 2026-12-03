@@ -2,6 +2,7 @@
 // 계산 걸음 4개(1/30초)마다 한 장 → 초당 30장으로 묶으므로 영상의 1초 = 게임의 1초다. 화면 기본 렌더링(그림자 켬). 끝의 접촉을 기록한 것과 견준다(같은 계산인지).
 // (옆 = 몸의 오른쪽에서 본다. 처음에는 왼쪽에서 찍었는데 초록 코스는 왼쪽 벽이 1.2m 옆이라 카메라가 벽에 막혀 몸통만 크게 찍혔다 — 찍은 영상은 띠 그림으로 확인한다)
 // 보는 쪽(VIEWS): back = 뒤 전신, side = 옆 전신, feet = 발 확대(뒤), hands = 손 확대(뒤). **스크립트가 넣은 입력이며 사람 손이 아니다.**
+// Q='&grip=frame&palm=1' = 주소에 더 붙일 것(p3d-0.17.25 — 손바닥 누르기 켬의 재생)
 // 사용: [MODE=clip] IN=<short_browser의 OUT.json> [VIEWS=back,side,feet,hands] [T0=초 T1=초] node test/short_video.mjs <출력 폴더>
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url'; import { createRequire } from 'module'; import { execFileSync } from 'child_process';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url), { chromium } = require('playwright');
@@ -11,7 +12,7 @@ const build = path.join(HERE, '..', R.clip ? 'climb3d_mocap.html' : 'climb3d.htm
 const CAMS = { ql: { off: Math.PI + 1.05, dist: 4.4, pitch: 0.08, dy: 0.45 }, qr: { off: Math.PI - 1.05, dist: 4.4, pitch: 0.08, dy: 0.45 }, back: { off: Math.PI + 0.30, dist: 4.2, pitch: 0.10, dy: 0.45 }, side: { off: -Math.PI / 2 - 0.12, dist: 4.0, pitch: 0.06, dy: 0.45 }, feet: { off: Math.PI + 0.35, dist: 2.1, pitch: 0.16, dy: -0.55 }, hands: { off: Math.PI + 0.30, dist: 2.0, pitch: 0.02, dy: 0.80 } };
 fs.mkdirSync(out, { recursive: true }); for (const v of VIEWS) { fs.rmSync(path.join(out, 'f_' + v), { recursive: true, force: true }); fs.mkdirSync(path.join(out, 'f_' + v), { recursive: true }); }
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), pg = await b.newPage({ viewport: { width: +(E.VW || 960), height: +(E.VH || 640) } }), errs = []; pg.on('pageerror', e => errs.push(e.message));
-await pg.goto('file://' + build + '?v=1' + (R.shadow === false || E.SHADOW === '0' ? '&noshadow' : '') + (R.sw ? '&sw=' + R.sw : '')); await pg.waitForTimeout(2500);
+await pg.goto('file://' + build + '?v=1' + (E.Q || '') + (R.shadow === false || E.SHADOW === '0' ? '&noshadow' : '') + (R.sw ? '&sw=' + R.sw : '')); await pg.waitForTimeout(2500);
 const ver = await pg.evaluate(([st, yaw, opts]) => { __p3.pause(true); for (const i of ['help', 'hud']) { const d = document.getElementById(i); if (d) d.style.display = 'none'; }
   const d = document.createElement('div'); d.id = 'lbl'; d.style.cssText = 'position:fixed;left:8px;top:8px;right:8px;background:rgba(28,35,29,.85);color:#f3ecd6;padding:6px 9px;border-radius:6px;font:14px/1.45 sans-serif;white-space:pre-wrap;z-index:99'; document.body.appendChild(d);
   __p3.opt(opts); __p3.wallStart(); __p3.reset({ pos: st, yaw }); return __p3.VERSION; }, [R.startPos, R.startYaw, { handMode: R.opts.handMode, footAssist: R.opts.footAssist, grabAssist: R.opts.grabAssist, poseAssist: R.opts.poseAssist, easy: R.opts.easy, autoBody: R.opts.autoBody, keepHold: R.opts.keepHold, press: R.opts.press, linkPose: !!R.opts.linkPose, planReach: !!R.opts.planReach, wallRest: R.opts.wallRest, diag: false, ...(process.env.FULLOPT ? R.opts : {}) }]);
