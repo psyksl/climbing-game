@@ -1,0 +1,838 @@
+{
+  "schema_version": 1,
+  "target": "p3d-0.17.27",
+  "units": {
+    "distance": "m",
+    "angle": "deg",
+    "time": "s"
+  },
+  "status": "fixtures_authored_measurement_pending",
+  "addressing": "course_id + kind + one-based index in JSON. Source and target are explicit. Replay must establish support in the real engine before measuring.",
+  "groups": {
+    "B3": {
+      "priority": 1,
+      "sweep_axis": "ground_to_first_hold_rim",
+      "unit": "m",
+      "setup": {
+        "support": "ground",
+        "hand": "R",
+        "feet": "ground",
+        "spawn_policy": "select course to use native startPos; do not use generic map spawn"
+      },
+      "target": {
+        "kind": "hand",
+        "index": 1
+      },
+      "success_event": "correct hand attached; report first and second hand separately",
+      "valid_if": "Avatar is settled on floor, facing the wall, no hand contact, native start distance recorded."
+    },
+    "B1": {
+      "priority": 1,
+      "sweep_axis": "moving_hand_rim_dy",
+      "unit": "m",
+      "setup": {
+        "left_hand": 3,
+        "right_hand": 4,
+        "feet": "free after moving up from the ground",
+        "hand": "R",
+        "movement": "none"
+      },
+      "target": {
+        "kind": "hand",
+        "index": 5
+      },
+      "success_event": "right hand catches; fixed left hand remains; no W or jump",
+      "valid_if": "Both source hand contacts settled; no feet or floor contacts; record shoulder, yaw and velocity."
+    },
+    "B2": {
+      "priority": 1,
+      "sweep_axis": "final_hand_rim_dx_from_fixed_left",
+      "unit": "m",
+      "setup": {
+        "left_hand": 3,
+        "right_hand": 4,
+        "feet": "free after moving up from the ground",
+        "hand": "R",
+        "movement": "none",
+        "target_dy_from_source": 0.18
+      },
+      "target": {
+        "kind": "hand",
+        "index": 5
+      },
+      "success_event": "right hand catches; fixed left hand remains",
+      "valid_if": "Both source hands attached, no feet; target height fixed 0.18 m above the source rims; measure actual initial and final horizontal/vertical separation."
+    },
+    "C1": {
+      "priority": 2,
+      "sweep_axis": "new_foot_rim_dy_from_same_foot_old_support",
+      "unit": "m",
+      "setup": {
+        "left_hand": 1,
+        "right_hand": 2,
+        "left_foot": 1,
+        "right_foot": 2,
+        "moving_foot": "R"
+      },
+      "target": {
+        "kind": "foot",
+        "index": 3
+      },
+      "success_event": "right foot plants on target and remains through settling",
+      "valid_if": "Initial contacts established and body stationary. Record hip pose and knee limiting reason."
+    },
+    "C2": {
+      "priority": 2,
+      "sweep_axis": "target_support_y_from_common_reference",
+      "unit": "m",
+      "setup": {
+        "left_hand": 3,
+        "right_hand": 4,
+        "feet": "free after moving up from the ground",
+        "moving_foot": "R"
+      },
+      "target": {
+        "kind": "foot",
+        "index": 3
+      },
+      "success_event": "right foot plants on target; record hip to ankle target distance separately",
+      "valid_if": "Same initial hanging pose per fixture; fixed target horizontal coordinate; snapshot hip and target ankle, since sweep y is not leg length."
+    },
+    "C3": {
+      "priority": 3,
+      "sweep_axis": "consecutive_ladder_rim_dy",
+      "unit": "m",
+      "setup": {
+        "left_hand": 1,
+        "right_hand": 2,
+        "left_foot": 1,
+        "right_foot": 2,
+        "controls": [
+          "P on",
+          "P off"
+        ]
+      },
+      "target": {
+        "kind": "course_finish",
+        "hand_indexes": [
+          3,
+          4,
+          5
+        ]
+      },
+      "success_event": "existing double-grip finish with color maintained; measure per move",
+      "valid_if": "Start supports are the same and P settings paired; include W timing; this is course proof, not single-hand reach."
+    },
+    "D1": {
+      "priority": 2,
+      "sweep_axis": "target_grip_projection_depth",
+      "unit": "m",
+      "setup": {
+        "left_hand": 1,
+        "right_hand": 2,
+        "left_foot": 1,
+        "right_foot": 2,
+        "hand": "R"
+      },
+      "target": {
+        "kind": "hand",
+        "index": 3
+      },
+      "success_event": "target picked and caught; measure wrist rejection and fingertip clearance",
+      "valid_if": "Same target width, roll, top height, profile and stationary body. Use lip-center target at each depth."
+    },
+    "D2": {
+      "priority": 3,
+      "sweep_axis": "target_grip_width_along_lip",
+      "unit": "m",
+      "setup": {
+        "left_hand": 1,
+        "right_hand": 2,
+        "left_foot": 1,
+        "right_foot": 2,
+        "hand": "R"
+      },
+      "target": {
+        "kind": "hand",
+        "index": 3
+      },
+      "success_event": "attempt one hand, record accepted lip length and active fingers; measure two-hand separately",
+      "valid_if": "Only nominal width varies; exposed lip width after shape profile is recorded. Pre-M2 narrow fit must not be labeled a rule violation."
+    },
+    "D3": {
+      "priority": 3,
+      "sweep_axis": "platform_projection_for_freestanding_body",
+      "unit": "m",
+      "setup": {
+        "support": "ground",
+        "body_yaw": "native",
+        "mode": "walk/land on top in same entry; sitting is a separate probe"
+      },
+      "target": {
+        "kind": "platform",
+        "hand_fixture": "hand/index 2"
+      },
+      "success_event": "standing plateau selected; separately record seat when a seat test is available",
+      "valid_if": "Engine filters normal walkables and seat separately; record raw actual depth, not nominal inclusive cutoff."
+    },
+    "D4": {
+      "priority": 2,
+      "sweep_axis": "foot_top_roll",
+      "unit": "deg",
+      "setup": {
+        "left_hand": 1,
+        "right_hand": 2,
+        "left_foot": 1,
+        "right_foot": 2,
+        "moving_foot": "R"
+      },
+      "target": {
+        "kind": "foot",
+        "index": 3
+      },
+      "success_event": "target top selected or rejected; report correct geometric face and settled foot separately",
+      "valid_if": "Exact same target top origin; inspect both up-vector.y and actual toe clearance before staging the avatar."
+    },
+    "D5": {
+      "priority": 2,
+      "sweep_axis": "hand_lip_roll",
+      "unit": "deg",
+      "setup": {
+        "left_hand": 1,
+        "right_hand": 2,
+        "left_foot": 1,
+        "right_foot": 2,
+        "hand": "R",
+        "controls": [
+          "arena contact on",
+          "ARENACONE off vs on, separate run"
+        ]
+      },
+      "target": {
+        "kind": "hand",
+        "index": 3
+      },
+      "success_event": "geometry → acquisition → sustained load and pull-angle measured separately",
+      "valid_if": "No Q/E, jump or placement adaptation in geometry comparison. Body preparation and loading are a second experiment."
+    },
+    "E1": {
+      "priority": 2,
+      "sweep_axis": "panel_pitch",
+      "unit": "deg",
+      "setup": {
+        "left_hand": 1,
+        "right_hand": 2,
+        "left_foot": 1,
+        "right_foot": 2,
+        "hand": "R"
+      },
+      "target": {
+        "kind": "hand",
+        "index": 3
+      },
+      "success_event": "start setup, target grip, foot hold after load, and body clearances logged separately",
+      "valid_if": "Same positions and contacts in wall plane; record actual offsets from 0.15 m slices and inability to stage; no sweeping hold roll."
+    },
+    "E2": {
+      "priority": 2,
+      "sweep_axis": "panel_pitch",
+      "unit": "deg",
+      "setup": {
+        "left_hand": 1,
+        "right_hand": 2,
+        "left_foot": 1,
+        "right_foot": 2,
+        "hand": "R"
+      },
+      "target": {
+        "kind": "hand",
+        "index": 3
+      },
+      "success_event": "start setup, target grip, foot hold after load, and body clearances logged separately",
+      "valid_if": "Same positions and contacts in wall plane; record actual offsets from 0.15 m slices and inability to stage; no sweeping hold roll."
+    },
+    "E3": {
+      "priority": 2,
+      "sweep_axis": "top_edge_y_minus_finish_hold_y",
+      "unit": "m",
+      "setup": {
+        "left_hand": 1,
+        "right_hand": 2,
+        "left_foot": 1,
+        "right_foot": 2,
+        "initial_state": "native scripted upper-wall setup; snapshot stored"
+      },
+      "target": {
+        "kind": "wall_lip",
+        "box_name": "시험 벽",
+        "y": 3.1
+      },
+      "success_event": "two hands on wall lip then W; upright stable top on wall",
+      "valid_if": "Setup must land both sampled footholds and report initial hip height and approach. Course TOP is not the wall lip or the mantle finish."
+    },
+    "F1": {
+      "priority": 3,
+      "sweep_axis": "release_time_after_press",
+      "unit": "s",
+      "setup": {
+        "modes": [
+          "ground standstill",
+          "two hands two feet",
+          "two hands no feet"
+        ],
+        "reset_between_modes": true
+      },
+      "target": {
+        "kind": "trajectory"
+      },
+      "success_event": "apex above pre-crouch root, release velocity, power value and starting supports recorded",
+      "valid_if": "Use the current replay power-jump contract. For a binned comparison record ascent denominator and no input clock drift."
+    },
+    "F2Y": {
+      "priority": 2,
+      "sweep_axis": "target_rim_dy_from_source_hands_during_wall_jump",
+      "unit": "m",
+      "setup": {
+        "left_hand": 1,
+        "right_hand": 2,
+        "left_foot": 1,
+        "right_foot": 2,
+        "hand": "R",
+        "release_times_s": [
+          0.1,
+          0.7,
+          1.1
+        ],
+        "catch_timing": "log input tick relative to takeoff tick"
+      },
+      "target": {
+        "kind": "hand",
+        "index": 3
+      },
+      "success_event": "airborne right hand catches marked target and retains it for at least 0.5 s",
+      "valid_if": "Four-support source, same yaw and aimed point; use fixed lateral offset 0.24 m from source right hand and constant wall depth."
+    },
+    "F2X": {
+      "priority": 2,
+      "sweep_axis": "target_rim_dx_from_source_hand_during_wall_jump",
+      "unit": "m",
+      "setup": {
+        "left_hand": 1,
+        "right_hand": 2,
+        "left_foot": 1,
+        "right_foot": 2,
+        "hand": "R",
+        "release_times_s": [
+          0.1,
+          0.7,
+          1.1
+        ],
+        "catch_timing": "log input tick relative to takeoff tick"
+      },
+      "target": {
+        "kind": "hand",
+        "index": 3
+      },
+      "success_event": "airborne right hand catches marked target and retains it for at least 0.5 s",
+      "valid_if": "Same four supports, target height 0.40 m above source. Keep actual jump direction and hold timing in the result."
+    },
+    "G1": {
+      "priority": 3,
+      "sweep_axis": "supported_window_proxy",
+      "unit": "id",
+      "setup": {
+        "support": "ground",
+        "input": "climb frame / reach through opening only in engine acceptance tests"
+      },
+      "target": {
+        "kind": "window_proxy",
+        "walls": [
+          "왼쪽 창틀",
+          "오른쪽 창틀",
+          "창 아래",
+          "창 위"
+        ]
+      },
+      "success_event": "manual/scripted collision probes can distinguish the window opening and the solid frame",
+      "valid_if": "Window is built from existing AABB structural boxes. Normals, corner hand selection and body clearance need current-engine validation."
+    }
+  },
+  "cases": [
+    {
+      "id": "b3-135",
+      "group": "B3",
+      "wall_file": "fixtures/b3-135.json",
+      "sweep_value": 1.35,
+      "course_id": "b3-135"
+    },
+    {
+      "id": "b3-150",
+      "group": "B3",
+      "wall_file": "fixtures/b3-150.json",
+      "sweep_value": 1.5,
+      "course_id": "b3-150"
+    },
+    {
+      "id": "b3-165",
+      "group": "B3",
+      "wall_file": "fixtures/b3-165.json",
+      "sweep_value": 1.65,
+      "course_id": "b3-165"
+    },
+    {
+      "id": "b3-180",
+      "group": "B3",
+      "wall_file": "fixtures/b3-180.json",
+      "sweep_value": 1.8,
+      "course_id": "b3-180"
+    },
+    {
+      "id": "b1-30",
+      "group": "B1",
+      "wall_file": "fixtures/b1-30.json",
+      "sweep_value": 0.3,
+      "course_id": "b1-30"
+    },
+    {
+      "id": "b1-40",
+      "group": "B1",
+      "wall_file": "fixtures/b1-40.json",
+      "sweep_value": 0.4,
+      "course_id": "b1-40"
+    },
+    {
+      "id": "b1-50",
+      "group": "B1",
+      "wall_file": "fixtures/b1-50.json",
+      "sweep_value": 0.5,
+      "course_id": "b1-50"
+    },
+    {
+      "id": "b1-60",
+      "group": "B1",
+      "wall_file": "fixtures/b1-60.json",
+      "sweep_value": 0.6,
+      "course_id": "b1-60"
+    },
+    {
+      "id": "b2-50",
+      "group": "B2",
+      "wall_file": "fixtures/b2-50.json",
+      "sweep_value": 0.5,
+      "course_id": "b2-50"
+    },
+    {
+      "id": "b2-60",
+      "group": "B2",
+      "wall_file": "fixtures/b2-60.json",
+      "sweep_value": 0.6,
+      "course_id": "b2-60"
+    },
+    {
+      "id": "b2-70",
+      "group": "B2",
+      "wall_file": "fixtures/b2-70.json",
+      "sweep_value": 0.7,
+      "course_id": "b2-70"
+    },
+    {
+      "id": "b2-80",
+      "group": "B2",
+      "wall_file": "fixtures/b2-80.json",
+      "sweep_value": 0.8,
+      "course_id": "b2-80"
+    },
+    {
+      "id": "c1-30",
+      "group": "C1",
+      "wall_file": "fixtures/c1-30.json",
+      "sweep_value": 0.3,
+      "course_id": "c1-30"
+    },
+    {
+      "id": "c1-40",
+      "group": "C1",
+      "wall_file": "fixtures/c1-40.json",
+      "sweep_value": 0.4,
+      "course_id": "c1-40"
+    },
+    {
+      "id": "c1-50",
+      "group": "C1",
+      "wall_file": "fixtures/c1-50.json",
+      "sweep_value": 0.5,
+      "course_id": "c1-50"
+    },
+    {
+      "id": "c2-36",
+      "group": "C2",
+      "wall_file": "fixtures/c2-36.json",
+      "sweep_value": 0.36,
+      "course_id": "c2-36"
+    },
+    {
+      "id": "c2-51",
+      "group": "C2",
+      "wall_file": "fixtures/c2-51.json",
+      "sweep_value": 0.51,
+      "course_id": "c2-51"
+    },
+    {
+      "id": "c2-66",
+      "group": "C2",
+      "wall_file": "fixtures/c2-66.json",
+      "sweep_value": 0.66,
+      "course_id": "c2-66"
+    },
+    {
+      "id": "c3-30",
+      "group": "C3",
+      "wall_file": "fixtures/c3-30.json",
+      "sweep_value": 0.3,
+      "course_id": "c3-30"
+    },
+    {
+      "id": "c3-40",
+      "group": "C3",
+      "wall_file": "fixtures/c3-40.json",
+      "sweep_value": 0.4,
+      "course_id": "c3-40"
+    },
+    {
+      "id": "c3-45",
+      "group": "C3",
+      "wall_file": "fixtures/c3-45.json",
+      "sweep_value": 0.45,
+      "course_id": "c3-45"
+    },
+    {
+      "id": "c3-50",
+      "group": "C3",
+      "wall_file": "fixtures/c3-50.json",
+      "sweep_value": 0.5,
+      "course_id": "c3-50"
+    },
+    {
+      "id": "d1-08mm",
+      "group": "D1",
+      "wall_file": "fixtures/d1-08mm.json",
+      "sweep_value": 0.008,
+      "course_id": "d1-08mm"
+    },
+    {
+      "id": "d1-20mm",
+      "group": "D1",
+      "wall_file": "fixtures/d1-20mm.json",
+      "sweep_value": 0.02,
+      "course_id": "d1-20mm"
+    },
+    {
+      "id": "d1-35mm",
+      "group": "D1",
+      "wall_file": "fixtures/d1-35mm.json",
+      "sweep_value": 0.035,
+      "course_id": "d1-35mm"
+    },
+    {
+      "id": "d2-035mm",
+      "group": "D2",
+      "wall_file": "fixtures/d2-035mm.json",
+      "sweep_value": 0.035,
+      "course_id": "d2-035mm"
+    },
+    {
+      "id": "d2-070mm",
+      "group": "D2",
+      "wall_file": "fixtures/d2-070mm.json",
+      "sweep_value": 0.07,
+      "course_id": "d2-070mm"
+    },
+    {
+      "id": "d2-180mm",
+      "group": "D2",
+      "wall_file": "fixtures/d2-180mm.json",
+      "sweep_value": 0.18,
+      "course_id": "d2-180mm"
+    },
+    {
+      "id": "d3-19",
+      "group": "D3",
+      "wall_file": "fixtures/d3-19.json",
+      "sweep_value": 0.19,
+      "course_id": "d3-19"
+    },
+    {
+      "id": "d3-20",
+      "group": "D3",
+      "wall_file": "fixtures/d3-20.json",
+      "sweep_value": 0.2,
+      "course_id": "d3-20"
+    },
+    {
+      "id": "d3-21",
+      "group": "D3",
+      "wall_file": "fixtures/d3-21.json",
+      "sweep_value": 0.21,
+      "course_id": "d3-21"
+    },
+    {
+      "id": "d4-00",
+      "group": "D4",
+      "wall_file": "fixtures/d4-00.json",
+      "sweep_value": 0,
+      "course_id": "d4-00"
+    },
+    {
+      "id": "d4-30",
+      "group": "D4",
+      "wall_file": "fixtures/d4-30.json",
+      "sweep_value": 30,
+      "course_id": "d4-30"
+    },
+    {
+      "id": "d4-45",
+      "group": "D4",
+      "wall_file": "fixtures/d4-45.json",
+      "sweep_value": 45,
+      "course_id": "d4-45"
+    },
+    {
+      "id": "d4-48",
+      "group": "D4",
+      "wall_file": "fixtures/d4-48.json",
+      "sweep_value": 48,
+      "course_id": "d4-48"
+    },
+    {
+      "id": "d4-49",
+      "group": "D4",
+      "wall_file": "fixtures/d4-49.json",
+      "sweep_value": 49,
+      "course_id": "d4-49"
+    },
+    {
+      "id": "d4-50",
+      "group": "D4",
+      "wall_file": "fixtures/d4-50.json",
+      "sweep_value": 50,
+      "course_id": "d4-50"
+    },
+    {
+      "id": "d4-90",
+      "group": "D4",
+      "wall_file": "fixtures/d4-90.json",
+      "sweep_value": 90,
+      "course_id": "d4-90"
+    },
+    {
+      "id": "d5-000",
+      "group": "D5",
+      "wall_file": "fixtures/d5-000.json",
+      "sweep_value": 0,
+      "course_id": "d5-000"
+    },
+    {
+      "id": "d5-045",
+      "group": "D5",
+      "wall_file": "fixtures/d5-045.json",
+      "sweep_value": 45,
+      "course_id": "d5-045"
+    },
+    {
+      "id": "d5-090",
+      "group": "D5",
+      "wall_file": "fixtures/d5-090.json",
+      "sweep_value": 90,
+      "course_id": "d5-090"
+    },
+    {
+      "id": "d5-135",
+      "group": "D5",
+      "wall_file": "fixtures/d5-135.json",
+      "sweep_value": 135,
+      "course_id": "d5-135"
+    },
+    {
+      "id": "d5-180",
+      "group": "D5",
+      "wall_file": "fixtures/d5-180.json",
+      "sweep_value": 180,
+      "course_id": "d5-180"
+    },
+    {
+      "id": "e1-00",
+      "group": "E1",
+      "wall_file": "fixtures/e1-00.json",
+      "sweep_value": 0,
+      "course_id": "e1-00"
+    },
+    {
+      "id": "e1-10",
+      "group": "E1",
+      "wall_file": "fixtures/e1-10.json",
+      "sweep_value": 10,
+      "course_id": "e1-10"
+    },
+    {
+      "id": "e1-20",
+      "group": "E1",
+      "wall_file": "fixtures/e1-20.json",
+      "sweep_value": 20,
+      "course_id": "e1-20"
+    },
+    {
+      "id": "e1-30",
+      "group": "E1",
+      "wall_file": "fixtures/e1-30.json",
+      "sweep_value": 30,
+      "course_id": "e1-30"
+    },
+    {
+      "id": "e2-00",
+      "group": "E2",
+      "wall_file": "fixtures/e2-00.json",
+      "sweep_value": 0,
+      "course_id": "e2-00"
+    },
+    {
+      "id": "e2-m08",
+      "group": "E2",
+      "wall_file": "fixtures/e2-m08.json",
+      "sweep_value": -8,
+      "course_id": "e2-m08"
+    },
+    {
+      "id": "e2-m12",
+      "group": "E2",
+      "wall_file": "fixtures/e2-m12.json",
+      "sweep_value": -12,
+      "course_id": "e2-m12"
+    },
+    {
+      "id": "e3-10",
+      "group": "E3",
+      "wall_file": "fixtures/e3-10.json",
+      "sweep_value": 0.1,
+      "course_id": "e3-10"
+    },
+    {
+      "id": "e3-21",
+      "group": "E3",
+      "wall_file": "fixtures/e3-21.json",
+      "sweep_value": 0.21,
+      "course_id": "e3-21"
+    },
+    {
+      "id": "e3-28",
+      "group": "E3",
+      "wall_file": "fixtures/e3-28.json",
+      "sweep_value": 0.28,
+      "course_id": "e3-28"
+    },
+    {
+      "id": "f1-10",
+      "group": "F1",
+      "wall_file": "fixtures/f1-10.json",
+      "sweep_value": 0.1,
+      "course_id": "f1-10"
+    },
+    {
+      "id": "f1-30",
+      "group": "F1",
+      "wall_file": "fixtures/f1-30.json",
+      "sweep_value": 0.3,
+      "course_id": "f1-30"
+    },
+    {
+      "id": "f1-50",
+      "group": "F1",
+      "wall_file": "fixtures/f1-50.json",
+      "sweep_value": 0.5,
+      "course_id": "f1-50"
+    },
+    {
+      "id": "f1-70",
+      "group": "F1",
+      "wall_file": "fixtures/f1-70.json",
+      "sweep_value": 0.7,
+      "course_id": "f1-70"
+    },
+    {
+      "id": "f1-90",
+      "group": "F1",
+      "wall_file": "fixtures/f1-90.json",
+      "sweep_value": 0.9,
+      "course_id": "f1-90"
+    },
+    {
+      "id": "f1-110",
+      "group": "F1",
+      "wall_file": "fixtures/f1-110.json",
+      "sweep_value": 1.1,
+      "course_id": "f1-110"
+    },
+    {
+      "id": "f2y-35",
+      "group": "F2Y",
+      "wall_file": "fixtures/f2y-35.json",
+      "sweep_value": 0.35,
+      "course_id": "f2y-35"
+    },
+    {
+      "id": "f2y-50",
+      "group": "F2Y",
+      "wall_file": "fixtures/f2y-50.json",
+      "sweep_value": 0.5,
+      "course_id": "f2y-50"
+    },
+    {
+      "id": "f2y-65",
+      "group": "F2Y",
+      "wall_file": "fixtures/f2y-65.json",
+      "sweep_value": 0.65,
+      "course_id": "f2y-65"
+    },
+    {
+      "id": "f2y-80",
+      "group": "F2Y",
+      "wall_file": "fixtures/f2y-80.json",
+      "sweep_value": 0.8,
+      "course_id": "f2y-80"
+    },
+    {
+      "id": "f2x-30",
+      "group": "F2X",
+      "wall_file": "fixtures/f2x-30.json",
+      "sweep_value": 0.3,
+      "course_id": "f2x-30"
+    },
+    {
+      "id": "f2x-45",
+      "group": "F2X",
+      "wall_file": "fixtures/f2x-45.json",
+      "sweep_value": 0.45,
+      "course_id": "f2x-45"
+    },
+    {
+      "id": "f2x-60",
+      "group": "F2X",
+      "wall_file": "fixtures/f2x-60.json",
+      "sweep_value": 0.6,
+      "course_id": "f2x-60"
+    },
+    {
+      "id": "f2x-75",
+      "group": "F2X",
+      "wall_file": "fixtures/f2x-75.json",
+      "sweep_value": 0.75,
+      "course_id": "f2x-75"
+    },
+    {
+      "id": "g1-window",
+      "group": "G1",
+      "wall_file": "fixtures/g1-window.json",
+      "sweep_value": 1,
+      "course_id": "g1-window"
+    }
+  ]
+}
