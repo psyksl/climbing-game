@@ -338,8 +338,12 @@ function selfBody(S) {
       boxes: [{ c: worldPos(Bn.chest).add(V(...DIM.boxChest.c).applyQuaternion(qC)), q: qC, qi: qC.clone().invert(), h: V(...DIM.boxChest.h) }, { c: worldPos(Bn.hips).add(V(...DIM.boxHip.c).applyQuaternion(qH)), q: qH, qi: qH.clone().invert(), h: V(...DIM.boxHip.h) }] }; }
   const T = K.T, tq = T.tq, qH = tq.hips, qC = T.qC, qN = qC.clone().multiply(tq.neck), qHd = qN.clone().multiply(tq.head);
   const hb = T.chest.clone().add(V(...DIM.oNeck).applyQuaternion(qC)).add(V(...DIM.oHead).applyQuaternion(qN));
-  return { head: headShape(hb, qHd),
+  const R = { head: headShape(hb, qHd),
     boxes: [{ c: T.chest.clone().add(V(...DIM.boxChest.c).applyQuaternion(qC)), q: qC, qi: qC.clone().invert(), h: V(...DIM.boxChest.h) }, { c: T.hip.clone().add(V(...DIM.boxHip.c).applyQuaternion(qH)), q: qH, qi: qH.clone().invert(), h: V(...DIM.boxHip.h) }] };
+  // p3d-0.17.27(#164): 미리 재기 동안만(K.selfXf — probeHand0가 armCheck 둘레에서만 둔다) 머리·가슴 상자는 가슴과 함께, 골반 상자는 골반과 함께 뻗은 자세로 옮긴다(어깨는 reachShift로 이미 그 자세)
+  const X = K.selfXf; if (X) { const mv = (A, d, q) => o => { o.c = A.clone().add(d).add(o.c.clone().sub(A).applyQuaternion(q)); if (o.q) { o.q = q.clone().multiply(o.q); o.qi = o.q.clone().invert(); } };
+    const mc = mv(T.chest, X.dC, X.qC); mc(R.head); if (R.head.e) mc(R.head.e); mc(R.boxes[0]); mv(T.hip, X.dH, X.qH)(R.boxes[1]); }
+  return R;
 }
 // 반지름 r의 공(p)이 제 몸에 겹친 가장 깊은 곳 { d, n(빠져나가는 쪽) } 또는 null
 // 반지름 r의 공(p)이 제 몸에 겹친 곳. **머리·몸통(body)과 다른 팔(arm)을 따로 돌려준다**(p3d-0.8.6):
@@ -871,6 +875,9 @@ function reachShift(S, i, goal) { const K = S.climb, fb = K.fb, c = fb && fb.ctx
   const a = fbFK(fb.xs, c.pos, c.yaw).sh[i], xs = Float64Array.from(fb.xs); let b2 = a;
   if (globalThis.OLDPROBE6) { fbSolve(xs, c2, 6); b2 = fbFK(xs, c.pos, c.yaw).sh[i]; } else for (let it = 0; it < 16; it++) { fbSolve(xs, c2, 1, 0.12); const q = fbFK(xs, c.pos, c.yaw).sh[i], m = Math.hypot(q[0] - b2[0], q[1] - b2[1], q[2] - b2[2]); b2 = q; if (m < 0.0015) break; }
   const v = V(b2[0] - a[0], b2[1] - a[1], b2[2] - a[2]);
+  // p3d-0.17.27(#164): 뻗은 자세의 가슴·골반이 지금 자세에서 옮겨 간 만큼(자리 + 돌림)도 둔다 — 미리 재기(probeHand0)가 머리·몸통을 어깨와 같은 자세로 재게(selfBody의 K.selfXf)
+  { const g0 = fbFK(fb.xs, c.pos, c.yaw), g1 = fbFK(xs, c.pos, c.yaw), qa = q => new THREE.Quaternion(q[0], q[1], q[2], q[3]);
+    (K.rsXf = K.rsXf || [])[i] = { dC: V(g1.chest[0] - g0.chest[0], g1.chest[1] - g0.chest[1], g1.chest[2] - g0.chest[2]), qC: qa(g1.qC).multiply(qa(g0.qC).invert()), dH: V(g1.hip[0] - g0.hip[0], g1.hip[1] - g0.hip[1], g1.hip[2] - g0.hip[2]), qH: qa(g1.qH).multiply(qa(g0.qH).invert()) }; }
   (K.rsKey = K.rsKey || [])[i] = key; (K.rsVal = K.rsVal || [])[i] = v.clone(); return v; }
 // ── 뻗기 전 검사(p3d-0.15.5, GPT의 0.15.4 검토 단계 B: "움직이기 전에 자세와 이동 경로를 검사하는 작은 실험") ──
 // 손 i를 goal로 보내면 버티는 손이 제 몸에 걸려 놓치는가를 손을 떼기 전에 본다. 몸의 자리·발·다른 손은 그대로 둔다(큰 몸 이동은 보지 않는다 — 범용 계획기가 아니다). 판정은 물리와 같은 함수(armCheck)다.
@@ -1051,7 +1058,10 @@ function probeHand0(S, i, pt) {
   const gnd = !S.climb.on ? (globalThis.PROBE_GND || 0) : 0;
   const u = goal.clone().sub(sh).normalize(), A = assistOn(S) ? Math.min(CL.ASSIST_MAX, CL.ASSIST_S + CL.ASSIST_D * Math.min(Math.max(0, S.body.vel.dot(u)), 2)) : 0, far = d - CL.ARM + gnd;
   if (far > A) return { ...base, ok: false, short: far, why: `닿지 않음(${short(far)} 모자람)` };
-  const c = armCheck(S, i, far > 0 ? sh.clone().addScaledVector(u, far) : sh, goal, g.n) || (assistOn(S) ? '' : sidePull(S, i, sh, goal, g.n, g.edge));
+  // p3d-0.17.27(#164): 어깨를 뻗은 자세(reachShift)로 쟀으면 머리·몸통도 그 자세로 잰다 — 전에는 머리·몸통만 지금 자세라, 전신 연결이 가슴을 숙인 자세에서 "팔이 머리를 지나감"(능선 컵 게임 설정 8/19 — 머리까지 뻗은 자세로 풀면 겹침 0). OLDPROBEBODY = 전처럼
+  const K = S.climb, xf = !globalThis.OLDPROBEBODY && H.st === 'hold' && K.rsXf && K.rsKey && K.rsKey[i] && K.rsKey[i].startsWith(`${K.tick}|${i}|`) ? K.rsXf[i] : null;
+  let c; K.selfXf = xf; try { c = armCheck(S, i, far > 0 ? sh.clone().addScaledVector(u, far) : sh, goal, g.n); } finally { K.selfXf = null; }
+  c = c || (assistOn(S) ? '' : sidePull(S, i, sh, goal, g.n, g.edge));
   return c ? { ...base, ok: false, why: c } : { ...base, ok: true, why: '', assist: far > 0 ? far : 0 };
 }
 export function probeFoot(S, i, pt) {
