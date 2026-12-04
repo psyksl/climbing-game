@@ -9,7 +9,7 @@ import { PHY, pjGauge } from './controller.js';
 import { aimBone, setWorldQuat, twoBone, worldPos } from './ik.js';
 import { featOf, lookup } from './refpose.js';
 import { fk as fbFK, makeFB, stepFB, solveStep as fbSolve, FBI, FBW, fbHeldPen, fbFollow, fbCom0 } from './fbik.js';
-import { actStart, stepAct, poseAct } from './clipact.js';
+import { actStart, stepAct, poseAct, downStart, DOWNA } from './clipact.js';
 import { arenaHandEdges, arenaInside, arenaLocal, arenaVector, arenaSupport } from './arena.js';
 import { legExcess, legParts, kneeExcess, clampKnee, legMin, armExcess, clampElbow, fitPole, fitPoleLow, HS } from './anat.js';
 
@@ -546,6 +546,10 @@ export const optEffect = opt => { const o = opt || {}, poseAssist = (!!o.poseAss
   const top = (!!o.topOut || !!globalThis.TOPOUT) && !globalThis.NOTOPOUT;
   // topc = 꼭대기 올라서기를 받은 동작의 재생으로(p3d-0.17.0, 옵션 topClip — TOPCLIP·NOTOPCLIP. 동작 자료가 있는 빌드·시험에서만 실제로 쓰인다: clipact.js)
   const topc = (!!o.topClip || !!globalThis.TOPCLIP) && !globalThis.NOTOPCLIP;
+  // utat = 매달린 자세의 올라서기를 산 동작(UTA)으로(2026-12-04, 옵션 topUta — UTATOP·NOUTATOP. topc이고 자료에 그 동작이 있을 때만: clipact.js ACT.TOP_UTA)
+  const utat = (!!o.topUta || !!globalThis.UTATOP) && !globalThis.NOUTATOP;
+  // down = 꼭대기에서 내려가 매달리기(2026-12-04, 옵션 topDown — TOPDOWN·NOTOPDOWN. 동작 자료에 산 동작 UTA의 Climb_Start_fromCliffTop이 있을 때만: clipact.js downStart)
+  const down = (!!o.topDown || !!globalThis.TOPDOWN) && !globalThis.NOTOPDOWN;
   // fh = 발은 발판만(p3d-0.17.2, 옵션 footHolds — FOOTHOLDS·NOFOOTHOLDS, GPT의 훈련벽 재반송 2절): 발의 지지 대상에서 손 홀드와 벽·볼륨의 옆면을 뺀다(바닥·발판·볼륨 윗면·벽 꼭대기만). 직접 보낸 발·자동 발 모두
   // fsnap = 발 조준 맞춤(옵션 footSnap — FOOTSNAP·NOFOOTSNAP): 발을 보내는 순간, 시선 가까이에 보이고 닿는 지정 발판이 하나로 분명하면 그 윗면으로(aimFoot)
   const fh = (!!o.footHolds || !!globalThis.FOOTHOLDS) && !globalThis.NOFOOTHOLDS, fsnap = (!!o.footSnap || !!globalThis.FOOTSNAP) && !globalThis.NOFOOTSNAP;
@@ -555,7 +559,7 @@ export const optEffect = opt => { const o = opt || {}, poseAssist = (!!o.poseAss
   const palmp = (!!o.palmPress || !!globalThis.PALMPRESS) && !globalThis.NOPALMPRESS;
   // pjump = 파워 점프(p3d-0.17.17, 옵션 powerJump — POWERJUMP·NOPOWERJUMP, 사용자 결정 2026-12-02): Space를 떼는 순간 뛴다. 누르는 동안 앉고(벽에서는 가동 범위까지 — pjTick), 길게 누르면 게이지
   const pjump = (!!o.powerJump || !!globalThis.POWERJUMP) && !globalThis.NOPOWERJUMP;
-  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys, side, back, knee, over, top, topc, fh, fsnap, rjump, palmp, pjump }; };
+  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys, side, back, knee, over, top, topc, utat, down, fh, fsnap, rjump, palmp, pjump }; };
 const footOnly = S => optEffect(S.opt).fh;
 // 높은 발의 범위를 관절 모듈에 적는다(판정·IK·전신 풀이가 같은 범위를 읽는다). 걸음·명령·미리보기의 들머리에서 부른다
 const syncHS = S => { const on = optEffect(S.opt).high, G = globalThis; HS.hip = on ? (G.HS_HIP ?? CL.HS_HIP) * deg : 0; HS.tw = on ? (G.HS_TW ?? CL.HS_TW) * deg : 0; HS.line = on ? (G.HS_LINE ?? CL.HS_LINE) * deg : 0; };
@@ -1222,7 +1226,22 @@ const topClipOn = S => optEffect(S.opt).topc && !!(S.acts && S.acts.clips) && fb
 //   팔꿈치는 받은 동작이 정해 이 고르기가 어림한 팔꿈치 원과 다르다. 꼭대기의 손은 0.17.7 그대로
 function actPalmDir(S, e, tp, n, box) { if (!optEffect(S.opt).palmp || !globalThis.PALMACTDIR || globalThis.OLDPALMACT || !S.climb.T) return null; const nn = n.clone().setY(0).normalize(), t = UP.clone().cross(nn).normalize(), c = palmChoose(S, { i: e, grip: tp.clone(), n: nn, edge: { box } }, nn, t, 1, tp.clone(), nn.clone().negate());
   note(S, 'palm', 'hand', e, '짚는 손가락 쪽(꼭대기)', { th: c.th, sg: c.sg, cost: c.cost }); return c.f; }
-const ACT_API = { note: (...a) => note(...a), releaseHand: (...a) => releaseHand(...a), liftFoot: (...a) => liftFoot(...a), exit: (...a) => exit(...a), palmDir: (...a) => actPalmDir(...a) };
+const ACT_API = { note: (...a) => note(...a), releaseHand: (...a) => releaseHand(...a), liftFoot: (...a) => liftFoot(...a), exit: (...a) => exit(...a), palmDir: (...a) => actPalmDir(...a), resolveGrip: (...a) => resolveGrip(...a), anchorAt: (...a) => anchorAt(...a), downEnd: (...a) => downEnd(...a) };
+// 꼭대기에서 내려가 매달리기(옵션 topDown — clipact.js downStart): 바닥 문맥에서 웅크리기를 누른 채 선 상자의 모서리 쪽으로 움직이고(이동 방향과 모서리가 보는 쪽의 cos > 0.6) 발이 모서리에서 D_MIN~D_MAX 안이면 시작한다.
+//   시작하지 못하면 까닭을 한 번 적고(같은 까닭이면 다시 적지 않음) RETRY 걸음 뒤에 다시 본다. 키는 임시(웅크리기 C + 이동) — 기획 결정 대기
+export function downTick(S, inp) { const K = S.climb, b = S.body; if (K.on || !b.onGround || !inp || !inp.crouch || !optEffect(S.opt).down || !(S.acts && S.acts.clips) || !DIM.boxCollide) return false;
+  const mv = V(inp.mx || 0, 0, inp.mz || 0); if (mv.length() < 0.3) return false; mv.normalize(); if ((K.downNext || 0) > S.tick) return false;
+  const g = groundAt(S.world, b.pos.x, b.pos.z, b.pos.y + 0.05, 0, 0.02), box = g.box; if (!box || box.kind === 'floor' || box.stair || Math.abs(g.y - b.pos.y) > 0.03) return false;
+  let best = null; for (const n of [V(1, 0, 0), V(-1, 0, 0), V(0, 0, 1), V(0, 0, -1)]) { if (mv.dot(n) < 0.6) continue; const d = (n.x > 0 ? box.max.x - b.pos.x : n.x < 0 ? b.pos.x - box.min.x : n.z > 0 ? box.max.z - b.pos.z : b.pos.z - box.min.z); if (d >= DOWNA.D_MIN && d <= DOWNA.D_MAX && (!best || d < best.d)) best = { n, d }; }
+  if (!best) return false;
+  const r = downStart(S, { box, n: best.n, lipY: box.max.y }, ACT_API);
+  if (typeof r === 'string') { K.downNext = S.tick + DOWNA.RETRY; if (K.downWhy !== r) { K.downWhy = r; note(S, 'mantle', null, 0, `내려가 매달리지 못함: ${r}`); } return false; }
+  K.downWhy = ''; enter(S, '꼭대기에서 내려가기 시작'); K.act = r.act; note(S, 'mantle', null, 0, '내려가기 시작(받은 동작)', { box: box.name, clip: r.act.name, d: +best.d.toFixed(2), legHit: r.act.legHit }); return true; }
+// 내려가기의 끝: 그 자리(그린 자세의 골반)에서 벽 문맥을 새로 열고 두 손을 시작할 때 고른 모서리 자리로 잡는다(발은 빈 발 — 그 뒤는 물리)
+function downEnd(S, A) { const K = S.climb; K.act = null; S.body.onGround = false; S.body.vel.set(0, 0, 0);
+  //   받은 동작이 몸을 반 바퀴 넘게 돌려 벽을 보게 했으니 벽 상태의 몸 방향(b.yaw)도 벽 쪽으로 — 그대로 두면 몸통이 바깥을 보고 잡은 손이 등 뒤가 됐다("어깨가 돌아가지 않는 방향" → 놓침)
+  S.body.yaw = Math.atan2(-A.n.x, -A.n.z); enter(S, '꼭대기에서 내려가 매달림');
+  for (const e of [0, 1]) { const H = K.hands[e], g = A.g[e]; H.edge = g.edge; H.goal.copy(anchorAt(S, e, g)); H.grip.copy(g.p); H.n.copy(g.n); grab(S, H); } }
 // 올라설 수 있는 윗면의 모서리인가: 얇은 턱·발판·기운 면의 계단 조각이 아니고, 윗면이 모서리에서 안쪽으로 MT_DEPTH 넘게 이어지며, 잡은 자리 둘레의 윗면 위(MT_HEAD까지)에 다른 상자가 없다
 //   p3d-0.17.3: 기운 벽은 계단 조각으로 되어 있어 꼭대기의 앞 윗모서리가 **가장 높은 조각**의 모서리다(뒤 받침 상자의 앞선보다 0.88m 앞 — 3.45m 오버행). 전에는 계단 조각을 모두 빼서 기운 벽 꼭대기에서는 올라서기가 시작되지 않았다
 //   (사용자 영상 B 00:35.8 · C 02:52 · D 02:10 — GPT의 통합 전달문 2절). 가운데 조각은 바로 위에 다음 조각이 있어 아래의 "윗면 위에 다른 상자가 없다"에서 걸러진다. OLDSTAIRTOP = 전처럼

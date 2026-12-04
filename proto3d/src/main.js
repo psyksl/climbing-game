@@ -19,7 +19,7 @@ import { addArenaArt } from './arena_art.js';
 import { mountArenaMenu } from './arena_menu.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.17.28';
+export const VERSION = 'p3d-0.17.29';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -76,13 +76,13 @@ loadKeys();
 const input = makeInput(renderer.domElement);
 const pending = []; // 다음 계산 걸음에 한 번만 들어갈 명령(손발 보내기·놓기)
 // 고를 수 있는 조작 설정(저장됨). handMode 1 = 눌러 보내기, 2 = 누르는 동안 뻗기(떼면 잡기). footAssist = 발 보조(간편 조작). diag = 진단 정보. helpAll = 조작표 모두 보기
-const OPT = { handMode: 1, grabAssist: true, poseAssist: true, easy: true, autoBody: true, keepHold: false, press: true, linkPose: true, planReach: true, autoGuard: true, wClear: false, handDry: false, bodyPass: false, highStep: false, softGrip: false, bodyUse: false, bodyKeys: false, sideStep: false, pickBack: true, kneeRoom: false, hipOver: true, topOut: false, topClip: false, footHolds: false, footSnap: false, relJump: true, powerJump: true, palmPress: false, footAssist: false, wallRest: false, diag: false, helpAll: false, helpFold: true, dev: false, oldPose: false };
+const OPT = { handMode: 1, grabAssist: true, poseAssist: true, easy: true, autoBody: true, keepHold: false, press: true, linkPose: true, planReach: true, autoGuard: true, wClear: false, handDry: false, bodyPass: false, highStep: false, softGrip: false, bodyUse: false, bodyKeys: false, sideStep: false, pickBack: true, kneeRoom: false, hipOver: true, topOut: false, topClip: false, topUta: false, topDown: false, footHolds: false, footSnap: false, relJump: true, powerJump: true, palmPress: false, footAssist: false, wallRest: false, diag: false, helpAll: false, helpFold: true, dev: false, oldPose: false };
 // 조작표 접힘(p3d-0.15.5: 새 프로필의 기본 = 접힘). 저장된 값은 사용자가 K로 직접 고른 것(helpFoldSet)일 때만 따른다 — 0.15.3·0.15.4는 고르지 않아도 기본값(펼침)을 저장했다
 // 발 보조(p3d-0.15.7, 사용자 결정 2026-11-28: **기본 끔** — 직접 디디는 것이 기본. F = 켬(초보자용 자동 발, 옵션으로 남긴다)). 저장된 값은 사용자가 F로 직접 고른 것(footAssistSet)일 때만 따른다 —
 //   0.15.6까지는 고르지 않아도 옛 기본값(켬)을 저장했으므로, 그 값이 새 기본을 덮어쓰지 않게 한다. 주소의 ?foot=1|0 이 저장된 값보다 먼저다(시험·비교 진입 파일이 켬·끔을 분명히 적는다)
 // 전신 연결·뻗기 전 검사·자동 이동 보호(p3d-0.15.8, 사용자 결정 2026-11-28: **게임의 기본으로 켠다**). 0.15.3~0.15.7은 고르지 않아도 옛 기본값(끔)을 저장했으므로 그 값이 새 기본을 덮지 않게 한다:
 //   전신 연결은 개발 모드의 9 키로 직접 고른 표시(linkPoseSet)가 있을 때만 저장된 값을 따르고, 키가 없는 둘(검사·보호)과 비교 후보(W 막힘 풀기)는 저장된 값을 따르지 않는다(주소의 ?plan=0·?guard=0·?wclear=1로만 바꾼다)
-let SAVED0 = {}; try { const sv = JSON.parse(localStorage.getItem('p3dOpt_v1') || '{}'); if (!sv.helpFoldSet) delete sv.helpFold; if (!sv.footAssistSet) delete sv.footAssist; if (!sv.linkPoseSet) delete sv.linkPose; delete sv.planReach; delete sv.autoGuard; delete sv.wClear; delete sv.handDry; delete sv.bodyPass; delete sv.highStep; delete sv.softGrip; delete sv.bodyUse; delete sv.bodyKeys; delete sv.sideStep; delete sv.pickBack; delete sv.kneeRoom; delete sv.hipOver; delete sv.topOut; delete sv.topClip; delete sv.footHolds; delete sv.footSnap; delete sv.relJump; delete sv.powerJump; delete sv.palmPress; SAVED0 = { ...sv }; Object.assign(OPT, sv); } catch (e) { OPT.handMode = 1; }
+let SAVED0 = {}; try { const sv = JSON.parse(localStorage.getItem('p3dOpt_v1') || '{}'); if (!sv.helpFoldSet) delete sv.helpFold; if (!sv.footAssistSet) delete sv.footAssist; if (!sv.linkPoseSet) delete sv.linkPose; delete sv.planReach; delete sv.autoGuard; delete sv.wClear; delete sv.handDry; delete sv.bodyPass; delete sv.highStep; delete sv.softGrip; delete sv.bodyUse; delete sv.bodyKeys; delete sv.sideStep; delete sv.pickBack; delete sv.kneeRoom; delete sv.hipOver; delete sv.topOut; delete sv.topClip; delete sv.topUta; delete sv.topDown; delete sv.footHolds; delete sv.footSnap; delete sv.relJump; delete sv.powerJump; delete sv.palmPress; SAVED0 = { ...sv }; Object.assign(OPT, sv); } catch (e) { OPT.handMode = 1; }
 // 두 손 놓고 발로 뛰기(p3d-0.17.4, 사용자 결정 2026-12-01: **게임의 기본으로 켠다** — 키는 우선 Q·E + Space, 나중에 바꿀 수 있음). 키가 없어 저장된 값은 따르지 않는다(주소의 ?rjump=0으로만 끈다). 시험의 기본은 그대로 끔(RELJUMP=1로 켬)
 // 떼어 보낸 손 되돌림(p3d-0.17.28, 사용자 결정 2026-12-04: **게임의 기본으로 켠다** — 손 조작 2에서 떼어 보낸 손이 못 닿으면 잡던 자리로 · #167). 저장된 값은 따르지 않는다(주소의 ?back=0으로만 끈다). 시험의 기본은 그대로 끔(PICKBACK=1로 켬)
 // 파워 점프(p3d-0.17.17, 사용자 결정 2026-12-02: **Space를 떼는 순간 뛴다** — 누르면 앉고, 짧게 눌렀다 떼면 짧게, 길게 누르면 게이지가 오가고 떼면 그만큼. 바닥의 제자리 점프도 같다). 게임의 기본 켬 —
@@ -109,7 +109,7 @@ urlOpt('soft', 'softGrip');
 urlOpt('use', 'bodyUse');
 urlOpt('keys', 'bodyKeys');
 urlOpt('side', 'sideStep');
-urlOpt('back', 'pickBack'); urlOpt('knee', 'kneeRoom'); urlOpt('hip', 'hipOver'); urlOpt('top', 'topOut'); urlOpt('topclip', 'topClip'); urlOpt('footholds', 'footHolds'); urlOpt('footsnap', 'footSnap'); urlOpt('rjump', 'relJump'); urlOpt('pjump', 'powerJump'); urlOpt('palm', 'palmPress'); { const v = +(params.get('kneemax') || 0); if (v > 0) globalThis.KNEE_OUT_MAX = Math.min(0.5, Math.max(0.1, v)); }
+urlOpt('back', 'pickBack'); urlOpt('knee', 'kneeRoom'); urlOpt('hip', 'hipOver'); urlOpt('top', 'topOut'); urlOpt('topclip', 'topClip'); urlOpt('utatop', 'topUta'); urlOpt('down', 'topDown'); urlOpt('footholds', 'footHolds'); urlOpt('footsnap', 'footSnap'); urlOpt('rjump', 'relJump'); urlOpt('pjump', 'powerJump'); urlOpt('palm', 'palmPress'); { const v = +(params.get('kneemax') || 0); if (v > 0) globalThis.KNEE_OUT_MAX = Math.min(0.5, Math.max(0.1, v)); }
 // 비교 스위치(p3d-0.15.4, 견주는 영상·시험용): ?sw=NOHELDCLR,FOLD_KEEP=0.3 → 계산의 전역 비교 스위치를 켠다(시험의 환경 변수와 같은 이름). 화면 위쪽에 켠 스위치를 적는다
 const SW_URL = (params.get('sw') || '').split(',').filter(Boolean); for (const k of SW_URL) { const [a, v] = k.split('='); if (/^[A-Z][A-Z0-9_]*$/.test(a)) globalThis[a] = v === undefined ? 1 : +v; }
 // 개발 모드(p3d-0.15.3): F2 또는 ?dev — 개발 키(잡기 보정 U·자세 보조 Y·누르기 P·전신 연결 9·벽 딛기 J·몸 자세 O·진단 I·뼈대 B·느리게 N·모션 M·동작 보기 G)는 이때만 듣는다. 진단 정보도 이때만 보인다
@@ -127,7 +127,7 @@ const saveOpt = () => { if (MANUAL) return; const o = { ...OPT }; for (const k o
 const PLAY = { segs: [], cur: null, KEEP: 4, MAX: 120 * 900, TRACE_N: 120 * 90 };
 const playOpt = () => JSON.stringify(OPT);
 function syncOpt() { if (PLAY.cur) { const js = playOpt(); if (js !== PLAY.cur.optS) { PLAY.cur.optS = js; PLAY.cur.optEv.push({ k: sim.tick, opt: JSON.parse(js) }); } }
-  for (const k of ['footAssist', 'grabAssist', 'poseAssist', 'easy', 'autoBody', 'keepHold', 'press', 'linkPose', 'planReach', 'autoGuard', 'wClear', 'handDry', 'bodyPass', 'highStep', 'softGrip', 'bodyUse', 'bodyKeys', 'sideStep', 'pickBack', 'kneeRoom', 'hipOver', 'topOut', 'topClip', 'footHolds', 'footSnap', 'relJump', 'powerJump', 'palmPress', 'wallRest']) sim.opt[k] = OPT[k]; sim.climb.oldPose = OPT.oldPose; DIAG = !!(OPT.dev && DIAG); input.setDev(OPT.dev); }
+  for (const k of ['footAssist', 'grabAssist', 'poseAssist', 'easy', 'autoBody', 'keepHold', 'press', 'linkPose', 'planReach', 'autoGuard', 'wClear', 'handDry', 'bodyPass', 'highStep', 'softGrip', 'bodyUse', 'bodyKeys', 'sideStep', 'pickBack', 'kneeRoom', 'hipOver', 'topOut', 'topClip', 'topUta', 'topDown', 'footHolds', 'footSnap', 'relJump', 'powerJump', 'palmPress', 'wallRest']) sim.opt[k] = OPT[k]; sim.climb.oldPose = OPT.oldPose; DIAG = !!(OPT.dev && DIAG); input.setDev(OPT.dev); }
 syncOpt();
 // 열 때 실제로 적용된 설정을 한 번 적는다(p3d-0.15.8, GPT: 예전 저장값에 새 기본이 묻히지 않는지 확인할 수 있게). 계산이 읽는 값(sim.effect) 그대로
 try { console.info('[p3d 설정] ' + VERSION + ' ' + JSON.stringify({ ...sim.effect(), 발_보조: !!OPT.footAssist, 손_조작: OPT.handMode, 저장값을_따른_항목: Object.keys(SAVED0).filter(k => !/Set$/.test(k)), 주소로_정한_항목: [...URLK] })); } catch (e) { /* 기록만 */ }
@@ -164,7 +164,8 @@ function readInput() {
   // reach = 누르는 동안 뻗는 손이 지금 겨누는 점(손 조작 2번)
   // jump(p3d-0.17.3): 화면 한 장 사이에 눌렀다 뗀 Space도 그 장에서는 누른 것으로 읽는다(화면이 느릴 때 짧게 누른 Space가 통째로 사라졌다 — 실제 키 이벤트 시험 3번 가운데 1번). OLDJUMPTAP = 전처럼
   const a = aim.world ? aim.world.toArray() : null, ah = handPoint() ? handPoint().toArray() : null;
-  return { mx, mz, run: input.isDown('run'), crouch: input.isDown('crouch'), jump: input.isDown('jump') || (!globalThis.OLDJUMPTAP && input.wasPressed('jump')), cx: (input.isDown('bodyR') ? 1 : 0) - (input.isDown('bodyL') ? 1 : 0), cy: (input.isDown('bodyU') ? 1 : 0) - (input.isDown('bodyD') ? 1 : 0), bu: OPT.bodyKeys ? { hip: input.isDown('useHip') ? 1 : 0, lean: input.isDown('useLean') ? 1 : 0, tw: (input.isDown('useTwL') ? 1 : 0) - (input.isDown('useTwR') ? 1 : 0) } : null, cxSign, reach: [aim.held[0] && ah, aim.held[1] && ah], look: a, aimHand: ah, pickI: aim.pick[0] ? 0 : aim.pick[1] ? 1 : null };
+  // crouch(p3d-0.17.29): 꼭대기에서 내려가는 동안(K.act down)은 벽 문맥이 되어 C(지상 문맥)가 떼어진 것으로 읽혀 곧바로 그만뒀다(실제 키 시험 3/3) — 지상에서 누른 채인 C를 그 동작에서만 읽는다. OLDDOWNKEY = 전처럼
+  return { mx, mz, run: input.isDown('run'), crouch: input.isDown('crouch') || (!globalThis.OLDDOWNKEY && !!sim.climb.act && sim.climb.act.kind === 'down' && input.heldFrom('crouch', 'ground')), jump: input.isDown('jump') || (!globalThis.OLDJUMPTAP && input.wasPressed('jump')), cx: (input.isDown('bodyR') ? 1 : 0) - (input.isDown('bodyL') ? 1 : 0), cy: (input.isDown('bodyU') ? 1 : 0) - (input.isDown('bodyD') ? 1 : 0), bu: OPT.bodyKeys ? { hip: input.isDown('useHip') ? 1 : 0, lean: input.isDown('useLean') ? 1 : 0, tw: (input.isDown('useTwL') ? 1 : 0) - (input.isDown('useTwR') ? 1 : 0) } : null, cxSign, reach: [aim.held[0] && ah, aim.held[1] && ah], look: a, aimHand: ah, pickI: aim.pick[0] ? 0 : aim.pick[1] ? 1 : null };
 }
 // 겨눈 곳: 마우스 자리에서 화면 안쪽으로 쏜 선이 지형에 처음 닿는 점(없으면 null)
 const ray = new THREE.Raycaster();

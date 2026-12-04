@@ -10,10 +10,10 @@ import { prov, provLine, provOptLine } from './provenance.mjs';
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href);
 const { buildCharacter } = await imp('rig.js'), { makeGym: makeGym0, makeGymData } = await imp('world.js'), { makeSim } = await imp('sim.js'), THREE = await import('three');
-const E = process.env; for (const k of (E.SW || '').split(',').filter(Boolean)) { const [a, v] = k.split('='); globalThis[a] = v === undefined ? 1 : +v; }
+const E = process.env; for (const k of (E.SW || '').split(',').filter(Boolean)) { const [a, v] = k.split('='); globalThis[a] = v === undefined ? 1 : +v; } if (E.ACT_TOP) globalThis.ACT_TOP = E.ACT_TOP; // ACTSF = 다른 동작 자료(산 동작을 합친 assets_local/uta/acts_merged.json) · ACT_TOP = 올라서는 동작을 이름으로 고정
 const CLIPS = E.MODE === 'clip' ? JSON.parse(fs.readFileSync(path.join(HERE, '../assets_local/clips.json'), 'utf8')) : null, rig = buildCharacter();
 // 받은 동작 전부(동작 재생 전환이 쓴다 — 저장소에 없다). 있으면 넘긴다
-const GALF = path.join(HERE, '../assets_local/gallery.json'), ACTS = E.MODE === 'clip' && fs.existsSync(GALF) && !E.NOACTS ? JSON.parse(fs.readFileSync(GALF, 'utf8')) : null;
+const GALF = E.ACTSF ? path.resolve(E.ACTSF) : path.join(HERE, '../assets_local/gallery.json'), ACTS = E.MODE === 'clip' && fs.existsSync(GALF) && !E.NOACTS ? JSON.parse(fs.readFileSync(GALF, 'utf8')) : null;
 const f2 = v => (v === null || v === undefined ? '-' : v.toFixed(2));
 // WALL=벽.json이면 클라이밍장 대신 그 벽 자료(p3d-0.17.3): 장면 over = 기운 벽(계단 조각)의 가장 높은 조각의 앞 윗모서리 · jwall = 그 자료의 첫 수직 벽 꼭대기
 const WALLD = process.env.WALL ? JSON.parse(fs.readFileSync(process.env.WALL, 'utf8')) : null, makeGym = () => (WALLD ? makeGymData(WALLD) : makeGym0());

@@ -103,6 +103,8 @@ export function makeInput(el) {
   const active = (b, rec, fresh) => !!rec && !rec.dead && (!b.dev || st.dev) && (b.ctx.includes('any') || (b.ctx.includes(st.mode) && (rec.mode === st.mode || (fresh && b.carry && b.carry[rec.mode] === st.mode && !globalThis.OLDJUMPCARRY))));
   const find = id => BIND.find(q => q.id === id);
   const isDown = id => { const b = find(id); return !!b && b.keys.some(k => active(b, down.get(k))); };
+  // 그 동작의 키가 지금 눌려 있고 그 누름이 문맥 m에서 시작되었는가(p3d-0.17.29 — 꼭대기에서 내려가기: 지상에서 누른 C가 동작이 시작돼 문맥이 바뀐 뒤에도 그 동작에서만 읽힌다)
+  const heldFrom = (id, m) => { const b = find(id); return !!b && b.keys.some(k => { const r = down.get(k); return !!r && !r.dead && r.mode === m; }); };
   const wasPressed = id => { const b = find(id); return !!b && b.keys.some(k => active(b, pressed.get(k), true)); };
   const wasReleased = id => { const b = find(id); return !!b && b.keys.some(k => active(b, released.get(k))); };
   // 이 동작의 키를 누른 순간에 다른 동작(mod)의 키가 눌려 있었는가(p3d-0.8.2). 화면 프레임이 아니라 이벤트 시각으로 본다:
@@ -115,7 +117,7 @@ export function makeInput(el) {
   // 단추를 뗐다가 다시 눌러야 새 누름이다(눌린 채인 키는 press가 새 기록을 만들지 않는다)
   const kill = id => { const b = find(id); let n = 0; if (b) for (const k of b.keys) for (const m of [down, pressed, released]) { const r = m.get(k); if (r && !r.dead) { r.dead = true; n++; } } return n > 0; };
   return {
-    down, isDown, wasPressed, wasReleased, pressedWith, dragging, tapped, kill, st,
+    down, isDown, heldFrom, wasPressed, wasReleased, pressedWith, dragging, tapped, kill, st,
     setMode(m) { st.mode = m; }, setDev(v) { st.dev = !!v; },
     // 읽기만(p3d-0.17.4 뒤, 입력 계측): 이번 화면 프레임에 새로 눌린·떼어진 키와 그 누름의 문맥·버림 표시
     peek: () => ({ pressed: [...pressed].map(([k, r]) => [k, r.mode, !!r.dead]), released: [...released.keys()], down: [...down].map(([k, r]) => [k, r.mode, !!r.dead]) }),
