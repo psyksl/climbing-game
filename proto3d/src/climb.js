@@ -22,7 +22,7 @@ const short = d => (d < 0.01 ? `${Math.max(1, Math.round(d * 1000))}mm` : `${(d 
 const SIDES = ['L', 'R'], KO = { hand: ['왼손', '오른손'], foot: ['왼발', '오른발'] };
 const TORSO = ['hips', 'spine', 'chest', 'neck', 'head', 'shoulder.L', 'shoulder.R'];
 
-export const CL = { SLIDE_N: 6, POLE_LOOK: 0.10, TC_HAND: 0.14, TC_HAND_MAX: 0.26, TC_HAND_V: 0.8, TC_NEAR: 0.6, TC_STALL: 0.30, GRACE_D: 0.45, ASSIST_STALL: 12, ASSIST_WAIT: 0.6,
+export const CL = { WEAK_VY: 0.05, WEAK_FY: 0.99, WEAK_SHORT: 0.05, SLIDE_N: 6, POLE_LOOK: 0.10, TC_HAND: 0.14, TC_HAND_MAX: 0.26, TC_HAND_V: 0.8, TC_NEAR: 0.6, TC_STALL: 0.30, GRACE_D: 0.45, ASSIST_STALL: 12, ASSIST_WAIT: 0.6,
   MASS: 70,
   ARM: (DIM.upperArm + DIM.foreArm) * 0.995, PALM: DIM.palm, LEG: DIM.leg * 0.999, LEG_MIN_H: 0.30, FLOOR_SIT: 0.42, FLOOR_STAND_V: 0.7, FLOOR_FOOT_FAR: 0.28, FLOOR_POP_V: 1.6, FLOOR_GIVEUP: 0.9,
   SNAP: 0.14, CATCH: 0.004, TRY_T: 0.30,
@@ -2483,7 +2483,7 @@ export function stepClimb(S, inp, dt) {
   { const wUp = (inp.cy || 0) > 0 && !K.push && !inp.auto && held.length > 0; let info = '';
     if (!wUp || K.upWhy) K.ws = null;
     else if (K.under && K.tick - K.under.t < 12 && (K.underN || 0) >= 24) { info = 'under'; K.upBox = K.under.box.name; K.ws = null; }
-    else { const W0 = K.ws; if (!W0 || b.pos.y > W0.y + 0.01 || Math.hypot(b.pos.x - W0.x, b.pos.z - W0.z) > 0.02) K.ws = { y: b.pos.y, x: b.pos.x, z: b.pos.z, t: K.tick }; else if (K.tick - W0.t > 72 && K.ref.y - b.pos.y > 0.02) info = 'weak'; }
+    else { const W0 = K.ws; if (!W0 || b.pos.y > W0.y + 0.01 || Math.hypot(b.pos.x - W0.x, b.pos.z - W0.z) > 0.02) K.ws = { y: b.pos.y, x: b.pos.x, z: b.pos.z, t: K.tick }; else if (K.tick - W0.t > 72 && (K.ref.y - b.pos.y > 0.02 || (!globalThis.OLDWEAKBOB && K.wCap !== null && K.wCap !== undefined))) info = 'weak'; }
     if (info && K.upInfoN !== info && linkOn(S)) note(S, 'wstop', null, 0, info === 'under' ? `under ${K.upBox}` : info); if (!wUp) K.upInfoN = ''; else if (info) K.upInfoN = info; K.upInfo = info; }
   // p3d-0.15.3(GPT의 0.15.2 검토: W를 누르는데 몸이 내려간다): 아래의 "기준 자리는 몸보다 upLim × 0.12 넘게 앞서지 않는다"는 오르기를 멈출 때 앞선 몫을 거두는 것인데,
   //   멈춘 채(upLim 0) 몸이 조금이라도 처지면 기준 자리가 걸음마다 그 처진 몸으로 내려와 다시 올라가지 않았다(시작 홀드 + 발1 + W: 걸림이 풀린 뒤에도 13cm 더 내려감).
@@ -2502,6 +2502,15 @@ export function stepClimb(S, inp, dt) {
     K.sitT = want && b.vel.y < 0.05 ? (K.sitT || 0) + dt : Math.max(0, (K.sitT || 0) - 2 * dt);
     if (!globalThis.OLDFLOORSIT && K.sitT > CL.FLOOR_GIVEUP && !K.feet.some(f => f.st === 'move')) { K.sitT = 0; for (const h of K.hands) if (h.st !== 'free') releaseHand(S, h.i, '바닥에서 일어서며 놓음'); } }
   if (!K.push && upLim < 9 && (inp.cy || 0) > 0) K.ref.y = Math.min(K.ref.y, Math.max(b.pos.y + upLim * 0.12, globalThis.OLDWSINK ? -9 : Math.min(K.wY0 ?? -9, K.ref.y)));
+  // #149(카드 5 · 기운 벽에 두 손으로 매달려 W): 발 없이 손으로만 매달려 W를 누르는 동안, 한 번 솟은 몸이 손의 힘이 모자라(앞 걸음의 세로 힘 합 < 몸무게의 WEAK_FY배이고, 힘 나누기가 바란 세로 힘보다 WEAK_SHORT배 넘게 모자람) 떨어지기 시작하면
+  //   그 높이(K.wCap) 위로는 기준을 다시 올리지 않는다. 전에는 기준이 계속 위에 있어 떨어진 몸을 다시 당겨 올리기를 되풀이했고(25cm · 2.2초 주기) 몇 번째에 손이 "당기는 방향이 턱에서 벗어남"으로 미끄러졌다.
+  //   첫 솟음은 그대로 둔다(상한은 떨어지기 시작한 뒤에 생긴다). W를 떼거나 잡은 손·디딘 발이 바뀌면 풀린다. 발을 디딘 상태에는 걸지 않는다(봇의 물길 1 — 디딘 다리가 다 펴져 잠깐 모자란 걸음에 걸려 맞잡기를 못 닿음). OLDWEAKBOB = 전처럼 · DBG=WCAPDBG = 상한이 생기는 걸음을 찍음
+  if (!globalThis.OLDWEAKBOB) { const wUp2 = (inp.cy || 0) > 0 && !K.push && !K.pj && !K.mt && held.length > 0 && !planted.length, sig = held.map(h => h.i + ':' + (h.edge && h.edge.box ? h.edge.box.name : '')).join(',') + '|' + planted.map(f => f.i + ':' + (f.box ? f.box.name : '')).join(',');
+    if (!wUp2 || K.wCapSig !== sig) { K.wCap = null; K.wCapSig = sig; }
+    else if (b.vel.y < -CL.WEAK_VY && (K.fyLast ?? 1) < CL.WEAK_FY && (K.fyShort ?? 0) > CL.WEAK_SHORT && K.ref.y > b.pos.y) {
+      if (globalThis.WCAPDBG && K.wCap == null) globalThis.process.stderr.write(['[wcap]', (K.tick/120).toFixed(2), 'y', b.pos.y.toFixed(3), 'ref', K.ref.y.toFixed(3), 'vy', b.vel.y.toFixed(2), 'fy', K.fyLast.toFixed(2), 'short', K.fyShort.toFixed(2), 'held', held.map(h => h.i + (h.edge && h.edge.box ? h.edge.box.name : '')).join(','), 'ft', planted.map(f => f.i + (f.box ? f.box.name : '')).join(',')].join(' ') + '\n');
+      K.wCap = Math.min(K.wCap ?? 9, b.pos.y); }
+    if (wUp2 && K.wCap !== null && K.wCap !== undefined) K.ref.y = Math.min(K.ref.y, K.wCap); }
   // 전신 자세 풀이(p3d-0.11.0, 임시 — 조작에 닿는 것이라 기획 확인 대상): 발이 받치지 않는 매달림에서 위·아래 입력이 없으면 팔이 거의 펴질 때까지(96%) 몸이 천천히 가라앉는다(쉬는 매달림은 팔을 편다).
   //   0.10.x까지는 뛰어 잡은 높이에 팔을 굽힌 채 끝없이 머물렀다(피로가 없어서). 당겨 올라간 채 다른 손을 보내려면 W를 누르고 있어야 한다. 끄기: S.opt.hangSink = false
   if (fbOn(K) && hanging && !K.push && !(inp.cy || 0) && !(S.opt && S.opt.hangSink === false) && K.T) { let slack = 9; for (const h of held) slack = Math.min(slack, 0.96 * CL.ARM - K.T.sh[h.i].distanceTo(h.goal)); if (slack > 0.004 && slack < 9) K.ref.y -= Math.min(0.30, slack * 4) * dt; }
@@ -2629,6 +2638,7 @@ export function stepClimb(S, inp, dt) {
     const cap = (K.push ? (assistOn(S) && held.length === 1 && !globalThis.OLDBURST ? CL.ASSIST_BURST1 : CL.ARM_BURST) : CL.ARM_F) * BW * (prsF && !K.push ? clamp((Math.tan(CL.GRIP_ANG) - Math.hypot(uh.x, uh.z) / Math.max(uh.y, 1e-3)) / 0.3, 0, 1) : 1);  C.push({ arm: true, f0: h.F, u: uh, cap: DIM.boxCollide && !globalThis.OLDGRIPCAP && !K.push && (planted.length || (softF && held.some(o => o !== h && gripOk(o)))) && !gripOk(h) ? Math.min(cap, CL.GRIP_BAD_CAP * BW) : cap, r: h.goal.clone().sub(com) }); who.push(h); }
   const Fs = solveForces(C, Fd, held.length ? 0 : CL.MOM), acc = V(0, -PHY.G, 0), v0 = b.vel.clone(), p0 = b.pos.clone();
   if (globalThis.DBGUP) K.FyDbg = Fs.reduce((t, f) => t + f.y, 0) / BW;
+  K.fyLast = Fs.reduce((t, f) => t + f.y, 0) / BW; K.fyShort = Fd.y / BW - K.fyLast;
   Fs.forEach((f, i) => { acc.addScaledVector(f, 1 / m); who[i].load = who[i].act = f.length() / BW; who[i].pas = 0; who[i].cap = C[i].cap / BW; who[i].F = f; if (!C[i].arm && !C[i].hand) who[i].ok = f.lengthSq() > 1; });
   // 흔들기: 손으로만 매달렸을 때 A/D는 벽과 나란한 쪽으로 몸을 미는 힘(엉덩이·다리를 차서 흔드는 것을 질점 몸에 옮긴 근사. 팔 길이 구속이 진자 운동으로 바꾼다)
   if (hanging && side && !K.push) acc.addScaledVector(left, side * CL.SWING_A);
