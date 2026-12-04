@@ -719,7 +719,8 @@ function kneeEval(S, hj, ank, sx, py, a, W = S.world) { const pl = V(sx * Math.s
 // 엇갈린 정도(0~1): 발목이 고관절에서 몸 안쪽으로 10cm 넘게 가면 늘기 시작해 22cm에서 1
 const crossK = (sx, hj, ank, py) => { if (globalThis.OLDCROSSKNEE) return 0; const d = ank.clone().sub(hj), ox = sx * (d.x * Math.cos(py) - d.z * Math.sin(py)); return clamp((-ox - 0.10) / 0.12, 0, 1); };
 // p3d-0.17.28 뒤 #175(HIPCMDKNEE의 하위 HIPCMDINH): 보내는 검사가 고른 무릎 대신 후보 무릎(F.cmdA)으로 받아들인 발은, 가는 동안(1 = 가는 동안 · 2 = 디딘 뒤에도 같은 자리면) 그 각을 바라는 무릎으로 쓴다 —
-//   보내는 검사 · 닿을 때 · 디딘 뒤가 같은 무릎을 보게(#174: 받아들인 뒤 그려지는 무릎이 따라오지 않아 닿을 때 거부됨)
+//   보내는 검사 · 닿을 때 · 디딘 뒤가 같은 무릎을 보게. 능선 컵 게임 봇 끔 13 · 대조 10 → 1: 14 · 9 / 2: 10 · 10(득실 섞임 — 기본 끔). 닿을 때의 거부(switchback 1)는 무릎이 아니라
+//   가는 동안 골반 돌림이 5° 바뀌어 95° 무릎의 넘침이 12° → 42°가 된 문턱이었다(docs/발무릎_이어받기_p3d-0.17.28.md)
 const cmdWant = (S, i) => { const n = globalThis.HIPCMDKNEE && globalThis.HIPCMDINH, F = n && S.climb.feet[i]; return F && F.cmdA != null && F.cmdP && F.cmdP.distanceToSquared(F.p) < 1e-10 && (F.st === 'move' || (n >= 2 && F.st === 'plant')) ? F.cmdA : null; };
 function kneeWant(S, sx, hj, ank, py) { { const w = cmdWant(S, sx > 0 ? 0 : 1); if (w !== null) return w; } const bend = clamp((1 - hj.distanceTo(ank) / DIM.leg - 0.05) / 0.35, 0, 1); let a0 = kneeA0(S, sx, ank, bend); const K = S.climb, cr = globalThis.OLDCROSSKNEE ? 0 : K.crS ? K.crS[sx > 0 ? 0 : 1] : crossK(sx, hj, ank, py); if (cr > 0) a0 = lerp(a0, CL.CROSS_A0, cr); return a0; }
 function kneeA0(S, sx, ank, bend) { const K = S.climb, i = sx > 0 ? 0 : 1, F = K.feet[i], O = K.feet[1 - i], oy = O.st === 'plant' ? O.ank.y : S.body.pos.y + DIM.ankleY, high = ank.y - oy > 0.10 || (F.st === 'move' && F.box && F.box.kind !== 'floor'); return high ? 30 + 10 * bend : 10; }
