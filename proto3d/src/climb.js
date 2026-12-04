@@ -718,7 +718,10 @@ function kneeEval(S, hj, ank, sx, py, a, W = S.world) { const pl = V(sx * Math.s
 // 디딘·가는 다리가 바라는 무릎 각(도, 골반 틀: 0 = 앞, + = 바깥) — legIK0의 고르기와 전신 자세 풀이(fbik의 무릎 여유)가 같은 값을 쓴다(p3d-0.11.7)
 // 엇갈린 정도(0~1): 발목이 고관절에서 몸 안쪽으로 10cm 넘게 가면 늘기 시작해 22cm에서 1
 const crossK = (sx, hj, ank, py) => { if (globalThis.OLDCROSSKNEE) return 0; const d = ank.clone().sub(hj), ox = sx * (d.x * Math.cos(py) - d.z * Math.sin(py)); return clamp((-ox - 0.10) / 0.12, 0, 1); };
-function kneeWant(S, sx, hj, ank, py) { const bend = clamp((1 - hj.distanceTo(ank) / DIM.leg - 0.05) / 0.35, 0, 1); let a0 = kneeA0(S, sx, ank, bend); const K = S.climb, cr = globalThis.OLDCROSSKNEE ? 0 : K.crS ? K.crS[sx > 0 ? 0 : 1] : crossK(sx, hj, ank, py); if (cr > 0) a0 = lerp(a0, CL.CROSS_A0, cr); return a0; }
+// p3d-0.17.28 뒤 #175(HIPCMDKNEE의 하위 HIPCMDINH): 보내는 검사가 고른 무릎 대신 후보 무릎(F.cmdA)으로 받아들인 발은, 가는 동안(1 = 가는 동안 · 2 = 디딘 뒤에도 같은 자리면) 그 각을 바라는 무릎으로 쓴다 —
+//   보내는 검사 · 닿을 때 · 디딘 뒤가 같은 무릎을 보게(#174: 받아들인 뒤 그려지는 무릎이 따라오지 않아 닿을 때 거부됨)
+const cmdWant = (S, i) => { const n = globalThis.HIPCMDKNEE && globalThis.HIPCMDINH, F = n && S.climb.feet[i]; return F && F.cmdA != null && F.cmdP && F.cmdP.distanceToSquared(F.p) < 1e-10 && (F.st === 'move' || (n >= 2 && F.st === 'plant')) ? F.cmdA : null; };
+function kneeWant(S, sx, hj, ank, py) { { const w = cmdWant(S, sx > 0 ? 0 : 1); if (w !== null) return w; } const bend = clamp((1 - hj.distanceTo(ank) / DIM.leg - 0.05) / 0.35, 0, 1); let a0 = kneeA0(S, sx, ank, bend); const K = S.climb, cr = globalThis.OLDCROSSKNEE ? 0 : K.crS ? K.crS[sx > 0 ? 0 : 1] : crossK(sx, hj, ank, py); if (cr > 0) a0 = lerp(a0, CL.CROSS_A0, cr); return a0; }
 function kneeA0(S, sx, ank, bend) { const K = S.climb, i = sx > 0 ? 0 : 1, F = K.feet[i], O = K.feet[1 - i], oy = O.st === 'plant' ? O.ank.y : S.body.pos.y + DIM.ankleY, high = ank.y - oy > 0.10 || (F.st === 'move' && F.box && F.box.kind !== 'floor'); return high ? 30 + 10 * bend : 10; }
 // 사람 관절의 범위(p3d-0.11.1, src/anat.js)를 쓰는가: 사람형 몸에서만. 끄기 = 시험 스위치 NOANAT
 const anatOn = () => DIM.boxCollide && !globalThis.NOANAT, qArr = q => [q.x, q.y, q.z, q.w], vArr = v => [v.x, v.y, v.z];
@@ -1552,6 +1555,7 @@ export function command(S, c) {
     const out = g.kind === 'smear' ? g.n : V(-Math.sin(S.body.yaw), 0, -Math.cos(S.body.yaw));
     // 발이 가는 길: 윗면에는 위·바깥에서 내려 디딘다(턱 모서리를 뚫고 가지 않게)
     Object.assign(F, { st: 'move', kind: g.kind, box: g.box, patch: g.patch, t: 0, tryT: 0, needOut: preOut, outT: useGo ? 1e-3 : 0, useGo, useT: 0, usePt: useGo ? pt.clone() : null, T: clamp(F.a.distanceTo(G.ank) / CL.FOOT_V, CL.FOOT_T0, CL.FOOT_T1), auto: false, byAssist: !!c.auto, why: '' });
+    F.cmdA = null; if (globalThis.HIPCMDKNEE && globalThis.HIPCMDINH && anatOn()) { const a = cmdKnee(S, c.i, joints(S).hj[c.i], G.ank).a; if (a !== undefined) { F.cmdA = a; F.cmdP = g.p.clone(); if (globalThis.HIPCMDDBG && !S.dry) console.log(`  [발 무릎 이어받기] ${K.tick} ${c.i ? '오른발' : '왼발'} ${a}°`); } }
     F.from.copy(F.a); F.via.copy(viaOf(F.a, G.ank, out, 0.14)); F.via.y = Math.max(F.a.y, G.ank.y) + (g.kind === 'top' ? 0.10 : 0.03); F.p.copy(g.p); F.ball.copy(G.ball); F.ank.copy(G.ank); F.q.copy(g.q); F.n.copy(g.n);
     // 윗면으로 가는 호(p3d-0.9.0): 가운데 점을 벽에서 떼고 높여, 발볼·발끝이 어느 상자에도 들어가지 않는 가장 낮은 호를 고른다(가는 길 16곳). 없으면 옛 길(먼저 들고 나서 옮김)
     F.arc = false;
