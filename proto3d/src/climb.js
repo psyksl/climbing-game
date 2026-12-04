@@ -736,7 +736,19 @@ const legOver = (S, hj, knee, ank, sx) => { const r = Math.max(legExcess(qArr(pe
   return r; };
 // 디딘 채 버티는 판정의 값(골반의 틀 P · 곧은 틀 B의 넘침에서) — hipHold와 무릎 고르기(legIK0의 F.hipAware)가 같은 식을 쓴다
 const holdOver = (P, B) => Math.max(Math.min(P, B), B - CL.PELVIS_ALLOW);
-function hipOver(S, i, hj, ank) { const sx = i ? -1 : 1, r = legIK(S, hj, ank, S.body.yaw, sx); return legOver(S, hj, r.ik.mid, ank, sx); }
+// p3d-0.17.28 뒤 #174: 새 발을 보낼 때(명령 · 미리보기 · 꼭대기 발 자리)의 고관절 검사가 고른 무릎 하나로만 재면, 그 고르기에 든 "지금 굽은 쪽에서 먼 만큼"(바닥에 선 다리의 지금 무릎)에 따라
+//   같은 고관절·발목(0.1mm)에서 −6.5° / 20.2°로 갈렸다(손바닥 누르기 켬 · 길 b·f 늦춤 10 — 첫 발이 거부되어 몸이 못 올라가고 두 손 다 닿지 않음. 쓸어 본 무릎의 가장 작은 넘침은 둘 다 −5°).
+//   발은 그 자리로 가는 동안 무릎을 다시 고르고, 닿을 때 지금 무릎으로 다시 잰다(legCheck) — 보내는 검사는 고르기의 후보(같은 5° 격자 · 같은 각의 범위) 가운데
+//   무릎·넓적다리가 벽·턱에서 HIPCMD_CLR(3cm) 넘게 떨어진 무릎으로 범위 안인 것이 있으면 그 무릎으로 잰다(가장 작은 넘침 · 없으면 고른 무릎의 값 그대로). 판정의 잣대(HIP_TOL_CMD)는 그대로.
+//   비교 옵션 HIPCMDKNEE(기본 끔): 능선 컵 게임 봇 13 → 13/25(얻음 4 · 잃음 4) · 대조 10 → 8 — 득실이 섞여 기본으로 두지 않음. HIPCMDARR = 닿을 때의 검사(legCheck)도 같은 무릎(하위 · 같은 결과)
+function cmdKnee(S, i, hj, ank) { const sx = i ? -1 : 1, r = legIK(S, hj, ank, S.body.yaw, sx), v0 = legOver(S, hj, r.ik.mid, ank, sx);
+  if (!globalThis.HIPCMDKNEE || v0 <= CL.HIP_TOL_CMD || !(S.climb.on && poseOn(S.climb))) return { ik: r.ik, over: v0 };
+  const py = S.body.yaw + S.climb.po.yaw, WK = globalThis.OLDKNEEBOX ? S.world : kneeBoxes(S, hj); let best = { ik: r.ik, over: v0 };
+  for (let a = -50; a <= 115; a += 5) { const c = kneeEval(S, hj, ank, sx, py, a, WK); if (c.dist < (globalThis.HIPCMD_CLR ?? 0.03)) continue; const v = legOver(S, hj, c.ik.mid, ank, sx); if (v < best.over) best = { ik: c.ik, over: v, a }; }
+  if (best.over > CL.HIP_TOL_CMD) return { ik: r.ik, over: v0 };
+  if (globalThis.HIPCMDDBG && !S.dry && best.over < v0) console.log(`  [발 검사 무릎] ${S.climb.tick} ${i ? '오른발' : '왼발'} 고른 무릎 ${(v0 * 57.3).toFixed(1)}° → 후보 ${best.a}° ${(best.over * 57.3).toFixed(1)}°`);
+  return best; }
+function hipOver(S, i, hj, ank) { return cmdKnee(S, i, hj, ank).over; }
 // 디딘 채로 버틸 수 있는가(걸음마다): 골반의 틀과 곧은 틀 둘 다에서 넘을 때만 넘은 것으로 본다(골반이 돌아와 풀 수 있는 넘침으로는 발을 떼지 않는다 — 옛 규칙의 골반 층은 관절을 보지 않고 돌아서, 곧은 틀로는 멀쩡한 다리가 골반의 틀로 30° 넘게 재져 다른 벽 장면의 디딘 발이 떨어졌다)
 // p3d-0.17.22: 재는 무릎 = 지금 몸의 무릎(앞 걸음에 그린 굽힘 쪽 S.poleS — 그림과 물리가 같은 무릎). 전에는 걸음마다 새로 고른 무릎으로 쟀다 — 고르기가 반대쪽(115° → −41°)으로 뒤집히면
 //   그려진 무릎은 걸음에 0.3°씩만 따라가는데(반 바퀴 가까이 떨어진 두 방향의 섞기) 판정만 31cm 떨어진 새 무릎으로 39 ~ 42° 넘침을 읽어 0.25초 뒤 몸무게를 받치던 발을 뗐다(실제 다리는 한계 안). OLDHOLDKNEE = 전처럼
@@ -845,8 +857,8 @@ function boxFacing(world, box, fallback, from = null) { if (box.face && !globalT
   const fb = fallback.clone().setY(0), fr = from ? from.clone().sub(c).setY(0) : null;
   if (cand.length === 4 && fr && fr.lengthSq() > 1e-6 && !globalThis.OLDTIE) { const fn = fr.clone().normalize(), hx = sz.x / 2, hz = sz.z / 2, side = n => (n.x ? Math.max(0, Math.abs(fr.x) - hx) * Math.sign(fr.x) * n.x : Math.max(0, Math.abs(fr.z) - hz) * Math.sign(fr.z) * n.z); cand.sort((a, b) => side(b[0]) - side(a[0]) || b[0].dot(fn) - a[0].dot(fn)); return cand[0][0].clone(); }
   cand.sort((a, b) => b[1] - a[1] || (fr && !globalThis.OLDTIE ? b[0].dot(fr) - a[0].dot(fr) : 0) || b[0].dot(fb) - a[0].dot(fb)); const f = cand.length ? cand[0][0] : fb.normalize(); if (cand.length < 2 || cand[0][1] > cand[1][1] + 1e-9) FACING.set(box, f); return f.clone(); } // 넓이가 같은 면이 둘이면(양쪽이 열린 벽) 잡은 면 쪽을 고르고 기억하지 않는다
-function legCheck(S, i, hj, ank, tol = CL.HIP_TOL) {
-  const { ik } = legIK(S, hj, ank, S.body.yaw, i ? -1 : 1);
+function legCheck(S, i, hj, ank, tol = CL.HIP_TOL, cmd = false) {
+  const { ik } = cmd ? cmdKnee(S, i, hj, ank) : legIK(S, hj, ank, S.body.yaw, i ? -1 : 1); // cmd = 새 발을 보내는 검사(미리보기 — 명령의 hipOver와 같은 무릎 · #174)
   // 사람 관절의 범위(p3d-0.11.1): 고관절이 그만큼 올라가거나 벌어지지 않으면, 또는 다리를 그만큼 접을 수 없으면 그 자리에는 발을 둘 수 없다(전에는 닿기만 하면 머리 높이의 벽면에도 발을 댔다)
   if (anatOn()) { if (legOver(S, hj, ik.mid, ank, i ? -1 : 1) > tol) return '다리가 그렇게는 올라가지 않음'; if (hj.distanceTo(ank) < legMin(DIM.thigh, DIM.shin) - 0.01) return '다리를 그만큼 접을 수 없음'; }
   return nearBox(S.world, ik.mid, 0.03) || rayHit(S.world, hj.clone().lerp(ik.mid, 0.2), ik.mid) < 1 || rayHit(S.world, ik.mid, ik.mid.clone().lerp(ik.end, 0.85)) < 1 ? '다리가 벽·턱을 지나감' : '';
@@ -1071,7 +1083,7 @@ export function probeFoot(S, i, pt) {
   if (!g) return { ok: false, why: '디딜 수 있는 면이 아님', sure: true };
   const G = footGeom(g.p, g.n, g.q), hj = joints(S).hj[i], d = hj.distanceTo(G.ank), sure = S.body.vel.length() < 0.3, base = { grip: g.p.toArray(), name: g.box.name, kind: g.kind, sure };
   if (d > DIM.leg * 0.995) return { ...base, ok: false, short: d - DIM.leg * 0.995, why: `발이 닿지 않음(${short(d - DIM.leg * 0.995)} 모자람)` };
-  const c = legCheck(S, i, hj, G.ank, CL.HIP_TOL_CMD);
+  const c = legCheck(S, i, hj, G.ank, CL.HIP_TOL_CMD, true);
   return c ? { ...base, ok: false, why: c } : { ...base, ok: true, why: '' };
 }
 
@@ -1846,9 +1858,9 @@ function limbsStep(S, dt, only = null) {
       F.a.copy(p);
       if (F.t < F.T) continue;
       const miss = F.a.distanceTo(F.ank);
-      if (miss <= CL.CATCH) { const c = legCheck(S, F.i, hj, F.ank);
+      if (miss <= CL.CATCH) { const c = legCheck(S, F.i, hj, F.ank, CL.HIP_TOL, !!globalThis.HIPCMDARR);
         // p3d-0.12.0 자세 보조: 고관절이 그만큼 꺾이지 않아 거부될 발은, 엉덩이를 벽에서 빼면 되는지 먼저 본다(고관절을 d만큼 뒤로 둔 같은 판정). 되면 그만큼 빼기를 청하고(F.needOut) 발은 목표 앞에서 기다린다. 어느 d로도 안 되거나 OUT_WAIT이 지나면 원래 까닭으로 거부
-        if (c && poseAssistOn(S) && /올라가지 않음|접을 수 없음|벽·턱을 지나감/.test(c) && (F.outT = (F.outT || 0) + dt) < CL.OUT_WAIT) { const d = outNeed(S, dd => legCheck(S, F.i, hj.clone().addScaledVector(outDir(S), dd), F.ank)); if (d > 0) { F.needOut = Math.max(F.needOut || 0, (globalThis.OLDOUTSUM ? (S.climb.out || 0) : (S.climb.wout || 0)) + d); continue; } }
+        if (c && poseAssistOn(S) && /올라가지 않음|접을 수 없음|벽·턱을 지나감/.test(c) && (F.outT = (F.outT || 0) + dt) < CL.OUT_WAIT) { const d = outNeed(S, dd => legCheck(S, F.i, hj.clone().addScaledVector(outDir(S), dd), F.ank, CL.HIP_TOL, !!globalThis.HIPCMDARR)); if (d > 0) { F.needOut = Math.max(F.needOut || 0, (globalThis.OLDOUTSUM ? (S.climb.out || 0) : (S.climb.wout || 0)) + d); continue; } }
         // 몸 쓰기(p3d-0.16.0): 몸을 쓰면 된다고 나온 발은 그 자세가 될 때까지 목표 앞에서 기다린다(USE_WAIT까지. 풀이는 이 발을 디딘 발처럼 본다 — outT > 0). 그래도 안 되면 원래 까닭으로 거부
         //   기다리는 동안 USE_RE걸음마다 **지금 상태에서 다시 찾아** 더 쓴다 — 시험은 끝 자세만 본 것이라 실제 몸은 청한 만큼 가지 못할 때가 있다(바닥에 서서 24cm를 청했는데 힘의 균형 때문에 15cm에서 멈춤)
         if (c && F.useGo && useOn(S) && (F.useT = (F.useT || 0) + dt) < CL.USE_WAIT) { F.outT = Math.max(F.outT || 0, dt); const kk = Math.round(F.useT / dt); if (kk > 36 && kk % CL.USE_RE === 0 && !S.climb.useJob && F.usePt) { const fi = F.i; useStart(S, 'foot', fi, F.usePt, a => { if (a && S.climb.feet[fi].st === 'move') useAdopt(S, 'foot', fi, a, '더'); }, true); } continue; }
