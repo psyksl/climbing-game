@@ -1183,6 +1183,11 @@ const keepHoldOn = S => !!(S.opt && S.opt.keepHold) && !globalThis.NOKEEPHOLD;
 // (#170: 발이 몸을 받치는 동안 놓으면 몸이 흔들려 오지 않아 NEW_T가 끝나는 순간 새 손도 놓치고 떨어졌다)
 const feetCarry = S => S.climb.feet.reduce((a, f) => a + (f.st === 'plant' && f.F ? Math.max(0, f.F.y) / (CL.MASS * PHY.G) : 0), 0);
 const sideFootKeep = S => !!globalThis.SIDEFOOT && feetCarry(S) > CL.SIDE_FOOT_FL;
+// #172: 새 손과 먼저 잡던 손이 같은 홀드면(맞잡기) 잡기 보정이 먼저 잡던 손을 놓지 않는다 — 원했던 홀드를 이미 그 손이 잡고 있어 놓아 얻는 것이 없다(끌려감 갈래의 p3d-0.15.1 같은 턱 규칙과 짝).
+//   sideT 갈래는 놓지 않고, bad 갈래는 새 손이 미끄러진다(keepHold와 같은 처리). OLDMATCHSIDE = 전처럼 · DBG=MATCHDBG = 불린 걸음을 적음
+const matchKeep = (S, h, o) => { const k = !globalThis.OLDMATCHSIDE && !!(h.edge && o && o.edge && o.edge.box && o.edge.box === h.edge.box);
+  if (k && globalThis.MATCHDBG && !S.dry) globalThis.process.stderr.write(`[matchkeep] ${(S.climb.tick / 120).toFixed(2)} ${h.i ? '오른손' : '왼손'} ${h.edge.box.name} 받침 ${feetCarry(S).toFixed(2)}\n`);
+  return k; };
 const CANCEL_WHY = '새 잡기를 취소했어요. 몸 위치를 바꿔 다시 시도하세요.';
 const pressOn = S => optEffect(S.opt).press && fbOn(S.climb);
 // 꼭대기 올라서기(p3d-0.17.0, 옵션 S.opt.topOut — **기본 끔**. 사용자 2026-11-30: "꼭대기에 매달려 있을 수도 있고 꼭대기 위로 올라갈 수도 있게 해야지"):
@@ -2698,7 +2703,7 @@ export function stepClimb(S, inp, dt) {
     //   p3d-0.15.7: 낮은 손(h.cone — 전신 연결에서 발판을 디딘 채 어깨 가까이·아래에 있는 손. 위의 bad에서 당기는 방향의 규칙을 받지 않는다)에는 이 규칙도 걸지 않는다 — 두 발로 서서 W로 오르는 동안 막 잡은 손이 어깨 높이로 내려오면
     //   "당기는 방향이 원래 한계 밖"이 되어 먼저 잡은 다른 손을 스스로 놓았다(짧은 구간의 길 e: 초록 6을 잡고 W를 누르는 동안 초록 5의 왼손이 명령 없이 풀림 → 맞잡기가 "몸에 막혀"로 실패). OLDSIDECONE = 전처럼
     const sideBad = !bad && gAng !== CL.GRIP_ANG && h.load >= CL.GRIP_MIN && down > 0.05 && side / down > Math.tan(CL.GRIP_ANG) && !(h.cone && !lim.includes(h) && !globalThis.OLDSIDECONE); h.sideT = sideBad ? (h.sideT || 0) + dt : 0; // 원래 놓치던 때와 같이 SLIP_T 동안 이어질 때만(잠깐 튄 하중으로 다른 손을 놓지 않게)
-    if (h.sideT > CL.SLIP_T) { const o = held.find(x => x !== h && x.st === 'hold' && (x.grabTick ?? -1e9) < (h.grabTick ?? -1e9)); if (o && !keepHoldOn(S) && !sideFootKeep(S)) releaseHand(S, o.i, '옮겨 잡으려고 놓음(잡기 보정)'); h.sideT = 0; }
+    if (h.sideT > CL.SLIP_T) { const o = held.find(x => x !== h && x.st === 'hold' && (x.grabTick ?? -1e9) < (h.grabTick ?? -1e9)); if (o && !keepHoldOn(S) && !sideFootKeep(S) && !matchKeep(S, h, o)) releaseHand(S, o.i, '옮겨 잡으려고 놓음(잡기 보정)'); h.sideT = 0; }
     h.bad = bad ? h.bad + dt : 0;
     // 잡은 채 몸이 움직여 팔이 제 몸을 지나가야 하는 자세가 되면(접힌 팔이 몸통에 걸림, 손이 등 뒤로 감) 그 손은 놓친다
     // 뛰어서 몸이 손을 지나 올라가면(팔이 다 접힌 채 위로 가는 중) 그 손은 놓인다(누르기로 바꾸는 동작 = 맨틀은 아직 없다)
@@ -2711,7 +2716,7 @@ export function stepClimb(S, inp, dt) {
     if (lim.includes(h) && shock > (assistOn(S) && K.tick - (h.grabTick ?? -1e9) < CL.NEW_T / dt ? CL.ASSIST_SHOCK_V : CL.SHOCK_V)) releaseHand(S, h.i, `충격이 커서 놓침(${shock.toFixed(1)}m/s)`, 'slip'); // 잡기 보정: 막 잡은 손(뛰어 잡기·흔들어 잡기)은 ASSIST_SHOCK_V까지 버틴다
     else if (h.bad > CL.SLIP_T) {
       // 잡기 보정(p3d-0.11.4): 막 잡은 손(NEW_T 안)이 버티지 못하는 방향으로 당겨지면, 다른 손이 잡고 있으면 그 손을 놓는다 — 몸이 새 손 아래로 흔들려 가고 원했던 턱은 그대로 잡혀 있다(사용자 결정: "필요하면 다른 쪽을 놓고 원했던 턱을 잡게")
-      const o = held.find(x => x !== h && x.st === 'hold'); if (assistOn(S) && !keepHoldOn(S) && !sideFootKeep(S) && o && K.tick - (h.grabTick ?? -1e9) < CL.NEW_T / dt && (o.grabTick ?? -1e9) < (h.grabTick ?? -1e9)) { releaseHand(S, o.i, '옮겨 잡으려고 놓음(잡기 보정)'); h.bad = 0; }
+      const o = held.find(x => x !== h && x.st === 'hold'); if (assistOn(S) && !keepHoldOn(S) && !sideFootKeep(S) && o && K.tick - (h.grabTick ?? -1e9) < CL.NEW_T / dt && (o.grabTick ?? -1e9) < (h.grabTick ?? -1e9) && !matchKeep(S, h, o)) { releaseHand(S, o.i, '옮겨 잡으려고 놓음(잡기 보정)'); h.bad = 0; }
       else releaseHand(S, h.i, bad, 'slip'); }
   }
   // 발: 다리가 닿는 범위를 벗어나면 떨어진다(끌려가지 않는다)
