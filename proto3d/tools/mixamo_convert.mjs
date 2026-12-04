@@ -31,7 +31,8 @@ export const EFF = ['hand.L', 'hand.R', 'foot.L', 'foot.R'];
 export function convert(file, opt = {}) {
   const buf = fs.readFileSync(file), obj = new FBXLoader().parse(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength), '');
   const clip = obj.animations.find(a => a.tracks.length); if (!clip) throw new Error('동작 없음');
-  const sb = n => obj.getObjectByName('mixamorig' + n); if (!sb('Hips')) throw new Error('mixamorig 뼈대가 아님');
+  // opt.boneName = 다른 뼈대의 이름 표(Mixamo 이름 → 그 뼈대의 이름, 2026-12-04 UTA = 언리얼 마네킹). 없으면 Mixamo(접두어 mixamorig)
+  const sb = opt.boneName ? n => obj.getObjectByName(opt.boneName(n)) : n => obj.getObjectByName('mixamorig' + n); if (!sb('Hips')) throw new Error(opt.boneName ? '이름 표의 뼈대가 아님' : 'mixamorig 뼈대가 아님');
   obj.updateMatrixWorld(true);
   const wp = b => b.getWorldPosition(V()), wq = b => b.getWorldQuaternion(new THREE.Quaternion());
   // 원본의 쉬는 자세

@@ -10,7 +10,8 @@ import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFile
 const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.resolve(HERE, '../src', f)).href);
 const THREE = await import('three');
 const { buildCharacter, DIM } = await imp('rig.js'), { poseRaw } = await imp('clipmotion.js');
-const G = JSON.parse(fs.readFileSync(path.resolve(HERE, '../assets_local/gallery.json'), 'utf8'));
+// GAL=다른 동작 보기 자료(2026-12-04: assets_local/uta/gallery_uta.json — 산 동작 UTA). 출력도 저장소 밖에 둔다
+const G = JSON.parse(fs.readFileSync(process.env.GAL ? path.resolve(process.env.GAL) : path.resolve(HERE, '../assets_local/gallery.json'), 'utf8'));
 const out = process.argv[2] || path.resolve(HERE, '../assets_local/clip_use.json');
 const rig = buildCharacter(), B = rig.bones, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), r3 = v => +v.toFixed(3), r2 = v => +v.toFixed(2), r1 = v => +v.toFixed(1), deg = r => r * 180 / Math.PI;
 const wp = n => B[n].getWorldPosition(V()), ARM = DIM.arm ?? (DIM.upperArm + DIM.foreArm), med = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : null; };
@@ -66,5 +67,5 @@ for (const [name, c] of Object.entries(G.clips)) { const R = rows[name], F = FR[
 // ③ 손·발을 옮기는 거리: 같은 손(발)의 잇따른 접촉 사이의 옮김(옆 · 위 · 앞뒤)과 걸린 시간
 for (const [name, c] of Object.entries(G.clips)) { const H = c.holds || [], mv = { hand: [], foot: [] }; for (const e of [0, 1, 2, 3]) { const hs = H.filter(h => h.e === e && (e >= 2 || (h.r ?? 1) >= 0.15)).sort((x, y) => x.f0 - y.f0); for (let i = 1; i < hs.length; i++) { const d = [0, 1, 2].map(k => hs[i].p[k] - hs[i - 1].p[k]), len = Math.hypot(...d); if (len < 0.10) continue; mv[e < 2 ? 'hand' : 'foot'].push({ e, d: d.map(r2), t: r2((hs[i].f0 - hs[i - 1].f1) / c.fps) }); } }
   if (mv.hand.length || mv.foot.length) rows[name].moves = mv; }
-fs.writeFileSync(out, JSON.stringify({ note: '받은 동작(Mixamo)을 이 뼈대로 틀어 잰 요약. 동작 값은 없다.', dim: { hipY: DIM.hipY, arm: ARM, leg: DIM.thigh + DIM.shin }, rows }, null, 0));
+fs.writeFileSync(out, JSON.stringify({ note: (process.env.GAL ? '받은 동작(' + path.basename(process.env.GAL) + ')' : '받은 동작(Mixamo)') + '을 이 뼈대로 틀어 잰 요약. 동작 값은 없다.', dim: { hipY: DIM.hipY, arm: ARM, leg: DIM.thigh + DIM.shin }, rows }, null, 0));
 console.log(out, Object.keys(rows).length, '동작 · 턱에 맞춰 본 것', Object.values(rows).filter(r => r.ledge).length, '· 뒤집은 짝', Object.values(rows).filter(r => r.mirror).length, '· 같은 것', Object.values(rows).filter(r => r.same).length);
