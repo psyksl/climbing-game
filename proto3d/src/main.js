@@ -17,9 +17,10 @@ import GALLERY from 'gallery-data'; // 동작 보기용 자료(받은 동작 전
 import { poseRaw } from './clipmotion.js';
 import { addArenaArt } from './arena_art.js';
 import { mountArenaMenu } from './arena_menu.js';
+import { mountPause } from './pause_menu.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.17.34';
+export const VERSION = 'p3d-0.17.35';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -296,8 +297,21 @@ function updateCamera(dt) {
 //   다른 색을 잡으면 코스 이름이 바뀌고 앞 코스의 "완등!"이 남았다). 문구는 임시(GPT에 디자인 요청)
 const gym = makeCourseState(world.courses || []);
 // p3d-0.17.26 능선 컵의 코스 고르기(왼쪽 아래 — GPT 시안): 고르면 그 코스의 시작 자리로(T와 같은 길). 카드 화면 뒤에서는 띄우지 않는다
-if (ARENA_ART && (!DRILL || DRILL.mode)) mountArenaMenu(ARENA_ART, id => { const k = (world.courses || []).findIndex(c => c.id === id); if (k < 0) return false; if (gal.on) galOpen(false); courseI = k; const C = world.courses[k], n = C.frame.n;
-  reset({ pos: C.startPos, yaw: C.startYaw }); cam.yaw = Math.atan2(n[0], n[2]) + (C.arenaCameraYaw ?? 0.25); cam.pitch = 0.12; cam.dist = cam.eff = 3.6; cam.follow = null; cam.dirEff = null; cam.target.set(C.startPos[0], 1.3, C.startPos[2]); courseSelect(gym, C, sim.tick); return true; });
+//   p3d-0.17.35: 자유 등반(id null) = 코스를 고르지 않은 상태(자리는 그대로). 연 동안 입력은 메뉴가 가진다(uiSync)
+const arenaMenu = ARENA_ART && (!DRILL || DRILL.mode) ? mountArenaMenu(ARENA_ART, id => { if (id === null) { courseI = -1; courseSelect(gym, null, sim.tick); return true; } const k = (world.courses || []).findIndex(c => c.id === id); if (k < 0) return false; if (gal.on) galOpen(false); courseI = k; const C = world.courses[k], n = C.frame.n;
+  reset({ pos: C.startPos, yaw: C.startYaw }); cam.yaw = Math.atan2(n[0], n[2]) + (C.arenaCameraYaw ?? 0.25); cam.pitch = 0.12; cam.dist = cam.eff = 3.6; cam.follow = null; cam.dirEff = null; cam.target.set(C.startPos[0], 1.3, C.startPos[2]); courseSelect(gym, C, sim.tick); return true; }, () => uiSync()) : null;
+// p3d-0.17.35 입력 소유권(GPT 0.17.34 검토 — 사용자 "방향키를 살짝만 눌러도 계속 걸어감 · 벽을 뚫고 다님"): 코스 메뉴·일시정지 창이 열리면 입력은 그 화면이 가진다.
+//   여는 순간 눌려 있던 키·단추를 모두 버리고(input.setUi — 떼어도 동작이 되지 않는다) 뻗던 손·끌던 시점을 거두고 모으던 점프를 뜨지 않고 거둔다(jumpCancel). 잡은 손·디딘 발은 그대로.
+//   닫힌 뒤에는 새로 누른 것부터 받는다. 일시정지 동안은 게임 계산이 멈춘다(메뉴만 열린 동안은 계산은 돈다 — 입력만 없다). OLDINPUTOWN = 버리기·거두기 없이 전처럼(창은 뜬다)
+let uiWas = false;
+function uiSync() { const why = pauseUi && pauseUi.isOpen() ? 'pause' : arenaMenu && arenaMenu.isOpen() ? 'menu' : false;
+  if (!globalThis.OLDINPUTOWN && why && !uiWas) { cancelHolds('ui'); pending.push({ type: 'jumpCancel' }); }
+  input.setUi(globalThis.OLDINPUTOWN ? false : why); paused = why === 'pause'; uiWas = why; }
+const pauseUi = DRILL ? null : mountPause({ course: arenaMenu ? () => arenaMenu.show(true) : null, help: () => { OPT.helpFold = false; OPT.helpFoldSet = true; saveOpt(); }, save: () => { playSave(); return '지금까지의 입력 기록을 파일로 내려받았어요.'; } }, () => uiSync());
+// Esc(창의 잡는 단계 — 메뉴 안에서 눌러도): 일시정지가 떠 있으면 닫고, 메뉴가 열려 있으면 닫고, 아니면 일시정지. 카드 빌드는 Esc = 카드 화면(그대로)
+if (pauseUi) addEventListener('keydown', e => { if (e.code !== 'Escape' || e.repeat) return; e.preventDefault(); e.stopPropagation(); if (pauseUi.isOpen()) pauseUi.close(); else if (arenaMenu && arenaMenu.isOpen()) arenaMenu.show(false); else pauseUi.open(); }, true);
+// 메뉴가 열린 채 게임 화면을 누르면 메뉴만 닫는다(그 누름은 손 뻗기가 되지 않는다 — 누를 때 입력이 아직 메뉴에 있었다). 창의 거품 단계라 input.js의 누름보다 뒤
+if (arenaMenu) addEventListener('mousedown', e => { if (arenaMenu.isOpen() && !arenaMenu.el.contains(e.target)) arenaMenu.show(false); });
 function gymStep(dt) { if (!world.gym) return; const K = sim.climb; courseStep(gym, { tick: sim.tick, on: K.on, onGround: !!body.onGround, pos: [body.pos.x, body.pos.y, body.pos.z], hands: K.hands.map(h => ({ st: h.st, box: h.st === 'hold' && h.edge ? h.edge.box : null })) }, dt); }
 // 코스 줄(p3d-0.15.2, GPT의 0.15.1 재검토 — 임시): 위에는 "자유 등반 · 코스 · 시도"만 짧게. 기록은 완등한 뒤에만, 손 홀드 색 준수(손만 검사하는 실험 규칙)는 진단(I)에서만 보인다
 const gymLine = () => { if (!world.gym) return ''; const v = courseView(gym), C = v.course, T = v.try, R = v.rec, sec = x => `${x.toFixed(1)}초`;
@@ -312,6 +326,10 @@ const gymLine = () => { if (!world.gym) return ''; const v = courseView(gym), C 
 const hud = document.createElement('div'); hud.id = 'hud'; document.body.appendChild(hud);
 const banner = document.createElement('div'); banner.id = 'banner'; document.body.appendChild(banner); // 영상용 장면 이름(시험이 정한다)
 const help = document.createElement('div'); help.id = 'help'; document.body.appendChild(help);
+// p3d-0.17.35 능선 컵 화면(GPT 0.17.34 시안 — 모양은 시안을 따름): 왼쪽 위 판 · 아래 가운데 조작 띠(좁은 창에서는 코스 단추 위로)
+if (ARENA_ART) { const st = document.createElement('style'); st.textContent = `#hud:not(.dev).arena{width:auto;max-width:min(360px,calc(100vw - 32px));background:#1b2421e6;border:1px solid #65746b;padding:9px 12px}#hud .atitle{font-size:15px}
+#help.strip{top:auto;right:auto;bottom:18px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;background:#1b2421;font-size:13px;padding:6px 11px}#help.strip i{font-style:normal;white-space:nowrap}#help.strip .k{min-width:0}
+@media(max-width:840px){#help.strip{bottom:64px}}@media(max-width:530px){#help.strip{font-size:11.5px}}`; document.head.appendChild(st); }
 // 잠깐 뜨는 알림(기록 저장 등 — 문구·모양 임시)
 // 파워 점프의 게이지(p3d-0.17.17 — 모양·자리 임시: GPT 시안 대기). 그리기는 계산이 정한 값(지상 body.pj · 벽 climb.pj의 g)을 읽기만 한다. Space를 PJ_SPLIT 넘게 누르고 있는 동안에만 보인다
 const pjEl = document.createElement('div'); pjEl.id = 'pjgauge'; pjEl.style.cssText = 'display:none;position:fixed;left:50%;bottom:118px;transform:translateX(-50%);width:min(320px,70vw);padding:6px 10px 8px;border-radius:9px;background:rgba(28,35,29,.9);color:#f3ecd6;font:12px/1.4 system-ui,sans-serif;pointer-events:none;z-index:30';
@@ -352,12 +370,15 @@ const CTX_KO = { ground: '지상 조작', wall: '벽 등반', view: '시점 보�
 let helpFor = '';
 // 조작 안내(임시 배치): 평소에는 지금 문맥에서 쓰는 키만 보인다. 개발·시험용 키와 다른 문맥의 키는 "조작표 모두 보기"로 편다
 function drawHelp() {
-  const m = input.st.mode, key = m + OPT.helpFold + OPT.dev + OPT.handMode + OPT.footAssist + OPT.wallRest + BIND.map(b => b.keys.join()).join('|'); if (key === helpFor) return; helpFor = key;
+  const m = input.st.mode, key = m + OPT.helpFold + OPT.dev + !!ARENA_ART + OPT.handMode + OPT.footAssist + OPT.wallRest + BIND.map(b => b.keys.join()).join('|'); if (key === helpFor) return; helpFor = key;
   const row = b => `<span class=k>${b.keys.map(keyName).filter((v, i, a) => a.indexOf(v) === i).join(' / ')}</span> ${b.label}`, kOf = id => keyName(BIND.find(b => b.id === id).keys[0]);
   const part = (c, on, dev) => { const L = BIND.filter(b => b.ctx.includes(c) && (dev || !b.dev) && (OPT.bodyKeys || !/^use(Hip|Lean|TwL|TwR)$/.test(b.id))); return L.length ? `<div class=${on ? 'on' : 'off'}><b>${CTX_KO[c]}</b>${on && c !== 'any' ? ' ← 지금' : ''}<br>${L.map(row).join('<br>')}</div>` : ''; };
   // p3d-0.15.3(임시 배치): 접힘 = 한 줄만. 펼침 = 지금 문맥 + 공통. 개발 모드 = 다른 문맥과 개발 키까지(개발 키는 개발 모드에서만 듣는다 — 보이는 줄과 듣는 키가 같다)
   // p3d-0.15.4(GPT 시안 — 사용자 확정 아님): 접힌 줄은 지금 문맥의 핵심만, 키는 실제 배정에서 가져온 키캡으로(글자를 고정해 적지 않는다). 개발 모드는 작은 배지
   const cap = (...ids) => `<span class=k>${ids.map(kOf).filter((v, i, a) => a.indexOf(v) === i).join(' ')}</span>`, badge = OPT.dev ? ' <span class=badge>개발 모드</span>' : '';
+  // p3d-0.17.35(GPT 0.17.34 시안): 능선 컵의 접힌 조작 띠 = 화면 아래 가운데 한 줄(이동 · 손 · 점프 · 다시 시작 · Esc 일시정지 · K 조작법). 펼침·개발 모드는 전처럼 오른쪽 위
+  help.classList.toggle('strip', !!(ARENA_ART && OPT.helpFold && !OPT.dev));
+  if (ARENA_ART && OPT.helpFold && !OPT.dev) { const i = t => `<i>${t}</i>`; help.innerHTML = (m === 'wall' ? [i(`${cap('bodyU', 'bodyL', 'bodyD', 'bodyR')} 몸`), i(`${cap('limbL', 'limbR')} 손`), i(`${cap('footMod')} + 클릭 발`)] : [i(`${cap('moveF', 'moveL', 'moveB', 'moveR')} 이동`), i(`${cap('run')} 달리기`), i(`${cap('limbL', 'limbR')} 손`)]).join('') + [i(`${cap('jump')} 점프`), i(`${cap('wallStart')} 다시 시작`), i(`<span class=k>Esc</span> 일시정지`), i(`${cap('helpAll')} 조작법`)].join(''); return; }
   if (OPT.helpFold) { help.innerHTML = `<b>조작</b>${badge} ` + (m === 'wall' ? `${cap('limbL', 'limbR')} 손 ${cap('footMod')} 발 선택 ${cap('bodyU', 'bodyL', 'bodyD', 'bodyR')} 몸 이동 ${OPT.bodyKeys ? `${cap('useHip')} 엉덩이 뒤로 ${cap('useLean')} 상체 뒤로 ${cap('useTwL', 'useTwR')} 몸 틀기 ` : ''}${cap('jump')} ${OPT.powerJump ? '점프(떼면 뜀 · 길게 = 세기)' : '점프'}` : `${cap('moveF', 'moveL', 'moveB', 'moveR')} 걷기 ${cap('run')} 달리기 ${cap('jump')} ${OPT.powerJump ? '점프(떼면 뜀 · 길게 = 세기)' : '점프'} ${cap('limbL', 'limbR')} 손`) + ` ${cap('helpAll')} 조작표 펼치기`; return; }
   help.innerHTML = `<b>조작 (임시 배치)</b>${badge}` + part(m, true, OPT.dev)
     + (OPT.dev ? ['ground', 'wall', 'view'].filter(c => c !== m && m !== 'gallery').map(c => part(c, false, true)).join('') + part('any', true, true) : part('any', true, false))
@@ -465,11 +486,16 @@ function drawHud(fps) {
   const v = Math.hypot(body.vel.x, body.vel.z), st = sim.motion.stats, K = sim.climb;
   const C = sim.clip, cap = C && C.w > 0.5, footName = (L, i) => cap ? (C.feet[i].step ? '고쳐 디딤' : C.feet[i].lock ? (C.feet[i].kind === 'heel' ? '디딤(뒤꿈치)' : '디딤(발끝)') : '옮기는 중') : L.mode === 'plant' ? (L.heel > 0 ? '디딤(뒤꿈치 듦)' : '디딤') : L.mode === 'swing' ? '옮기는 중' : '공중';
   // p3d-0.15.5(GPT의 0.15.4 화면 검토 — 시범 값, 사용자 확정 아님): 일반 화면의 상태 판은 폭 320px, 판 번호 · 코스 줄 · 문맥과 접촉 · 중요한 안내 · 마지막 기록 한 줄만. 몸·자세 방식·동작·설정 전체·기록 다섯 줄은 개발 모드(F2)에서 본다
-  hud.classList.toggle('dev', !!OPT.dev);
+  hud.classList.toggle('dev', !!OPT.dev); hud.classList.toggle('arena', !!ARENA_ART && !DSC);
   // p3d-0.17.15(GPT 0.17.13 검토의 카드 화면 시안): 카드 모드의 일반 화면은 왼쪽 위에 카드 제목 한 줄 + 판 번호(보조 글씨)와 꼭 알릴 것(오르기 막힘·올라서기 안내·손발을 보냈는데 안 된 까닭)만. 손·발 상태·설정 전문·기록은 F2
   if (DSC && !OPT.dev) { const K = sim.climb, now = (K.tick || 0) / 120, last = [...K.log].reverse().find(e => /^(reject|slip)$/.test(e.type)), recent = last && now - last.t < 6 && now >= last.t;
     hud.innerHTML = `<div class=dtitle>${DRILL.no}. ${DRILL.title}</div><div class=ver>${VERSION} · ${DRILL.wallLabel} · 손 옵션 ${DRILL.handsLabel}${SW_URL.length ? ' · 비교 스위치 ' + SW_URL.join(',') : ''} · ${keyName(BIND.find(b => b.id === 'devMode').keys[0])} 자세한 상태</div>`
       + upLine(K) + mtLine(K) + (recent ? `<div class=log>${footLog(last) || handLog(last) || `${LOG_KO[last.type] || last.type} ${last.why || ''}`}</div>` : '') + (slow ? `<div class=slow>느리게 ×0.25</div>` : '');
+    return; }
+  // p3d-0.17.35(GPT 0.17.34 시안): 능선 컵의 일반 화면 왼쪽 위 = 경기장 · 코스 · 시도/완등 + 꼭 알릴 것(오르기 막힘 · 올라서기 안내 · 손발을 보냈는데 안 된 까닭 — 6초)만. 손·발 상태·설정·기록 다섯 줄은 F2
+  if (ARENA_ART && !OPT.dev && !DSC) { const v2 = courseView(gym), C2 = v2.course, T2 = v2.try, now = (K.tick || 0) / 120, last = [...K.log].reverse().find(e => /^(reject|slip)$/.test(e.type)), recent = last && now - last.t < 6 && now >= last.t;
+    const fin = gymLine().match(/<div class=dim>마지막 홀드[^<]*<\/div>/), tr = !T2 ? '' : T2.done ? ` · <b>완등!</b> ${T2.doneT.toFixed(1)}초` : v2.live ? ` · 시도 ${T2.id} · ${((sim.tick - T2.t0) / 120).toFixed(1)}초` : '';
+    hud.innerHTML = `<div class=atitle><b>능선 컵</b> · ${C2 ? `<span style="color:${C2.color}">●</span> ${C2.name}` : '자유 등반'}${tr}</div>` + (fin ? fin[0] : '') + upLine(K) + mtLine(K) + (recent ? `<div class=log>${footLog(last) || handLog(last) || `${LOG_KO[last.type] || last.type} ${last.why || ''}`}</div>` : '') + (slow ? `<div class=slow>느리게 ×0.25</div>` : '') + `<div class=ver>${VERSION}${SW_URL.length ? ' · 비교 스위치 ' + SW_URL.join(',') : ''} · ${keyName(BIND.find(b => b.id === 'devMode').keys[0])} 자세한 상태</div>`;
     return; }
   hud.innerHTML = (!OPT.dev ? `<div class=ver>${VERSION}${DRILL && DRILL.mode ? ` · ${DRILL.name}(${DRILL.wallLabel} · 손 옵션 ${DRILL.handsLabel}) · Esc = 모드 고르기` : ''}${SW_URL.length ? ' · 비교 스위치 ' + SW_URL.join(',') : ''}</div>` : `<div class=ver>3D 모션 시제품 ${VERSION}${OLDRISE_URL ? ' · W 옛 빠르기(?oldrise)' : ''} · ${BODY === 'old' ? '옛 몸(자작)' : '사람형 몸(Quaternius 마네킹, CC0) · 자세 ' + ({ fb: '전신 자세 풀이(O = 옛 규칙과 바꾸기)', rule: '옛 규칙 0.10.4(O = 전신 자세 풀이)', base: '0.10.0', solve: '함께 고르기(실험)', ref: '참고 자세(실험)' })[POSTURE] + (globalThis.GRIP_FRAME ? ' · 손 접촉 틀(실험)' : '')}${SW_URL.length ? ' · 비교 스위치 ' + SW_URL.join(',') : ''}</div>`)
     + (!OPT.dev ? '' : K.on ? `<div><b>동작</b> 벽 등반(IK) <span class=dim>· 지상 동작: ${sim.clipSet && sim.useClip ? '캡처' : '자작'}</span></div>` : `<div><b>모션</b> ${!sim.clipSet ? '자작(코드로 만든 동작)' : sim.useClip ? `캡처 동작${cap ? '' : ' → 지금은 자작(웅크림·점프·착지)'}` : '자작(코드로 만든 동작)'}</div>`)
@@ -504,7 +530,7 @@ function frame(now) {
   if (input.wasPressed('viewMode')) { viewMode = !viewMode; cancelHolds('viewMode'); }
   input.setMode(gal.on ? 'gallery' : viewMode ? 'view' : sim.climb.on ? 'wall' : 'ground'); drawHelp();
   if (input.wasPressed('reset')) reset();
-  if (input.wasPressed('wallStart')) wallStart();
+  if (input.wasPressed('wallStart')) { wallStart(); if (arenaMenu) { const c = courseView(gym).course; arenaMenu.setCurrent(c ? c.id : null); } }
   if (input.wasPressed('handMode')) { cancelHolds('handMode'); OPT.handMode = OPT.handMode === 2 ? 1 : 2; userSet('handMode'); saveOpt(); }
   // 보조를 켜고 끄는 것은 "보조 다시 시작"의 뜻이다: 직접 뗀 발의 표시를 지운다(그 밖에는 그 발을 다시 보낼 때만 지워진다)
   if (input.wasPressed('poseAssist')) { OPT.poseAssist = !OPT.poseAssist; syncOpt(); saveOpt(); }
@@ -550,6 +576,8 @@ window.__p3 = {
   effect: () => sim.effect(),
   gestures: () => gest.log.map(g => ({ ...g })), aimHeld: () => aim.held.map(v => !!v), aimPick: () => aim.pick.slice(),
   worldBoxes: () => sim.world.boxes.map(x => ({ name: x.name || '', kind: x.kind || '', stair: !!x.stair, min: x.min.toArray(), max: x.max.toArray() })), scene: () => (DSC ? DSC.state() : null), drill: () => (DRILL ? { mode: DRILL.mode, no: DRILL.no, title: DRILL.title, wall: DRILL.wall, hands: DRILL.hands, wallLabel: DRILL.wallLabel, handsLabel: DRILL.handsLabel, open: modeOpen, paused } : null),
+  // p3d-0.17.35 입력 소유권 시험용(읽기만): UI가 입력을 가졌는가 · 멈춤 · 메뉴/일시정지 · 눌린 키(버림 표시 포함) · 뻗던 손 · 손·발 상태 · 지금 코스
+  ui: () => ({ ui: input.st.ui, paused, menu: !!(arenaMenu && arenaMenu.isOpen()), pause: !!(pauseUi && pauseUi.isOpen()), keys: input.peek(), held: aim.held.map(Boolean), pick: aim.pick.slice(), hands: sim.climb.hands.map(h => h.st), feet: sim.climb.feet.map(f => f.st), wall: sim.climb.on, course: (courseView(gym).course || {}).id || null, focus: document.activeElement ? document.activeElement.tagName + (document.activeElement.textContent || '').slice(0, 20) : null, help: help.className }),
   body: () => ({ pos: body.pos.toArray(), vel: body.vel.toArray(), yaw: body.yaw, onGround: body.onGround, charge: body.charge, t: body.t, events: body.events.slice() }),
   state: stateName, stats: () => ({ ...sim.motion.stats, stances: sim.motion.stats.stances.slice() }), resetStats: () => { Object.assign(sim.motion.stats, { maxSlide: 0, slideSum: 0, slideN: 0, maxRatio: 0, kneeFlip: 0, below: 0, stances: [], stanceMaxDev: 0, stanceMaxPath: 0 }); for (const L of sim.motion.legs) L.stance = null; },
   openStances: () => sim.motion.legs.filter(L => L.stance).map(L => ({ leg: L.s, maxDev: L.stance.maxDev, path: L.stance.path, kinds: L.stance.kinds.join('>') })),

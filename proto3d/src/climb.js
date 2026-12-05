@@ -1517,6 +1517,8 @@ export function command(S, c) {
   const K = S.climb, pt = c.p ? V(...c.p) : null;
   // 직접 뗀 발(userOff)은 사용자가 그 발을 다시 보내거나 보조를 켜고 끌 때(= 보조 다시 시작)까지 보조·벽 딛기가 다시 보내지 않는다.
   // 시간이 지났거나 손을 옮겼다고 다시 붙이지 않는다(p3d-0.8.1, GPT 결정. 0.7.0은 1.5초 뒤, 0.8.0은 손을 새로 잡으면 다시 보냈다)
+  // p3d-0.17.35 입력 소유권: 화면의 메뉴·일시정지가 입력을 가져가면 모으던 점프를 뜨지 않고 거둔다(그 Space의 뗌이 뜀이 되지 않게 — GPT 0.17.34 검토). 이미 다리를 펴기 시작한 밀기(push)는 그대로 둔다. 잡은 손·디딘 발은 건드리지 않는다
+  if (c.type === 'jumpCancel') { const b = S.body; if (b && b.pj) { b.pj = null; b.charging = false; b.events && b.events.push({ type: 'jumpCancel', t: b.t }); } if (K.pj) { K.pj = null; K.pjBack = null; note(S, 'cancel', null, 0, '뛰려던 앉기를 거둠(메뉴·일시정지)'); } return; } // 벽에서는 앉은 높이에 그대로 둔다(앉기 전 높이로 저절로 올리면 — pjBack — 두 손 + 두 발에서 한 발이 "다리가 닿는 범위를 벗어남"으로 떨어졌다). 올라가려면 W
   if (c.type === 'assistResume') { for (const F of K.feet) { F.userOff = false; F.offBox = null; } return; }
   if (c.type === 'release') { if (c.limb === 'hand') { K.hands[c.i].arm = null; K.hands[c.i].planWait = null; const had = K.hands.some(h => h.st === 'hold'); releaseHand(S, c.i, '놓음'); K.rjRelT = K.tick; if (had && K.on && !K.hands.some(h => h.st === 'hold')) relSnap(S); } else liftFoot(S, c.i, '뗌'); return; }
   if (c.type === 'hand') {

@@ -52,6 +52,14 @@ if (E.RJ) { for (const hold of HOLDS) for (const ord of (E.ORD || 'same,relThen,
     const lg = K.log.slice(k0), rj = lg.find(e => e.type === 'rjump'), ps = lg.find(e => e.type === 'push');
     console.log(`[발로 뛰기 · 누름 ${hold}걸음 · ${ord}] 게이지 ${g === null || g === undefined ? '없음' : f2(g)} → ${rj ? '발로 뜀: ' + rj.why : ps ? '벽 도약: ' + ps.why : '뜀 없음'} · 위 속도 최대 ${f2(vy)} · 오른 높이 ${f2(top - y0)}m · 골반 한 걸음 최대 ${(hop * 100).toFixed(1)}cm(${hopAt}걸음째) · 끝 ${sig()}`); }
   process.exit(0); }
+// CANCEL=1(p3d-0.17.35 입력 소유권): Space를 HOLD걸음 누른 채 메뉴·일시정지가 입력을 가져감 = 같은 걸음에 jumpCancel 명령 + Space 뗌 → 240걸음 동안 뜨지 않는가 · 손·발이 그대로인가 · 앉은 높이에서 돌아오는가
+if (E.CANCEL) { for (const sup of SUPS) for (const hold of HOLDS) { const s0 = prep(sup), K = sim.climb, b = sim.body, y0 = b.pos.y, k0 = K.log.length, ev0 = b.events.length; let vy = -9, top = -9;
+    inp = { jump: true }; step(hold); const sat = y0 - b.pos.y, pjAt = K.on ? !!K.pj : !!b.pj; inp = {}; step(1, [{ type: 'jumpCancel' }]);
+    for (let k = 0; k < 240; k++) { step(1); vy = Math.max(vy, b.vel.y); top = Math.max(top, b.pos.y); }
+    const lg = K.log.slice(k0).filter(e => E.CANCEL === '2' ? !/^(try|bump|plan|guard|blk)$/.test(e.type) : /^(push|rjump|cancel|slip|release)$/.test(e.type)).map(e => `${e.type}${e.why ? ' ' + e.why : ''}`), tk = b.events.slice(ev0).filter(e => /takeoff|push/.test(e.type)).length;
+    const kept = (a, b2) => [...a].every((c, i) => c === 'f' || c === b2[i]), m0 = s0.match(/손 (\S+) 발 (\S+)/), m1 = sig().match(/손 (\S+) 발 (\S+)/), okc = vy < 0.5 && tk === 0 && !lg.some(x => /^(push|rjump)/.test(x)) && kept(m0[1], m1[1]) && kept(m0[2], m1[2]); // 있던 잡기·디딤을 잃지 않음(빈 손발이 새로 닿는 것은 셈하지 않음)
+    console.log(`[취소 · ${sup} · 누름 ${hold}걸음] ${okc ? '통과' : '실패'} · ${s0} → ${sig()} · 모으던 중 ${pjAt} · 앉음 ${f2(sat)}m · 위 속도 최대 ${f2(vy)} · 뛴 사건 ${tk} · 끝 높이 처음에서 ${f2(b.pos.y - y0)}m · 기록 ${lg.join(' | ') || '없음'}`); }
+  process.exit(0); }
 for (const sup of SUPS) {
   if (E.EXPLORE) { // 바탕: S로 1.5초 내려 본다(어디까지 내려가고 무엇이 막는가) → 그 자세에서 옛 점프
     for (const pre of [0, 60, 180]) { const s0 = prep(sup); if (sup === 'ground') continue; const K = sim.climb, y0 = sim.body.pos.y, p0 = pose(); inp = { cy: -1 }; step(pre); inp = {}; step(pre ? 30 : 0); const y1 = sim.body.pos.y, p1 = pose(), s1 = sig(); let vy = -9, top = -9; inp = { jump: true }; for (let k = 0; k < 150; k++) { if (k === 30) inp = {}; step(1); vy = Math.max(vy, sim.body.vel.y); top = Math.max(top, sim.body.pos.y); }

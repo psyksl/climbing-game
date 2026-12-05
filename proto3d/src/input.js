@@ -78,14 +78,21 @@ export const TAP = { PX: 6, T: 0.35 };
 
 export function makeInput(el) {
   // down: 키 → 누른 순간의 { mode, x, y, t, moved }. pressed·released: 이번 화면 프레임에 새로 눌린·떼어진 키
-  const down = new Map(), pressed = new Map(), released = new Map(), st = { mdx: 0, mdy: 0, wheel: 0, mx: 0, my: 0, moved: false, mode: 'ground', has: false, dev: false };
+  const down = new Map(), pressed = new Map(), released = new Map(), st = { mdx: 0, mdy: 0, wheel: 0, mx: 0, my: 0, moved: false, mode: 'ground', has: false, dev: false, ui: false };
   // fresh = 실제로 새로 도착한 누름(마우스 단추의 mousedown, 반복이 아닌 keydown). 그 키가 아직 "눌린 채"로 남아 있으면(밖에서 떼어 뗌을 듣지 못했거나, 취소로 버린 누름이 남아 있거나)
   // 옛 기록을 치우고 새 누름으로 받는다(p3d-0.8.4, GPT P1: 취소 뒤 화면 밖에서 떼고 돌아와 누른 첫 클릭이 사라졌다). 키보드의 자동 반복(e.repeat)은 새 누름이 아니다
-  const press = (code, fresh = false) => { const old = down.get(code); if (old && fresh) { if (!old.dead) { old.dur = (performance.now() - old.t) / 1000; released.set(code, old); } down.delete(code); } if (!down.has(code)) { const rec = { mode: st.mode, x: st.mx, y: st.my, t: performance.now(), moved: 0, with: new Map([...down].map(([c, r]) => [c, r.mode])) }; pressed.set(code, rec); down.set(code, rec); } }; // with = 이 키를 누른 순간(이벤트 시각)에 눌려 있던 다른 키와 그 키를 누른 문맥
+  // p3d-0.17.35 입력 소유권(GPT 0.17.34 검토 — 사용자 "방향키를 살짝만 눌러도 계속 걸어감"): 화면의 메뉴·일시정지가 입력을 가진 동안(st.ui)에는 새 누름을 게임에 만들지 않는다.
+  //   UI가 입력을 가져가는 순간 눌려 있던 키·단추는 모두 버린다(take — 떼어도 동작이 되지 않는다). UI가 닫힌 뒤에는 새로 누른 것부터 받는다. OLDINPUTOWN = 전처럼
+  const own = () => !globalThis.OLDINPUTOWN;
+  const press = (code, fresh = false) => { if (st.ui && own()) return; const old = down.get(code); if (old && fresh) { if (!old.dead) { old.dur = (performance.now() - old.t) / 1000; released.set(code, old); } down.delete(code); } if (!down.has(code)) { const rec = { mode: st.mode, x: st.mx, y: st.my, t: performance.now(), moved: 0, with: new Map([...down].filter(([, r]) => !own() || !r.dead).map(([c, r]) => [c, r.mode])) }; pressed.set(code, rec); down.set(code, rec); } }; // with = 이 키를 누른 순간(이벤트 시각)에 눌려 있던 다른 키와 그 키를 누른 문맥
   const lift = code => { const rec = down.get(code); if (rec) { rec.dur = (performance.now() - rec.t) / 1000; released.set(code, rec); down.delete(code); } };
-  addEventListener('keydown', e => { if (e.code === 'Space' || e.code === 'Tab' || e.code === 'F2') e.preventDefault(); press(e.code, !e.repeat); });
+  addEventListener('keydown', e => { if (!(st.ui && own()) && (e.code === 'Space' || e.code === 'Tab' || e.code === 'F2')) e.preventDefault(); press(e.code, !e.repeat); }); // UI가 입력을 가진 동안엔 Space·Tab을 막지 않는다(창의 단추를 Tab으로 옮기고 Space로 누른다)
   addEventListener('keyup', e => { lift(e.code); });
-  const drop = () => { down.clear(); pressed.clear(); released.clear(); };
+  // p3d-0.17.35: 뗌은 창의 잡는 단계에서 먼저 듣는다 — 코스 메뉴가 메뉴 안에서 난 keyup·mouseup을 막아(stopPropagation) 누른 채 메뉴로 간 W가 눌린 채로 남았다(GPT 재현). 뗌을 두 번 들어도 두 번째는 할 일이 없다
+  addEventListener('keyup', e => { if (own()) lift(e.code); }, true);
+  // 모든 누름을 버린다(UI가 입력을 가져갈 때·창이 포커스를 잃을 때): 기록은 남기고 버림 표시만 — 누른 채 돌아온 키의 자동 반복이 새 누름이 되지 않는다(새로 눌러야 한다)
+  const take = () => { let n = 0; for (const m of [down, pressed, released]) for (const r of m.values()) if (!r.dead) { r.dead = true; n++; } return n; };
+  const drop = () => { if (own()) { take(); return; } down.clear(); pressed.clear(); released.clear(); };
   addEventListener('blur', drop); document.addEventListener('visibilitychange', () => { if (document.hidden) drop(); });
   // 돌아왔을 때의 단추 상태(e.buttons): 눌린 것으로 남아 있는 마우스 단추가 실제로는 떼어져 있으면 그 기록을 치운다. 버린 누름(dead)은 조용히, 살아 있는 누름은 보통의 뗌으로.
   // 누른 채 돌아온 것(buttons에 그 단추가 남아 있음)은 그대로 둔다 — 버린 누름은 버린 채로 남아 새 명령이 되지 않는다
@@ -94,6 +101,7 @@ export function makeInput(el) {
   el.addEventListener('mousemove', e => { st.mdx += e.movementX || 0; st.mdy += e.movementY || 0; st.mx = e.clientX; st.my = e.clientY; st.has = true; st.moved = true; for (const rec of down.values()) rec.moved = Math.max(rec.moved, Math.hypot(e.clientX - rec.x, e.clientY - rec.y)); syncButtons(e); });
   el.addEventListener('mousedown', e => { e.preventDefault(); st.mx = e.clientX; st.my = e.clientY; st.has = true; press(`Mouse${e.button}`, true); });
   addEventListener('mouseup', e => { lift(`Mouse${e.button}`); });
+  addEventListener('mouseup', e => { if (own()) lift(`Mouse${e.button}`); }, true);
   el.addEventListener('contextmenu', e => e.preventDefault());
   el.addEventListener('wheel', e => { e.preventDefault(); st.wheel += Math.sign(e.deltaY); }, { passive: false });
   // 그 키 누름이 이 동작을 일으키는가: 문맥이 맞고, 누른 뒤로 문맥이 바뀌지 않았을 때
@@ -117,7 +125,9 @@ export function makeInput(el) {
   // 단추를 뗐다가 다시 눌러야 새 누름이다(눌린 채인 키는 press가 새 기록을 만들지 않는다)
   const kill = id => { const b = find(id); let n = 0; if (b) for (const k of b.keys) for (const m of [down, pressed, released]) { const r = m.get(k); if (r && !r.dead) { r.dead = true; n++; } } return n > 0; };
   return {
-    down, isDown, heldFrom, wasPressed, wasReleased, pressedWith, dragging, tapped, kill, st,
+    down, isDown, heldFrom, wasPressed, wasReleased, pressedWith, dragging, tapped, kill, take, st,
+    // UI가 입력을 가져감(why = 'menu' | 'pause' …) / 돌려줌(false). 가져가는 순간 눌린 것을 모두 버린다. 돌려받은 뒤엔 새 누름부터
+    setUi(why) { const was = st.ui; st.ui = why || false; return !was && st.ui && own() ? take() : 0; },
     setMode(m) { st.mode = m; }, setDev(v) { st.dev = !!v; },
     // 읽기만(p3d-0.17.4 뒤, 입력 계측): 이번 화면 프레임에 새로 눌린·떼어진 키와 그 누름의 문맥·버림 표시
     peek: () => ({ pressed: [...pressed].map(([k, r]) => [k, r.mode, !!r.dead]), released: [...released.keys()], down: [...down].map(([k, r]) => [k, r.mode, !!r.dead]) }),
