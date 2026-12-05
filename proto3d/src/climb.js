@@ -10,7 +10,7 @@ import { aimBone, setWorldQuat, twoBone, worldPos } from './ik.js';
 import { featOf, lookup } from './refpose.js';
 import { fk as fbFK, makeFB, stepFB, solveStep as fbSolve, FBI, FBW, fbHeldPen, fbFollow, fbCom0 } from './fbik.js';
 import { actStart, stepAct, poseAct, downStart, DOWNA } from './clipact.js';
-import { ccOn, ccStep, ccPose, ccEnterTick } from './clipclimb.js';
+import { ccOn, ccStep, ccPose, ccEnterTick, ccCommand } from './clipclimb.js';
 import { arenaHandEdges, arenaInside, arenaLocal, arenaVector, arenaSupport } from './arena.js';
 import { legExcess, legParts, kneeExcess, clampKnee, legMin, armExcess, clampElbow, fitPole, fitPoleLow, HS } from './anat.js';
 
@@ -563,7 +563,9 @@ export const optEffect = opt => { const o = opt || {}, poseAssist = (!!o.poseAss
   const pjump = (!!o.powerJump || !!globalThis.POWERJUMP) && !globalThis.NOPOWERJUMP;
   // cc = 동작 중심 등반(p3d-0.18.0, 옵션 clipClimb — 받은 동작 자료에 UTA 벽 동작이 있을 때만 실제로 쓰인다: clipclimb.js ccOn)
   const cc = !!o.clipClimb;
-  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys, side, back, knee, over, top, topc, utat, down, fh, fsnap, rjump, palmp, pjump, cc }; };
+  // ccpick = 동작 중심 등반의 손발 고르기(p3d-0.18.1, 옵션 ccPick — clipClimb 켬에서만): 누른 홀드로 그 손발을 받은 동작으로 옮기고 WASD는 몸만
+  const ccpick = cc && !!o.ccPick;
+  return { poseAssist, link, pressSet, press: pressSet || link, pressByLink: link && !pressSet, plan, easy, autoBody, guard, wclear, dry, pass, high, soft, use, keys, side, back, knee, over, top, topc, utat, down, fh, fsnap, rjump, palmp, pjump, cc, ccpick }; };
 const footOnly = S => optEffect(S.opt).fh;
 // 높은 발의 범위를 관절 모듈에 적는다(판정·IK·전신 풀이가 같은 범위를 읽는다). 걸음·명령·미리보기의 들머리에서 부른다
 const syncHS = S => { const on = optEffect(S.opt).high, G = globalThis; HS.hip = on ? (G.HS_HIP ?? CL.HS_HIP) * deg : 0; HS.tw = on ? (G.HS_TW ?? CL.HS_TW) * deg : 0; HS.line = on ? (G.HS_LINE ?? CL.HS_LINE) * deg : 0; };
@@ -1524,7 +1526,8 @@ export function command(S, c) {
   // p3d-0.17.35 입력 소유권: 화면의 메뉴·일시정지가 입력을 가져가면 모으던 점프를 뜨지 않고 거둔다(그 Space의 뗌이 뜀이 되지 않게 — GPT 0.17.34 검토). 이미 다리를 펴기 시작한 밀기(push)는 그대로 둔다. 잡은 손·디딘 발은 건드리지 않는다
   if (c.type === 'jumpCancel') { const b = S.body; if (b && b.pj) { b.pj = null; b.charging = false; b.events && b.events.push({ type: 'jumpCancel', t: b.t }); } if (K.pj) { K.pj = null; K.pjBack = null; note(S, 'cancel', null, 0, '뛰려던 앉기를 거둠(메뉴·일시정지)'); } return; } // 벽에서는 앉은 높이에 그대로 둔다(앉기 전 높이로 저절로 올리면 — pjBack — 두 손 + 두 발에서 한 발이 "다리가 닿는 범위를 벗어남"으로 떨어졌다). 올라가려면 W
   // p3d-0.18.0 동작 중심 등반(옵션 clipClimb): 손·발을 하나씩 보내는 명령은 쓰지 않는다(옮기기는 방향 키 — clipclimb.js)
-  if (ccOn(S) && (c.type === 'hand' || c.type === 'foot' || c.type === 'release')) return;
+  // p3d-0.18.1 손발 고르기(옵션 ccPick): 누른 손·발은 동작 중심 등반이 받아 받은 동작으로 옮긴다(clipclimb.js ccCommand). 놓기(Q·E)는 아직 없음
+  if (ccOn(S) && (c.type === 'hand' || c.type === 'foot' || c.type === 'release')) { ccCommand(S, c); return; }
   if (c.type === 'assistResume') { for (const F of K.feet) { F.userOff = false; F.offBox = null; } return; }
   if (c.type === 'release') { if (c.limb === 'hand') { K.hands[c.i].arm = null; K.hands[c.i].planWait = null; const had = K.hands.some(h => h.st === 'hold'); releaseHand(S, c.i, '놓음'); K.rjRelT = K.tick; if (had && K.on && !K.hands.some(h => h.st === 'hold')) relSnap(S); } else liftFoot(S, c.i, '뗌'); return; }
   if (c.type === 'hand') {

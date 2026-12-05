@@ -9,6 +9,8 @@ const read = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')), map = 
 let PROFILE = (fs.readFileSync(path.join(HERE, 'play_build.mjs'), 'utf8').match(/const PROFILE = '([^']+)'/) || [])[1]; if (!PROFILE) throw new Error('play_build.mjs의 PROFILE을 못 읽음');
 // CC=1 = 동작 중심 등반(p3d-0.18.0 clipClimb — 받은 동작 UTA가 든 빌드에서만 뜻이 있다)
 if (process.env.CC === '1') PROFILE += '&cc=1';
+// CCPICK=1 = 손발 고르기(p3d-0.18.1 ccPick — 클릭 = 손 · Shift+클릭 = 발 · WASD = 몸 자리)
+if (process.env.CCPICK === '1') PROFILE += '&cc=1&ccpick=1';
 let h = fs.readFileSync(src, 'utf8'); const i = h.indexOf('<script'); if (i < 0) throw new Error('script 없음');
 const js = v => JSON.stringify(v).replace(/</g, '\\u003c');
 h = h.slice(0, i) + `<script>globalThis.P3D_ALLEY=${js({ map, coll })};globalThis.P3D_ALLEY_GLB=${js(glb.toString('base64'))};globalThis.P3D_PROFILE=${js(PROFILE)};globalThis.P3D_QUIET=true;</script>\n` + h.slice(i);
