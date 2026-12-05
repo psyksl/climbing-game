@@ -680,6 +680,8 @@ export function handFits(world, g) { const H = DIM.grip && DIM.grip.hand; if (!H
   for (const p of pts) for (const b of world.boxes) { if (b === g.edge.box || b.kind === 'floor') continue; if (Math.min(p.x - b.min.x, b.max.x - p.x, p.y - b.min.y, b.max.y - p.y, p.z - b.min.z, b.max.z - p.z) > 0.005 && (!b.arenaRotation || arenaInside(b, p, 0.005))) return false; }
   return true; }
 // 팔이 그 자리에 놓일 수 있는가: 어깨가 돌아가는 방향인지, 팔이 벽·턱이나 제 몸을 지나가지 않는지
+// (진단 · 읽기만) 잡은 팔의 팔뚝이 제 몸에 겹친 깊이 — armCheck와 같은 heldPole로. 뻗기 전 검사의 예측(PLANTRACE)과 실제 걸음을 같은 잣대로 맞대는 데 쓴다
+export function armSelfDepth(S, i, sh, goal) { const { ik, self } = heldPole(S, i ? 'R' : 'L', sh, goal, S.body.yaw, i ? -1 : 1, S.climb.on && S.climb.T ? S.climb.T.qC : null, null); return { d: sd(self, 'body'), head: !!(self && self.body && self.body.head), mid: [ik.mid.x, ik.mid.y, ik.mid.z] }; }
 function armCheck(S, i, sh, goal, n) {
   const B = S.rig.bones, sx = i ? -1 : 1, yaw = S.body.yaw, fwd = V(Math.sin(yaw), 0, Math.cos(yaw)), dir = goal.clone().sub(sh).normalize();
   if (dir.dot(fwd) < CL.SHOULDER_BACK) return '어깨가 돌아가지 않는 방향(등 뒤)';
@@ -923,6 +925,14 @@ const PLAN_TOL = { pos: 0.003, ang: 0.01, vel: 0.15 };
 // 겨눈 점을 가만히 보고 있을 때 가슴이 따라갈 좌우 각(stepClimb의 K.aim 목표와 뻗기 전 검사가 같은 식을 쓴다)
 function aimYawFor(b, look, fwd, left) { const d = look.clone().sub(V(b.pos.x, b.pos.y + 1.68, b.pos.z)), f = d.dot(fwd), l = d.dot(left); return f > -0.1 ? clamp(Math.atan2(l, Math.max(0.15, f)), -1, 1) * (globalThis.AIM_YAW ?? CL.AIM_YAW) : 0; }
 // 머리가 그 점을 볼 때의 좌우·위아래 각(가슴 기준. stepClimb의 머리 목표와 뻗기 전 검사가 같은 식을 쓴다). 등 뒤면 null
+// 잡은 팔이 머리에 닿으면 머리가 비킨다(K.hg — p3d-0.8.6). 실제 걸음과 뻗기 전 검사의 예측(p3d-0.17.33)이 같은 함수를 쓴다. g = { x, z }를 바꾼다
+//   held = [{ i, s, goal }] · 돌려줌 = { hit: 닿음, loose: 여유 1.5cm를 두고도 닿지 않음 }
+function heldHeadYield(S, Tn, held, g, fwd, left, dt, yaw, onPole) { let hit = false, loose = true;
+  for (const h of held) { const hp = heldPole(S, h.s, Tn.sh[h.i], h.goal, yaw, h.i ? -1 : 1, Tn.qC), sf = hp.self && hp.self.body && hp.self.body.head ? hp.self.body : null; if (onPole) onPole(h, hp);
+    // 사람형 몸은 세 배 빨리 비킨다(p3d-0.10.1: 땅 → 벽 섞기 동안 머리가 팔에 5걸음 겹쳤다)
+    if (sf) { hit = true; const k = Math.min(sf.d / 0.01, 2) * 5 * dt / 0.65 * 0.1 * (DIM.boxCollide ? 3 : 1); g.x += -sf.n.dot(fwd) * k * 6.5; g.z += sf.n.dot(left) * k * 6.5; }
+    else if (loose) { const s2 = armSelf(selfShapes(S, h.i), hp.ik, Tn.sh[h.i], 0.015); if (s2 && s2.body && s2.body.head) loose = false; } }
+  return { hit, loose }; }
 function lookAnglesFor(T, tgt) { const d = tgt.clone().sub(T.head).applyQuaternion(T.qC.clone().invert()); return d.z > -0.1 ? [clamp(Math.atan2(d.x, d.z), -1.0, 1.0), clamp(-Math.atan2(d.y, Math.hypot(d.x, d.z)), -0.7, 0.8)] : null; }
 const planF3 = v => `${v.x.toFixed(3)},${v.y.toFixed(3)},${v.z.toFixed(3)}`;
 // 답의 표식: key = 같아야 하는 것(손·목표·손발의 상태와 자리(1mm)·검사가 읽는 옵션과 스위치) / 나머지 = PLAN_TOL 안이어야 하는 것(몸의 자리·방향, 전신 자세의 풀이 값·쓰는 값·빠르기)
@@ -945,7 +955,7 @@ function planSnap(S, i, goal) { const K = S.climb, fb = K.fb, c = fb && fb.ctx, 
   const held = K.hands.filter(h => h.i !== i && h.st === 'hold'); if (!held.length) return null;
   const yaw = b.yaw, left = V(Math.cos(yaw), 0, -Math.sin(yaw)), fwd = V(Math.sin(yaw), 0, Math.cos(yaw)), H = K.hands[i];
   return { c, xs: Float64Array.from(fb.xs), x: Float64Array.from(fb.x), v: Float64Array.from(fb.v), hang: fb.hang, sup: fb.sup, cost: fb.cost, axis: fb.axis, held: held.map(h => ({ i: h.i, goal: h.goal.clone() })), left, fwd,
-    pos: b.pos.clone(), yaw, pz: { ...K.pz }, lean: { ...K.lean }, hg: K.hg ? { ...K.hg } : null, hc: K.hc, shrug: K.shrug.slice(), aim0: K.aim ? K.aim.y : 0, aimT: poseAssistOn(S) && !globalThis.OLDAIMBODY ? aimYawFor(b, goal, fwd, left) : 0, sh0: K.T.sh[i].clone(), w0: (H.w || K.T.sh[i]).clone() }; }
+    pos: b.pos.clone(), yaw, pz: { ...K.pz }, lean: { ...K.lean }, hg: K.hg ? { ...K.hg } : null, hc: K.hc, shrug: K.shrug.slice(), aim0: K.aim ? K.aim.y : 0, aimT: poseAssistOn(S) && !globalThis.OLDAIMBODY ? aimYawFor(b, goal, fwd, left) : 0, sh0: K.T.sh[i].clone(), w0: (H.w || K.T.sh[i]).clone(), lookK: K.lookK ?? 1 }; }
 // 예측 하나(멈출 수 있는 작업 — yield 한 번 = 일 한 단위). 상태를 바꾸지 않는다(판정할 때만 K.fb·K.T·그 손의 상태를 잠깐 바꾸고 그 자리에서 되돌린다)
 function* planReachG(S, i, goal, prot, sn) {
   const K = S.climb, b = S.body, c = sn.c, dt = 1 / 120, a3 = v => [v.x, v.y, v.z], H = K.hands[i], G = globalThis, FULL = !!G.PLAN_FULL, EV = FULL ? 2 : 4;
@@ -954,15 +964,22 @@ function* planReachG(S, i, goal, prot, sn) {
   const mk = st => { const A = fbAims(S, st === 2 ? sn.held : [...sn.held, { goal }], sn.left, sn.fwd), aimY = G.OLDPLANAIM ? sn.aim0 : st === 2 ? 0 : sn.aimT;
     return { ...c, axis: a3(A.ax), yawT: A.yawT + aimY, twist, arms: c.arms.map((a, j) => (j === i ? { st, goal: a3(goal), w: 1, clr: 0, clr0: null, pole: null, low: 0, cone: 0 } : prot && a.st === 1 && a.pole ? { ...a, clr: 1, clr0: [-9, -9] } : a)), shr: c.shr.map((v, j) => (j === i ? (st === 2 && goal.y > b.pos.y + 1.4 ? 0.40 : 0) : st === 2 ? 0 : v)) }; };
   const jam = [0, 0], jmax = [0, 0], jph = ['', ''], x0 = [sn.x[FBI.YC], sn.x[FBI.PC], sn.x[FBI.RC]], dev = [0, 0, 0], LOSE = G.PLAN_LOSE ?? 0.15, R = { lose: -1, when: '', t: 0, why: '', jam: jmax, dev, far: null, prot, units: 0 };
+  // p3d-0.17.33: 예측에서도 머리가 잡은 팔을 비킨다(실제 걸음과 같은 heldHeadYield · 고개 돌리기 줄임 K.lookK도 같은 빠르기). 전에는 계산을 시작한 때의 K.hg·K.lookK로 굳혀,
+  //   머리가 목표 쪽으로 다 돌아간 채 잡은 팔에 4cm까지 들어가 "팔이 머리를 지나감 → 버티는 팔이 몸에 걸려 그렇게는 뻗지 못함"이었다(완등 홀드의 첫 손 — 실제로 보내면 머리가 비켜 겹침 2mm 아래). OLDPLANYIELD = 전처럼
+  const YLD = !G.OLDPLANYIELD && !G.NOSELF, yS = { hg: sn.hg ? { ...sn.hg } : { x: 0, z: 0 }, lk: sn.lookK, held: sn.held.map(h => ({ i: h.i, s: h.i ? 'R' : 'L', goal: h.goal })) };
   const dist = sn.w0.distanceTo(goal), T1 = clamp(0.2 + 0.45 * dist, 0.25, 0.7), T2 = G.PLAN_T2 ?? 0.6, NV = f2.xs.length; let hst = 'reach';
   // 판정 한 번: 굴려 본 자세를 잠깐 입혀 물리와 같은 함수로 본다
   //   몸의 자리·방향, 머리·목이 보는 쪽과 몸의 층(K.pz·K.lean·K.hg·K.hc·K.shrug — torso가 읽는다)도 계산을 시작한 때의 것으로: 작업이 몇 걸음에 걸치는 동안 머리가 겨눈 쪽으로 더 돌면 "팔이 머리를 지나감"의 답이 달라졌다(같은 상태의 답이 계산을 나눈 방식에 따라 갈렸다)
-  const pos1 = V(), check = (who, ph, t) => { const fb0 = K.fb, T0 = K.T, st0 = H.st, g0 = H.goal, yaw1 = b.yaw, pz1 = K.pz, lean1 = K.lean, hg1 = K.hg, hc1 = K.hc, shr1 = K.shrug; pos1.copy(b.pos); try { K.fb = f2; H.st = hst; H.goal = goal; b.pos.copy(sn.pos); b.yaw = sn.yaw; K.pz = sn.pz; K.lean = sn.lean; K.hg = sn.hg; K.hc = sn.hc; K.shrug = sn.shrug; K.T = torso(b, K);
+  const pos1 = V(), check = (who, ph, t) => { const fb0 = K.fb, T0 = K.T, st0 = H.st, g0 = H.goal, yaw1 = b.yaw, pz1 = K.pz, lean1 = K.lean, hg1 = K.hg, hc1 = K.hc, shr1 = K.shrug; pos1.copy(b.pos); try { K.fb = f2; H.st = hst; H.goal = goal; b.pos.copy(sn.pos); b.yaw = sn.yaw; K.pz = sn.pz; K.lean = sn.lean; K.hg = YLD ? yS.hg : sn.hg; K.hc = sn.hc; K.shrug = sn.shrug; K.T = torso(b, K);
       // 머리: 손을 뻗는 동안 머리는 그 목표를 본다(0.09초로 따라간다) → 굴려 본 가슴에서 그 목표를 볼 때의 각으로 다시 세운다. 누른 순간의 고개(겨눈 지 얼마 안 됐으면 아직 덜 돌아가 있다)를 그대로 쓰면 같은 요청의 답이 겨눈 시간에 따라 갈렸다
-      if (!G.OLDPLANAIM) { const lk = lookAnglesFor(K.T, goal); if (lk) { K.pz = { ...sn.pz, lookY: lk[0], lookP: lk[1] }; K.T = torso(b, K); } }
+      if (!G.OLDPLANAIM) { const lk = lookAnglesFor(K.T, goal), m = YLD ? yS.lk : G.PLANLOOKK ? sn.lookK : 1; if (lk) { K.pz = { ...sn.pz, lookY: lk[0] * m, lookP: lk[1] * m }; K.T = torso(b, K); } }
       dev[0] = Math.max(dev[0], Math.abs(f2.x[FBI.YC] - x0[0])); dev[1] = Math.max(dev[1], Math.abs(f2.x[FBI.PC] - x0[1])); dev[2] = Math.max(dev[2], Math.abs(f2.x[FBI.RC] - x0[2]));
       // 놓치는 때의 갈래는 그 걸림이 **시작된** 때로 정한다(p3d-0.15.6): 뻗는 동안 걸리기 시작해 잡은 뒤까지 이어진 것은 '뻗는 중'이다 — 0.15.5는 0.15초를 넘긴 때로 갈라, 잡기 직전에 시작된 걸림을 '잡은 뒤'로 보고 막지 않았다(노랑 3)
+      if (G.PLANTRACE) G.PLANTRACE.push({ t, ph, prot, head: a3(K.T.head), sh: K.T.sh.map(a3), hg: K.hg ? { ...K.hg } : null, look: [K.pz.lookY, K.pz.lookP], cf: a3(V(0, 0, 1).applyQuaternion(K.T.qC)), x: Array.from(f2.x), arms: who.map(([j, gj]) => ({ j, w: armCheck(S, j, K.T.sh[j], gj), ...armSelfDepth(S, j, K.T.sh[j], gj) })) });
       for (const [j, gj] of who) { const w = armCheck(S, j, K.T.sh[j], gj); if (w && !(jam[j] > 0)) jph[j] = ph; jam[j] = w ? jam[j] + EV * dt : 0; jmax[j] = Math.max(jmax[j], jam[j]); if (jam[j] > LOSE - 1e-6 && R.lose < 0) { R.lose = j; R.when = G.OLDPLANAIM ? ph : jph[j]; R.t = t; R.why = w; } }
+      // 머리 비키기를 다음 판정에(실제 걸음처럼 한 걸음 늦게) — 판정 사이의 시간(EV걸음)만큼
+      if (YLD) { const dtc = EV * dt, gy = yS.hg, r = heldHeadYield(S, K.T, yS.held, gy, sn.fwd, sn.left, dtc, sn.yaw); if (!r.hit && r.loose) { const k = Math.exp(-1.2 * dtc); gy.x *= k; gy.z *= k; } gy.x = clamp(gy.x, -0.35, 0.35); gy.z = clamp(gy.z, -0.35, 0.35);
+        yS.lk = poseAssistOn(S) && !G.OLDLOOKYIELD ? clamp(yS.lk + (r.hit ? -6 * dtc : r.loose ? 1.5 * dtc : 0), 0, 1) : 1; }
     } finally { K.fb = fb0; K.T = T0; H.st = st0; H.goal = g0; b.pos.copy(pos1); b.yaw = yaw1; K.pz = pz1; K.lean = lean1; K.hg = hg1; K.hc = hc1; K.shrug = shr1; } };
   function* run(cx, T, ph, t0, who) { const n = Math.round(T / dt); let xa = null, xb = null, kN = 1;
     if (!FULL) { xa = Float64Array.from(f2.xs); xb = Float64Array.from(f2.xs); let prev = null; for (let it = 0; it < 16; it++) { fbSolve(xb, cx, 1, 0.12); R.units++; yield 1; let m = 0; if (prev) for (let a = 0; a < NV; a++) m = Math.max(m, Math.abs(xb[a] - prev[a])); if (prev && m < 0.004) break; prev = Float64Array.from(xb); }
@@ -995,6 +1012,8 @@ function* planDecideG(S, i, goal, sn) { const a = yield* planReachG(S, i, goal, 
     //   완등 홀드의 첫 손(왼손이 몸 위 · 몸이 왼쪽으로 치우쳐 곧은 팔에 매달림): 예측은 "지키면 3 ~ 9cm 모자람"인데 실제로 지키며 뻗으면 닿았다(끝 자세로 한 예측 — 뻗는 동안 몸이 옮겨 가는 몫을 못 본다).
     //   그냥 뻗으면 넉넉히 닿는 것(a.far <= 0)에만 · 지키는 자세의 모자람이 PLAN_GFAR(10cm · 실험값) 안일 때만. 버티는 손은 지키는 예측에서 놓치지 않는다
     if (!globalThis.OLDGUARDNEAR && g && g.lose < 0 && a.far <= 0 && g.far <= (globalThis.PLAN_GFAR ?? CL.PLAN_GFAR)) return { act: 'guard', a, g, near: true };
+    // (시험 스위치 · 기본 끔) JAMGO = 이 거부를 하지 않고 그냥 보냄 — 거부된 상태에서 실제로 보내면 어떻게 되는지 같은 기록으로 재기 위한 것
+    if (globalThis.JAMGO && a.far <= 0) return { act: 'go', a, g, after: true };
     return { act: 'deny', kind: 'jam', why: '버티는 팔이 몸에 걸려 그렇게는 뻗지 못함', a, g }; }
   const g = guardOk ? yield* planReachG(S, i, goal, true, sn) : null; if (g && g.lose < 0 && g.far <= 0.02) return { act: 'guard', a, g };
   return { act: 'go', a, g, after: true }; }
@@ -1544,7 +1563,7 @@ export function command(S, c) {
       if (!pl) { H.planWait = { p: c.p.slice(), goal: goal.clone(), armed: !!c.armed, st: H.st, t: 0, src: !!(c.pick || c.fromPick) }; H.why = ''; return; }
       if (pl.near) { K.planNear = (K.planNear || 0) + 1; if (globalThis.NEARDBG) console.log(`  [지키며 보냄] 걸음 ${K.tick} ${c.i ? '오른' : '왼'}손 · 그냥 뻗으면 모자람 ${pl.a.far.toFixed(3)} · 지키면 ${pl.g.far.toFixed(3)}`); }
       K.planLast = { tick: K.tick, i: c.i, act: pl.act, kind: pl.kind || '', units: (pl.a ? pl.a.units : 0) + (pl.g ? pl.g.units : 0), waited: K.planWaited || 0 };
-      if (pl.act !== 'go' || pl.after) note(S, 'plan', 'hand', c.i, pl.act === 'deny' ? (pl.kind === 'far' ? '닿지 않고 뻗으면 버티는 손이 풀림 → 뻗지 않음' : '뻗는 동안 버티는 손이 풀림 → 뻗지 않음') : pl.act === 'guard' ? (pl.near ? '버티는 팔을 지키며 뻗음(지키면 조금 모자람)' : '버티는 팔을 지키며 뻗음') : '잡은 뒤 먼저 잡은 손이 풀릴 수 있음', { act: pl.act, lose: pl.a.lose, when: pl.a.when, at: pl.a.t, jamWhy: pl.a.why, far: pl.a.far });
+      if (pl.act !== 'go' || pl.after) note(S, 'plan', 'hand', c.i, pl.act === 'deny' ? (pl.kind === 'far' ? '닿지 않고 뻗으면 버티는 손이 풀림 → 뻗지 않음' : '뻗는 동안 버티는 손이 풀림 → 뻗지 않음') : pl.act === 'guard' ? (pl.near ? '버티는 팔을 지키며 뻗음(지키면 조금 모자람)' : '버티는 팔을 지키며 뻗음') : '잡은 뒤 먼저 잡은 손이 풀릴 수 있음', { act: pl.act, lose: pl.a.lose, when: pl.a.when, at: pl.a.t, jamWhy: pl.a.why, far: pl.a.far, gLose: pl.g ? pl.g.lose : null, gWhen: pl.g ? pl.g.when : null, gFar: pl.g ? pl.g.far : null, gWhy: pl.g ? pl.g.why : null });
       if (pl.act === 'deny' && pl.kind === 'far') { const pr = probeHand(S, c.i, pt); if (!pr.ok && pr.short !== undefined && pr.why) pl.why = pr.why; }
       if (pl.act === 'deny') { if (pl.kind === 'far' && armOn(S) && !c.armed && pl.a.far <= CL.ARM_MAX) { H.arm = { p: c.p.slice(), t: 0, short: Math.max(pl.a.far, 0), jump: false, tried: false, why: pl.why }; H.why = ''; H.armP = null; note(S, 'arm', 'hand', c.i, `닿으면 잡음(${short(Math.max(pl.a.far, 0))} 모자람)`); } else deny(S, H, 'hand', pl.why); return; }
       // 손 미리 보내 보기(p3d-0.15.9): 같은 걸음을 미리 돌려 본 끝이 거부면 손을 떼지 않는다(거부는 놓기가 아니다). 까닭은 실제로 뻗었을 때 났을 것과 같은 글이다. '모름'·시간 초과는 전처럼 보낸다
@@ -2374,9 +2393,7 @@ export function stepClimb(S, inp, dt) {
   // 겹친 깊이만큼 머리가 팔에서 멀어지는 쪽으로 윗몸을 기울이고(K.hg — 앞뒤·좌우), 여유 1.5cm를 두고도 닿지 않을 때만 천천히 되돌린다. 계산 걸음에서만 바뀌고 torso()를 거친다(물리 = 그림). 기존 접촉을 놓는 대신 몸이 비킨다
   { const g = K.hg || (K.hg = { x: 0, z: 0 }), Tn = K.T || torso(b, K); let hit = false, loose = true;
     for (const h of K.hands) if (h.st !== 'hold') h.elPole = null;
-    if (!globalThis.NOSELF) for (const h of held) { const hp = heldPole(S, h.s, Tn.sh[h.i], h.goal, b.yaw, h.i ? -1 : 1, Tn.qC), sf = hp.self && hp.self.body && hp.self.body.head ? hp.self.body : null; h.elPole = hp.ik.mid.clone().sub(Tn.sh[h.i]);
-      if (sf) { hit = true; const k = Math.min(sf.d / 0.01, 2) * 5 * dt / 0.65 * 0.1 * (DIM.boxCollide ? 3 : 1); g.x += -sf.n.dot(fwd) * k * 6.5; g.z += sf.n.dot(left) * k * 6.5; } // 사람형 몸은 세 배 빨리 비킨다(p3d-0.10.1: 땅 → 벽 섞기 동안 머리가 팔에 5걸음 겹쳤다)
-      else if (loose) { const s2 = armSelf(selfShapes(S, h.i), hp.ik, Tn.sh[h.i], 0.015); if (s2 && s2.body && s2.body.head) loose = false; } }
+    if (!globalThis.NOSELF) { const r = heldHeadYield(S, Tn, held, g, fwd, left, dt, b.yaw, (h, hp) => { h.elPole = hp.ik.mid.clone().sub(Tn.sh[h.i]); }); hit = r.hit; loose = r.loose; }
     // p3d-0.11.2: 목표 6cm 안까지 온 뻗는 팔의 끝 자세가 머리를 지나가야 하면(한 손 매달림에서 다른 손을 머리 위의 턱에 모을 때) 잡은 팔과 같이 머리가 비킨다(고개를 젖히고 옆으로 뺀다). 0.11.1까지는 손목이 목표 1cm 앞에서 "몸에 막혀"로 거부됐다
     if (DIM.boxCollide && !globalThis.NOSELF && !globalThis.NOREACHYIELD) for (const h of K.hands) if (h.st === 'reach' && h.edge && h.w.distanceTo(h.goal) < (poseAssistOn(S) ? 0.30 : 0.06)) { const hp = heldPole(S, h.s, Tn.sh[h.i], h.goal, b.yaw, h.i ? -1 : 1, Tn.qC), sf = hp.self && hp.self.body && hp.self.body.head ? hp.self.body : null;
       if (sf) { hit = true; const k = Math.min(sf.d / 0.01, 2) * 5 * dt / 0.65 * 0.3; g.x += -sf.n.dot(fwd) * k * 6.5; g.z += sf.n.dot(left) * k * 6.5; } }
