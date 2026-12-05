@@ -23,7 +23,7 @@ const rotY = (p, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); return V(
 // 값은 모두 실험값(그림을 보며 정함 — 결과 문서에 적는다)
 //   SNAP = 동작이 놓는 손목 자리에서 잡을 모서리를 찾는 거리 · SNAP_IN = 바닥에서 붙을 때(높이 차를 더 받는다) · TB = 앞 자세에서 섞는 시간 · HAND_W = 동작의 벽 면을 손 쪽(1)과 발 쪽(0) 사이 어디에 둘지
 //   DEPTH_W = 잡을 곳 거리에서 앞뒤(벽에서 튀어나온 정도)의 무게 · DEPTH_MAX = 앞뒤 차의 한계(턱 너머 윗면의 것을 잡지 않게) · FOOT_OFF = 발볼 뼈가 벽면에서 떨어진 거리(동작의 손바닥·발볼이 같은 면 z 0.37에 있고 그 면이 벽에서 4cm쯤) · OUT_MAX = 몸통이 지형에 들 때 벽에서 빼는 한계 · SEP = 두 손 사이 최소
-export const CC = { SNAP: 0.25, DEPTH_W: 0.35, DEPTH_MAX: 0.30, SNAP_IN: 0.45, TB: 0.16, TB_IN: 0.30, HAND_W: 0.65, FOOT_OFF: 0.045, OUT_MAX: 0.25, SEP: 0.14, RATE: 1.0, R_HIP: 0.13, R_CHEST: 0.14, R_HEAD: 0.11, NEAR_FLOOR: 0.55, WALL_D: 0.75,
+export const CC = { CLEAR_MAX: 0.30, CLEAR_RH: 0.03, CLEAR_RF: 0.04, CLEAR_V: 1.5, SNAP: 0.25, DEPTH_W: 0.35, DEPTH_MAX: 0.30, SNAP_IN: 0.45, TB: 0.16, TB_IN: 0.30, HAND_W: 0.65, FOOT_OFF: 0.045, OUT_MAX: 0.25, SEP: 0.14, RATE: 1.0, R_HIP: 0.13, R_CHEST: 0.14, R_HEAD: 0.11, NEAR_FLOOR: 0.55, WALL_D: 0.75,
   IDLE: 'UTA Wall_Climb_4Limbs_Hold_Idle', ENTER: ['UTA Wall_Climb_Start_fromStanding', 'UTA Movement_Jump_InPlace_to_Wall_Climb_4Limbs_Hold_Idle'], EXIT: 'UTA Wall_Climb_End_toStanding' };
 // 방향(동작 틀의 x = 몸의 왼쪽, y = 위) → 동작 이름(온 거리 · 반 거리). 위·아래는 앞서는 손을 번갈아(L/R)
 const MV = { up: ['Up_LeftHand', 'Up_RightHand'], down: ['Down_LeftHand', 'Down_RightHand'], left: ['Left'], right: ['Right'], upLeft: ['UpLeft'], upRight: ['UpRight'], downLeft: ['DownLeft'], downRight: ['DownRight'] };
@@ -33,6 +33,10 @@ export const ccOn = S => !!(S.opt && S.opt.clipClimb) && !!S.acts && !!S.acts.cl
 // ── 지형 읽기 ──
 const inBox = (p, x, r = 0) => p.x > x.min.x - r && p.x < x.max.x + r && p.y > x.min.y - r && p.y < x.max.y + r && p.z > x.min.z - r && p.z < x.max.z + r;
 const solid = (W, p, r = 0) => W.boxes.find(x => x.kind !== 'floor' && inBox(p, x, r));
+// p3d-0.18.0(OLDCCCLEAR = 전처럼): 옮기는 손발의 목표가 지형(바닥 밖)에 들면 벽 바깥쪽(n)으로 뺀다 — 동작이 그리는 손의 길은 평평한 벽을 전제해서, 튀어나온 판(테라스 갓) 아래를 옆으로 옮길 때 손목이 판 속을 58걸음 · 7cm까지 지나갔다. 한 번에 CLEAR_MAX까지
+//   빼는 양은 걸음마다 CLEAR_V(m/s)까지만 바뀐다(상자 모서리를 넘는 걸음에 한 번에 17cm 바뀌어 발이 튀었다) — 그동안은 조금 든다. A.clr[k] = 그 손발이 지금 빼고 있는 양
+const clearNeed = (W, p0, n, r) => { const p = p0.clone(); for (let it = 0; it < 3; it++) { const x = W.boxes.find(b => b.kind !== 'floor' && inBox(p, b, r)); if (!x) break; const fr = Math.max(x.min.x * n.x, x.max.x * n.x) + Math.max(x.min.z * n.z, x.max.z * n.z), s = fr + r - p.dot(n); if (s <= 0 || s > CC.CLEAR_MAX) break; p.addScaledVector(n, s + 1e-3); } return p.sub(p0).dot(n); };
+const clearOut = (W, A, k, p, n, r, dt) => { if (globalThis.OLDCCCLEAR) return p; A.clr = A.clr || [0, 0, 0, 0]; const want = clearNeed(W, p, n, r), dv = CC.CLEAR_V * dt; A.clr[k] += Math.max(-dv, Math.min(dv, want - A.clr[k])); return p.addScaledVector(n, A.clr[k]); };
 // 반직선과 상자들: 가장 가까운 면(t · 면의 바깥 방향)
 function rayBoxes(W, o, d, maxT, skipFloor = true) { let best = null;
   for (const x of W.boxes) { if (skipFloor && x.kind === 'floor') continue; let t0 = 0, t1 = maxT, ax = -1, sg = 0;
@@ -163,7 +167,11 @@ export function ccStep(S, inp, dt, api) { const K = S.climb, b = S.body, A = K.a
     for (const e of [0, 1]) { const p0 = ph[e]; A.ht[e] = p0 && f < p0[0] ? A.hw[e].clone() : null; const q0 = ph[2 + e]; A.ft[e] = A.fb[e] && q0 && f < q0[0] ? A.fb[e].clone() : null; } }
   else for (const e of [0, 1]) { A.ht[e] = A.mode === 'enter' && (!ph[e] || f >= ph[e][1]) ? pl.hw1[e].clone() : A.mode === 'enter' ? (f <= ph[e][0] ? null : limbAt(P, 'wrist', e, ph[e], f, rotY(lerpF(P, 'wrist', ph[e][0], e), A.yaw).add(pl.O0), pl.hw1[e], A.yaw)) : limbAt(P, 'wrist', e, ccw(e), f, A.hw[e], pl.hw1[e], A.yaw);
     const s0 = A.fb[e], s1 = pl.fb1[e], q = ccw(2 + e, e);
-    A.ft[e] = !s0 && !s1 ? null : !s0 ? (q && f >= q[1] ? s1.clone() : null) : !s1 ? (q && f >= q[0] ? null : s0.clone()) : limbAt(P, 'ball', e, A.mode === 'enter' ? ph[2 + e] : q, f, s0, s1, A.yaw); }
+    A.ft[e] = !s0 && !s1 ? null : !s0 ? (q && f >= q[1] ? s1.clone() : null) : !s1 ? (q && f >= q[0] ? null : s0.clone()) : limbAt(P, 'ball', e, A.mode === 'enter' ? ph[2 + e] : q, f, s0, s1, A.yaw);
+    // 떠 있는 동안의 손발 목표만(붙은 자리는 잡을 곳·벽면에서 이미 정했다)
+    const W = S.worldAll || S.world, hp = A.mode === 'idle' ? null : ph[e], fp = A.mode === 'idle' ? null : ph[2 + e];
+    if (A.ht[e] && hp && f > hp[0] && f < hp[1]) clearOut(W, A, e, A.ht[e], A.n, CC.CLEAR_RH, dt); else if (A.clr) A.clr[e] = 0;
+    if (A.ft[e] && fp && f > fp[0] && f < fp[1]) clearOut(W, A, 2 + e, A.ft[e], A.n, CC.CLEAR_RF, dt); else if (A.clr) A.clr[2 + e] = 0; }
   // 손의 상태(그림의 손 모양): 떠 있는 동안 '뻗음', 붙으면 '잡음'
   if (A.mode !== 'idle' && A.mode !== 'exit') for (const e of [0, 1]) { const H = K.hands[e], p0 = ph[e], fr = p0 && f > p0[0] && f < p0[1];
     if (fr) { H.st = 'reach'; H.edge = pl.g1[e].edge; H.goal.copy(pl.hw1[e]); if (A.ht[e]) H.w.copy(A.ht[e]); } else if (!p0 || f >= p0[1]) { H.st = 'hold'; H.edge = pl.g1[e].edge; H.grip.copy(pl.g1[e].p); H.n.copy(pl.g1[e].n); H.goal.copy(pl.hw1[e]); H.w.copy(pl.hw1[e]); } }

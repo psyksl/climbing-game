@@ -319,7 +319,9 @@ export function poseAct(S, rig = S.rig, api = null) { const K = S.climb, A = K.a
     // 올라설 상자: 모서리 아래에서는 앞면 밖으로, 윗면 위에서는 윗면 위로(발목·발볼·발끝을 함께 옮긴다 — 한 점만 옮기면 다른 점이 다음 검사에서 옛 자리로 보인다)
     //   윗면 위쪽 자리(앞면 뒤)에서 윗면 바로 아래에 든 점은 가까운 쪽으로 뺀다 — 위가 더 가까우면 위로(p3d-0.17.1: 전에는 모서리 아래면 늘 앞면 밖으로 뺐다 →
     //   윗면에 올라앉은 끝 자세에서 발끝이 윗면에 1~3cm 묻힌 발이 통째로 모서리까지 25cm 끌려 나왔다. OLDACTFOOT = 옛 방식)
-    for (const [p, r] of pts) { const upD = A.lipY + r - p.y, pen = face + r - p.dot(A.n); if (upD <= 0 || pen <= 0) continue;
+    //   p3d-0.18.0(OLDACTBOXY = 전처럼): 상자의 높이 범위 아래에 있는 점은 보지 않는다 — 튀어나온 판(골목 테라스 갓: 높이 15cm · 벽보다 17cm 앞)을 잡고 올라설 때 1.2m 아래 벽에 붙은 발이 첫 걸음에 판 앞면까지 끌려 나왔다(47cm · 동작 중심 등반에서 넘길 때)
+    //   p3d-0.18.0(OLDACTBOXY = 전처럼): 상자의 높이 범위 아래에 있는 점은 보지 않는다 — 튀어나온 판(골목 테라스 갓: 높이 15cm · 벽보다 17cm 앞)을 잡고 올라설 때 1.2m 아래 벽에 붙은 발이 첫 걸음에 판 앞면까지 끌려 나왔다(23 ~ 47cm · 동작 중심 등반에서 넘길 때)
+    for (const [p, r] of pts) { const upD = A.lipY + r - p.y, pen = face + r - p.dot(A.n); if (upD <= 0 || pen <= 0) continue; if (!globalThis.OLDACTBOXY && A.box && p.y < A.box.min.y - r) continue; if (!globalThis.OLDACTBOXY && A.box && p.y < A.box.min.y - r) continue;
       if (p.y < A.lipY - 0.01 && (pen < upD || !inTop(p) || globalThis.OLDACTFOOT)) { if (pen < 1.2) shift(A.n.clone().multiplyScalar(pen)); } else if (inTop(p)) shift(V(0, upD, 0)); }
     if (A.floorY > -90 && goal.y < A.floorY + ACT.R_ANK) shift(V(0, A.floorY + ACT.R_ANK - goal.y, 0));
     // 주변의 다른 상자(옆 벽·홀드)에 들어가면 가장 얕은 쪽(옆·벽 바깥·위·아래)으로 뺀다(아래가 없을 때는 홀드 밑에서 발끝만 닿은 발을 위로 밀어 발볼이 홀드 안에 들어갔다). 벽 쪽으로는 빼지 않는다(홀드에서 벽 쪽으로 밀린 발을 벽면이 다시 밀어 내 걸음마다 오갔다)
@@ -333,7 +335,8 @@ export function poseAct(S, rig = S.rig, api = null) { const K = S.climb, A = K.a
     //   p3d-0.17.6(GPT 재답변 순서 3, 영상 A 고정 재현 test/scene_repro.mjs SCN=a05): 50°에서는 뒤따르는 발이 발끝으로 선 채 밑창이 비스듬히 보였다 — 25°(그림을 보며 정한 실험값, 35°도 견줌). OLDTOEMAX = 50° · TOEMAXDEG = 비교용 각
     let toeQ = null;
     if (!globalThis.OLDACTTOE) { const Fb = B[`foot.${s}`], fq = Fb.getWorldQuaternion(Q()), fz = V(0, 0, 1).applyQuaternion(fq), fy = V(0, 1, 0).applyQuaternion(fq), tip = pts[2][0], bl = pts[1][0];
-      const k0 = clamp(1 - (tip.y - A.lipY - ACT.R_TOE - 0.02) / 0.08, 0, 1) * clamp((face - Math.min(tip.dot(A.n), bl.dot(A.n))) / 0.04, 0, 1), k = k0 * k0 * (3 - 2 * k0), h = fz.clone().multiplyScalar(fy.y).addScaledVector(fy, -fz.y).setY(0);
+      //   p3d-0.18.0(OLDACTBOXY = 전처럼): 발끝이 윗면보다 12cm 넘게 아래면 걸지 않는다(6cm에 걸쳐) — 식이 아래쪽을 자르지 않아 튀어나온 판 아래 1.2m의 발도 무게 1로 윗면 위에 놓였다(위의 앞면 빼기가 발을 앞면 밖에 두는 동안 가려져 있었다)
+      const k0 = clamp(1 - (tip.y - A.lipY - ACT.R_TOE - 0.02) / 0.08, 0, 1) * clamp((face - Math.min(tip.dot(A.n), bl.dot(A.n))) / 0.04, 0, 1) * (globalThis.OLDACTBOXY ? 1 : clamp((tip.y - A.lipY + 0.12) / 0.06, 0, 1)), k = k0 * k0 * (3 - 2 * k0), h = fz.clone().multiplyScalar(fy.y).addScaledVector(fy, -fz.y).setY(0);
       if (k > 0.001 && h.length() > 0.2) { h.normalize(); const th = Math.min(Math.atan2(-fz.y, Math.max(1e-6, fy.y)), globalThis.TOEMAXDEG ? globalThis.TOEMAXDEG * Math.PI / 180 : globalThis.OLDTOEMAX ? 50 * Math.PI / 180 : ACT.TOE_MAX), fT = h.clone().multiplyScalar(Math.cos(th)).addScaledVector(DOWN, Math.sin(th)), uT = h.clone().multiplyScalar(Math.sin(th)).addScaledVector(DOWN, -Math.cos(th));
         const qf = fq.clone().slerp(Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(uT.clone().cross(fT), uT, fT)), k), bT = tip.clone().addScaledVector(h, -(DIM.toeZ - DIM.ballZ)); bT.y = A.lipY + ACT.TOE_T; const ins = face - bT.dot(A.n); if (ins < 0.03) bT.addScaledVector(A.n, -(0.03 - ins));
         goal.copy(bl.clone().lerp(bT, k).sub(V(...DIM.oToe).applyQuaternion(qf))); setWorldQuat(Fb, qf); moved = true; toeQ = Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 1, 0).cross(h), V(0, 1, 0), h)); toeQ.k = k; } }

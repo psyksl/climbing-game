@@ -16,9 +16,18 @@ const seen = []; const drain = () => { for (const e of K.events) if (e.type === 
 // 몸통이 지형에 든 깊이(골반·가슴·머리 공 — 걸음마다 최대)
 const B = rig.bones, wp = n => B[n].getWorldPosition(V(0, 0, 0)); let pen = { d: 0, at: '' };
 const penTick = () => { for (const [n, r] of [['hips', 0.10], ['chest', 0.11], ['head', 0.09]]) { const p = wp(n); for (const b of world.boxes) { if (b.kind === 'floor') continue; const dx = Math.max(b.min.x - p.x, 0, p.x - b.max.x), dy = Math.max(b.min.y - p.y, 0, p.y - b.max.y), dz = Math.max(b.min.z - p.z, 0, p.z - b.max.z), d = r - Math.hypot(dx, dy, dz); if (d > pen.d) pen = { d, at: `${n}·${b.name}·${(sim.tick / 120).toFixed(2)}` }; } } };
+// 손발이 지형에 든 깊이(발목·발끝·무릎·손목 — 공 반지름 3cm · 상자 안이면 가장 가까운 면까지 + 3cm). 벽에 붙은 동안 걸음마다 최대 · 2cm 넘는 걸음 수
+const boxDepth = (p, r, b) => { const dx = Math.max(b.min.x - p.x, 0, p.x - b.max.x), dy = Math.max(b.min.y - p.y, 0, p.y - b.max.y), dz = Math.max(b.min.z - p.z, 0, p.z - b.max.z), d = Math.hypot(dx, dy, dz); if (d > 0) return r - d; return r + Math.min(p.x - b.min.x, b.max.x - p.x, p.y - b.min.y, b.max.y - p.y, p.z - b.min.z, b.max.z - p.z); };
+let limb = { d: 0, n: 0, at: '' }; const limbBy = {}; const LB = ['foot.L', 'foot.R', 'toe.L', 'toe.R', 'leg.L', 'leg.R', 'hand.L', 'hand.R'];
+const limbTick = () => { if (!K.act) return; let m = 0, at = ''; for (const n of LB) { const p = wp(n); for (const b of world.boxes) { if (b.kind === 'floor') continue; const d = boxDepth(p, 0.03, b); if (d > m) { m = d; at = `${n}·${b.name}`; } } } if (m > 0.02) { limb.n++; const kk = `${at.split('·')[0]}·${mode()}`; limbBy[kk] = (limbBy[kk] || 0) + 1; if (E.LIMBDBG) console.log(`  관통 ${(sim.tick / 120).toFixed(2)} ${at} ${(m * 100).toFixed(1)}cm ${K.act && K.act.name || ''}`); } if (m > limb.d) limb = { d: m, n: limb.n, at: `${at}·${mode()}·${(sim.tick / 120).toFixed(2)}` }; };
 // 발이 골반보다 높은가(벽에 붙은 동안 걸음마다 — 받은 동작의 네 손발 자세는 골반이 발볼보다 0.33m 위. 발뼈가 골반 − 5cm보다 높으면 셈)
 let footHi = { n: 0, d: -9, at: '' }; const footTick = () => { if (!K.act || K.act.kind !== 'cc') return; const h = wp('hips').y, f = Math.max(wp('foot.L').y, wp('foot.R').y), d = f - h; if (d > -0.05) footHi.n++; if (d > footHi.d) footHi = { n: footHi.n, d, at: `${K.act.mode}·${K.act.name || ''}·${(sim.tick / 120).toFixed(2)}` }; };
-const run = (n, inp) => { for (let i = 0; i < n; i++) { step(inp); drain(); penTick(); footTick(); } };
+// 튐: 골반·손·발 뼈의 걸음당 옮김을 빠르기(m/s)로 — 벽에 붙은 동안(받은 동작·올라서기) 가장 빠른 때
+const VB = ['hips', 'hand.L', 'hand.R', 'foot.L', 'foot.R'].filter(n => B[n]); let vPrev = null, vMax = {};
+const vTick = () => { const on = K.on || K.act; const cur = VB.map(n => wp(n)); if (on && vPrev) VB.forEach((n, i) => { const v = cur[i].distanceTo(vPrev[i]) * 120, key = `${n}${K.act && K.act.kind === 'cc' ? '' : '(올라서기)'}`; if (!vMax[key] || v > vMax[key].v) vMax[key] = { v, at: `${mode()}·${(sim.tick / 120).toFixed(2)}` }; }); vPrev = on ? cur : null; };
+// VDBG=t0,t1: 그 사이 걸음마다 골반·두 발·두 손 자리(튐 찾기)
+const [vd0, vd1] = (E.VDBG || '0,0').split(',').map(Number), vDbg = () => { const t = sim.tick / 120; if (t >= vd0 && t <= vd1) console.log(`  ${t.toFixed(3)} ${mode().padEnd(5)} w ${K.act && K.act.w != null ? K.act.w.toFixed(2) : '-'} ` + VB.map(n => `${n} ${wp(n).toArray().map(f3).join(',')}`).join(' · ')); };
+const run = (n, inp) => { for (let i = 0; i < n; i++) { step(inp); drain(); penTick(); footTick(); vTick(); vDbg(); limbTick(); } };
 const mode = () => (K.act ? (K.act.kind === 'cc' ? K.act.mode : K.act.kind) : K.on ? 'wall' : 'ground');
 // 1) 벽 쪽으로 걷기(붙을 때까지 최대 3초)
 let t = 0; while (!K.on && t < 360) { run(1, { mz: -1 }); t++; }
@@ -41,6 +50,8 @@ for (const k0 of STEPS) { const hold = k0.endsWith('*'), k = k0.replace('*', '')
 // 꼭대기: 땅에 섰으면 테라스에 섰는가
 let land = 0; for (let i = 0; i < 120; i++) { run(1, {}); if (alleyLanded(world, sim.body, K.on)) land++; }
 console.log(`끝: ${mode()} · 몸 ${[sim.body.pos.x, sim.body.pos.y, sim.body.pos.z].map(f3).join(',')} · 테라스 도착 ${land >= 60 ? '예' : '아니오'} · 몸통이 지형에 든 깊이 최대 ${(pen.d * 100).toFixed(1)}cm (${pen.at || '-'}) · 발이 골반 가까이·위(골반 − 5cm 위) ${footHi.n}걸음 · 발 − 골반 최대 ${(footHi.d * 100).toFixed(0)}cm (${footHi.at || '-'})`);
+console.log(`손발이 지형에 든 깊이(공 3cm) 최대 ${(limb.d * 100).toFixed(1)}cm (${limb.at || '-'}) · 2cm 넘게 든 걸음 ${limb.n} (${Object.entries(limbBy).map(([k, v]) => k + ' ' + v).join(' · ')})`);
+console.log('가장 빠른 걸음(m/s): ' + Object.keys(vMax).sort().map(n => `${n} ${vMax[n].v.toFixed(1)} (${vMax[n].at})`).join(' · '));
 // RECIN=파일: play_replay가 읽는 형식(화면의 Enter 기록과 같은 꼴) — 같은 입력을 브라우저 빌드에서 걸음마다 다시 틀어 그림을 찍는다(영상용 · node와 브라우저는 마지막 자리가 다를 수 있다)
 if (E.RECIN) { const runs = []; for (const x of inputs) { const js = JSON.stringify(x), Lr = runs[runs.length - 1]; if (Lr && Lr[1] === js) Lr[0]++; else runs.push([1, js]); }
   fs.writeFileSync(E.RECIN, JSON.stringify({ kind: 'p3d-play', version: 'cc_alley', profile: 'cc_alley', search: '', world: world.alley.id, segs: [{ why: 'cc_alley', reset: { pos: [sx, 0, sz], yaw: Math.PI }, opt: opt0, optEv: [], mode: 'clip', steps: inputs.length, inputs: runs, trace: [] }] })); }
