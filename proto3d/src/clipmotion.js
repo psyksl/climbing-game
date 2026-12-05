@@ -247,7 +247,11 @@ export function poseClip(C, M, body, world, groundAt, dt) {
     } else if (f.step) { // 고쳐 디디는 중: 캡처 자리로 옮겨 간다
       f.step.t += dt; if (f.step.t >= CLIP.RESTEP_T) { f.step = null; f.con = false; }
     } else if (con && !f.lock && !f.skip) { // 닿기 시작: 낮은 쪽 점을 축으로
-      f.kind = hH < hT ? 'heel' : 'toe'; const p = pt(f.kind); p.y = gAt(p.x, p.z); f.lock = { p, yaw0: body.yaw + f.yawOff }; changed = true;
+      f.kind = hH < hT ? 'heel' : 'toe'; const p = pt(f.kind);
+      // p3d-0.17.37: 디디는 자리 = 바로 앞 걸음에 그려진 발의 그 점(떠 있는 발은 다리 길이 안으로 당겨 그리므로 동작의 발 자리와 다르다 — UTA 걷기의 뒤꿈치 닿음에서 3.5cm, 서서 180° 돌고 걸을 때 22cm 떨어져 있어
+      //   디딘 뒤 그만큼 미끄러지며 맞춰졌다: test/ground_loco.mjs). 디딘 발은 그 자리에서 움직이지 않는다. OLDLOCKVIS = 전처럼 동작의 발 자리
+      if (!globalThis.OLDLOCKVIS && f.last && !C.init) p.copy(LOCAL[f.kind].clone().applyQuaternion(f.lastQ).add(f.last));
+      p.y = gAt(p.x, p.z); f.lock = { p, yaw0: body.yaw + f.yawOff }; changed = true;
     } else if (!con && f.lock) { f.yawOff = wrap(f.lock.yaw0 - body.yaw); f.lock = null; changed = true; }
     else if (f.lock) { // 축 바꿈: 새 축의 자리는 바로 앞 걸음의 실제 자세에서 잡는다(발이 평평할 때 바뀌므로 그 점은 이미 땅에 있다)
       const other = f.kind === 'heel' ? 'toe' : 'heel', hk = f.kind === 'heel' ? hH : hT, ho = f.kind === 'heel' ? hT : hH;

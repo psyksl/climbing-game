@@ -5,8 +5,11 @@ import { groundWalk as groundAt, pushOut } from './world.js';
 
 export const PHY = {
   DT: 1 / 120, G: 9.81, R: 0.26, HEIGHT: 1.75, STEP_UP: 0.32,
-  WALK: 1.4, RUN: 4.2, CROUCH: 0.8, CHARGE_MOVE: 0.4, ACC: 4, DEC: 6, // W1.1: 사람은 한두 걸음에 걸쳐 속도를 낸다(전에는 0.16초 만에 걷는 속도 → 출발 첫 걸음에 뒤에 남은 발이 끌렸다)
-   AIR_ACC: 1.5, TURN: 6, // TURN = 몸이 도는 빠르기(rad/s): 반 바퀴 약 0.5초 — 그 사이 발을 고쳐 디딜 수 있게
+  // W1.1: 사람은 한두 걸음에 걸쳐 속도를 낸다(전에는 0.16초 만에 걷는 속도 → 출발 첫 걸음에 뒤에 남은 발이 끌렸다)
+  // p3d-0.17.37(GPT 0.17.34 검토 4절의 첫 시안 — 사용자 "걷기 느리고 어색" · 실험값): 걷기 1.4 → 1.9m/s · 가속 4 → 7 · 감속 6 → 9m/s² · 도는 빠르기 6 → 3π rad/s(540°/s — 90°에 0.17초).
+  //   OLDWALK = 옛 값(LOCO_OLD) · WALKV = 걷기 빠르기만 바꿔 보기(1.7 · 2.1 비교 — 화면 ?sw=WALKV=1.7)
+  WALK: 1.9, RUN: 4.2, CROUCH: 0.8, CHARGE_MOVE: 0.4, ACC: 7, DEC: 9,
+   AIR_ACC: 1.5, TURN: 3 * Math.PI, FACE_LEAD: 40, // TURN = 몸이 도는 빠르기(rad/s)
   TUCK: 0.24, TUCK_T: 0.12, // 공중에서 무릎을 당겨 발이 몸보다 더 올라가는 몫(m)과 그때까지 걸리는 시간
   JUMP_H0: 0.6, JUMP_H1: 1.0, // 방향을 누른 채 뛰면 그쪽으로 0.6~1.6m/s(제자리 멀리뛰기 범위 안)
   PUSH_T: 0.08, LOW_G: 2.4, // p3d-0.6.0(사용자 결정 "언제나 즉시 점프"): 누르면 0.08초 뒤에 JUMP_V1로 뜬다. 오르는 동안 누르고 있지 않으면 중력을 LOW_G배로 받아 낮게 뛴다(바로 떼면 약 0.2m, 끝까지 누르면 약 0.49m)
@@ -17,6 +20,8 @@ export const PHY = {
   //   PJ_PUSH0·1 = 떼고 나서 다리를 펴는 시간의 범위(앉은 깊이 × 2 / 뛰는 속도 — 고르게 빨라지며 펼 때 뜨는 순간의 빠르기가 뛰는 속도가 되는 시간) · PJ_MOVE = 게이지가 뜬 뒤의 걷는 빠르기(앉은 채)
   PJ_SIT_T: 0.25, PJ_SPLIT: 0.30, PJ_PERIOD: 1.6, PJ_PUSH0: 0.10, PJ_PUSH1: 0.28, PJ_MOVE: 0.8,
 };
+export const LOCO_OLD = { WALK: 1.4, ACC: 4, DEC: 6, TURN: 6 }; // p3d-0.17.36까지(옛 값 — 반 바퀴 약 0.5초)
+const loco = () => { const P = PHY; if (globalThis.OLDWALK) return LOCO_OLD; const w = +globalThis.WALKV; return w > 0 ? { WALK: w, ACC: P.ACC, DEC: P.DEC, TURN: P.TURN } : P; };
 // 파워 점프의 게이지(지상·벽이 같은 식): 누른 시간 t초 → 0~1. PJ_SPLIT 전에는 null(게이지 없음 = 짧은 점프)
 export const pjGauge = t => { if (t < PHY.PJ_SPLIT) return null; const u = ((t - PHY.PJ_SPLIT) / (PHY.PJ_PERIOD / 2)) % 2; return u < 1 ? u : 2 - u; };
 
@@ -26,20 +31,25 @@ export function makeBody(pos = new THREE.Vector3(0, 0, 4), yaw = 0) { // 처음�
 
 // input: { mx, mz (세계 기준 이동 방향, 길이 0~1), run, crouch, jump (누르고 있음) }
 export function stepBody(b, input, world) {
-  const P = PHY, dt = P.DT; b.events.length = 0; b.t += dt;
+  const P = PHY, dt = P.DT, LC = loco(); b.events.length = 0; b.t += dt;
   const want = new THREE.Vector2(input.mx || 0, input.mz || 0); if (want.length() > 1) want.normalize();
   const pressed = !!input.jump && !b.jumpHeld; b.jumpHeld = !!input.jump;
   const pjG = input.pj && b.pj && b.onGround && !b.push && b.pj.g !== null; // 파워 점프: 게이지가 뜬 뒤에는 앉은 채 천천히만 움직인다(짧게 누르는 동안에는 달리던 빠르기 그대로)
-  const top = pjG ? P.PJ_MOVE : input.crouch ? P.CROUCH : input.run ? P.RUN : P.WALK;
+  const top = pjG ? P.PJ_MOVE : input.crouch ? P.CROUCH : input.run ? P.RUN : LC.WALK;
   const yawErr = want.lengthSq() > 0.01 ? Math.abs(Math.atan2(Math.sin(Math.atan2(want.x, want.y) - b.yaw), Math.cos(Math.atan2(want.x, want.y) - b.yaw))) : 0;
   const turnK = b.onGround ? Math.max(0.03, THREE.MathUtils.clamp((Math.cos(yawErr) + 0.2) / 1.2, 0, 1) ** 2) : 1; // 뒤로 돌 때는 먼저 돌고 나서 속도를 낸다(사람처럼 돌며 걸음을 고쳐 디딘다)
   const tv = want.clone().multiplyScalar(top * turnK), hv = new THREE.Vector2(b.vel.x, b.vel.z);
-  if (b.onGround) { const dv = tv.clone().sub(hv), acc = tv.lengthSq() > hv.lengthSq() ? P.ACC : P.DEC, m = Math.min(dv.length(), acc * dt); if (dv.lengthSq() > 1e-12) hv.add(dv.normalize().multiplyScalar(m)); }
+  if (b.onGround) { const dv = tv.clone().sub(hv), acc = tv.lengthSq() > hv.lengthSq() ? LC.ACC : LC.DEC, m = Math.min(dv.length(), acc * dt); if (dv.lengthSq() > 1e-12) hv.add(dv.normalize().multiplyScalar(m)); }
   else if (want.lengthSq() > 0.01) { const dv = tv.clone().sub(hv), m = Math.min(dv.length(), P.AIR_ACC * dt); if (dv.lengthSq() > 1e-12) hv.add(dv.normalize().multiplyScalar(m)); } // 공중: 방향을 누를 때만 그쪽으로 조금 바꾼다. 누르지 않으면 수평 속도는 그대로(W2: 손을 놓거나 뛴 뒤 속도가 사라지지 않게. 전에는 입력이 없으면 1.5m/s²로 줄였다)
   b.vel.x = hv.x; b.vel.z = hv.y;
   // 몸의 방향: 움직이려는 쪽으로 돈다(땅에 있을 때)
-  const hvNow = new THREE.Vector2(b.vel.x, b.vel.z), face = hvNow.length() > 0.35 && hvNow.dot(want) > 0 ? hvNow : want; // 몸은 실제로 움직이는 쪽을 본다(벽에 막혀 옆으로 미끄러질 때 벽을 보지 않게)
-  if (b.onGround && face.lengthSq() > 0.01 && want.lengthSq() > 0.01) { const ty = Math.atan2(face.x, face.y); let d = ty - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += THREE.MathUtils.clamp(d, -P.TURN * dt, P.TURN * dt); }
+  // p3d-0.17.37: 막힌 때(0.2초 안에 옆면에 밀림)만 실제로 움직이는 쪽을 본다 — 그 밖에는 누른 쪽으로 돈다(걷다가 90°: 속도가 따라 돌기를 기다려 0.31초였다 · GPT 0.17~0.22초). OLDFACEVEL = 늘 움직이는 쪽
+  const blocked = globalThis.OLDFACEVEL || (b.sideT !== undefined && b.t - b.sideT < 0.2);
+  const hvNow = new THREE.Vector2(b.vel.x, b.vel.z); let face = blocked && hvNow.length() > 0.35 && hvNow.dot(want) > 0 ? hvNow : want; // 몸은 실제로 움직이는 쪽을 본다(벽에 막혀 옆으로 미끄러질 때 벽을 보지 않게)
+  // 움직이는 중에는 몸이 실제 움직임보다 FACE_LEAD(40° 실험값 · FACELEAD=도로 바꿔 봄)까지만 앞서 돈다 — 달리다 90°에 몸만 먼저 돌아 옆으로 미끄러져 가지 않게 · 뒤로 돌기(움직임과 반대쪽)는 전처럼 바로 누른 쪽으로
+  const lead = (+globalThis.FACELEAD || P.FACE_LEAD) * Math.PI / 180;
+  if (!blocked && hvNow.length() > 0.35 && hvNow.dot(want) > 0) { const va = Math.atan2(hvNow.x, hvNow.y), dw = Math.atan2(Math.sin(Math.atan2(want.x, want.y) - va), Math.cos(Math.atan2(want.x, want.y) - va)), fa = va + THREE.MathUtils.clamp(dw, -lead, lead); face = new THREE.Vector2(Math.sin(fa), Math.cos(fa)); }
+  if (b.onGround && face.lengthSq() > 0.01 && want.lengthSq() > 0.01) { const ty = Math.atan2(face.x, face.y); let d = ty - b.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); b.yaw += THREE.MathUtils.clamp(d, -LC.TURN * dt, LC.TURN * dt); }
   // 점프: 누르는 순간 밀기 시작(달리던 속도는 그대로), 0.08초 뒤에 뜬다. 모으기는 없다(b.charging은 늘 거짓 — 옛 코드와 시험이 읽는 값이라 남겨 둔다)
   if (!input.pj) { b.charging = false; b.charge = 0; b.pj = null; }
   // 웅크린 채 눌러도 서 있을 때와 같이 0.08초 뒤에 뜬다(다 펴지 못한 다리는 공중에서 편다 — 자세 쪽 처리). crouchK는 자세가 읽는다
@@ -72,7 +82,7 @@ export function stepBody(b, input, world) {
   const tuck = b.onGround || b.noTuck ? 0 : P.TUCK * Math.min(1, b.airT / P.TUCK_T); b.tuck = tuck; // 공중: 발 높이 = 몸 자리 + 당긴 몫
   if (b.r !== undefined && (b.r += 0.4 * dt) >= P.R) b.r = undefined; // 벽에서 막 내려온 몸: 벽에 붙어 있던 만큼만 가깝다가 천천히 지상 반지름으로 돌아간다(한 걸음에 튀어나오지 않게)
   const side = pushOut(world, b.pos, b.r ?? P.R, b.pos.y + tuck, b.pos.y + P.HEIGHT, P.STEP_UP);
-  if (side) { const vn = b.vel.x * side.nx + b.vel.z * side.nz; if (vn < 0) { b.vel.x -= vn * side.nx; b.vel.z -= vn * side.nz; } }
+  if (side) { b.sideT = b.t; const vn = b.vel.x * side.nx + b.vel.z * side.nz; if (vn < 0) { b.vel.x -= vn * side.nx; b.vel.z -= vn * side.nz; } }
   // 공중: 이번 걸음에 내려온 만큼은 지나친 면도 찾는다(다리를 당기지 않고 빠르게 떨어질 때 바닥을 지나쳐 버리지 않게)
   const g = groundAt(world, b.pos.x, b.pos.z, b.pos.y + tuck, b.onGround ? P.STEP_UP : 0.02 + Math.max(0, -b.vel.y) * dt);
   if (b.onGround) {
