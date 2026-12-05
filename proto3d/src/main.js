@@ -303,7 +303,7 @@ const arenaMenu = ARENA_ART && (!DRILL || DRILL.mode) ? mountArenaMenu(ARENA_ART
 // p3d-0.17.35 입력 소유권(GPT 0.17.34 검토 — 사용자 "방향키를 살짝만 눌러도 계속 걸어감 · 벽을 뚫고 다님"): 코스 메뉴·일시정지 창이 열리면 입력은 그 화면이 가진다.
 //   여는 순간 눌려 있던 키·단추를 모두 버리고(input.setUi — 떼어도 동작이 되지 않는다) 뻗던 손·끌던 시점을 거두고 모으던 점프를 뜨지 않고 거둔다(jumpCancel). 잡은 손·디딘 발은 그대로.
 //   닫힌 뒤에는 새로 누른 것부터 받는다. 일시정지 동안은 게임 계산이 멈춘다(메뉴만 열린 동안은 계산은 돈다 — 입력만 없다). OLDINPUTOWN = 버리기·거두기 없이 전처럼(창은 뜬다)
-let uiWas = false;
+let uiWas = false, menuCourse;
 function uiSync() { const why = pauseUi && pauseUi.isOpen() ? 'pause' : arenaMenu && arenaMenu.isOpen() ? 'menu' : false;
   if (!globalThis.OLDINPUTOWN && why && !uiWas) { cancelHolds('ui'); pending.push({ type: 'jumpCancel' }); }
   input.setUi(globalThis.OLDINPUTOWN ? false : why); paused = why === 'pause'; uiWas = why; }
@@ -530,7 +530,9 @@ function frame(now) {
   if (input.wasPressed('viewMode')) { viewMode = !viewMode; cancelHolds('viewMode'); }
   input.setMode(gal.on ? 'gallery' : viewMode ? 'view' : sim.climb.on ? 'wall' : 'ground'); drawHelp();
   if (input.wasPressed('reset')) reset();
-  if (input.wasPressed('wallStart')) { wallStart(); if (arenaMenu) { const c = courseView(gym).course; arenaMenu.setCurrent(c ? c.id : null); } }
+  if (input.wasPressed('wallStart')) wallStart();
+  // 코스 단추의 글은 게임의 지금 코스를 따른다(처음 켤 때 고른 코스 · T · 완등 뒤 — 전에는 T에서만 맞춰 처음엔 "자유 등반"으로 보였다). 화면 글만 바꾼다
+  if (arenaMenu && world.gym) { const c = courseView(gym).course, id = c ? c.id : null; if (id !== menuCourse) { menuCourse = id; arenaMenu.setCurrent(id); } }
   if (input.wasPressed('handMode')) { cancelHolds('handMode'); OPT.handMode = OPT.handMode === 2 ? 1 : 2; userSet('handMode'); saveOpt(); }
   // 보조를 켜고 끄는 것은 "보조 다시 시작"의 뜻이다: 직접 뗀 발의 표시를 지운다(그 밖에는 그 발을 다시 보낼 때만 지워진다)
   if (input.wasPressed('poseAssist')) { OPT.poseAssist = !OPT.poseAssist; syncOpt(); saveOpt(); }
