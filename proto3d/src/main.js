@@ -20,7 +20,7 @@ import { mountArenaMenu } from './arena_menu.js';
 import { mountPause } from './pause_menu.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.17.35';
+export const VERSION = 'p3d-0.17.36';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -326,6 +326,12 @@ const gymLine = () => { if (!world.gym) return ''; const v = courseView(gym), C 
 const hud = document.createElement('div'); hud.id = 'hud'; document.body.appendChild(hud);
 const banner = document.createElement('div'); banner.id = 'banner'; document.body.appendChild(banner); // 영상용 장면 이름(시험이 정한다)
 const help = document.createElement('div'); help.id = 'help'; document.body.appendChild(help);
+// p3d-0.17.36(사용자 지시 2026-12-05 "왼손 오른손 왼발 오른발 저변에 나오는 모든 말풍선과 도움말 다 빼줘 — 기록저장으로 알 수 있잖아"): 조용한 화면.
+//   손·발 이름표 · 겨눈 자리의 말풍선 · 막힘·예약 반응 · 알림 한 줄 · 왼쪽 위 상태 · 아래 조작 띠를 숨긴다(그리기만 — 계산·기록은 그대로). 코스 단추·일시정지 창·점프 게이지는 남는다.
+//   능선 컵 파일(tools/play_build.mjs가 P3D_QUIET를 넣음)의 기본 · ?quiet=1|0 · 개발 모드(F2)에서는 모두 보인다
+const QUIET = params.has('quiet') ? params.get('quiet') !== '0' : !!globalThis.P3D_QUIET;
+{ const st = document.createElement('style'); st.textContent = 'body.quiet .tag,body.quiet #hud,body.quiet #help,body.quiet #toast{display:none!important}'; document.head.appendChild(st); }
+const quietSync = () => document.body.classList.toggle('quiet', QUIET && !OPT.dev);
 // p3d-0.17.35 능선 컵 화면(GPT 0.17.34 시안 — 모양은 시안을 따름): 왼쪽 위 판 · 아래 가운데 조작 띠(좁은 창에서는 코스 단추 위로)
 if (ARENA_ART) { const st = document.createElement('style'); st.textContent = `#hud:not(.dev).arena{width:auto;max-width:min(360px,calc(100vw - 32px));background:#1b2421e6;border:1px solid #65746b;padding:9px 12px}#hud .atitle{font-size:15px}
 #help.strip{top:auto;right:auto;bottom:18px;left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;width:max-content;max-width:calc(100vw - 32px);box-sizing:border-box;background:#1b2421;font-size:13px;padding:6px 11px}#help.strip i{font-style:normal;white-space:nowrap}#help.strip .k{min-width:0}
@@ -548,6 +554,7 @@ function frame(now) {
   if (input.wasPressed('saveRec')) playSave();
   if (input.wasPressed('helpAll')) { OPT.helpFold = !OPT.helpFold; OPT.helpFoldSet = true; saveOpt(); }
   if (input.wasPressed('devMode')) { OPT.dev = !OPT.dev; syncOpt(); saveOpt(); }
+  quietSync();
   if (input.wasPressed('linkPose')) { OPT.linkPose = !OPT.linkPose; OPT.linkPoseSet = true; userSet('linkPose'); syncOpt(); saveOpt(); }
   // 몸 좌우 입력의 기준: 화면에서 보이는 오른쪽. 시점이 몸의 옆(벽과 나란한 쪽)에 가까워 불안정할 때는 마지막 부호를 그대로 쓴다
   { const cr = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion), d = -Math.cos(body.yaw) * cr.x + Math.sin(body.yaw) * cr.z; if (Math.abs(d) > 0.3) cxSign = d > 0 ? 1 : -1; }

@@ -10,5 +10,5 @@ const WALL = doc('벽_능선컵_GPT_p3d-0.17.26.json'), ART = doc('능선컵_그
 const PROFILE = 'use=1&keys=1&soft=1&pass=1&side=1&back=1&knee=1&kneemax=0.36&hand=2&topclip=1&foot=0';
 let h = fs.readFileSync(src, 'utf8'); const i = h.indexOf('<script'); if (i < 0) throw new Error('script 없음');
 const js = v => JSON.stringify(v).replace(/</g, '\\u003c');
-h = h.slice(0, i) + `<script>globalThis.P3D_WALL=${js(WALL)};globalThis.P3D_ARENA=${js(ART)};globalThis.P3D_PROFILE=${js(PROFILE)};</script>\n` + h.slice(i);
+h = h.slice(0, i) + `<script>globalThis.P3D_WALL=${js(WALL)};globalThis.P3D_ARENA=${js(ART)};globalThis.P3D_PROFILE=${js(PROFILE)};globalThis.P3D_QUIET=true;</script>\n` + h.slice(i);
 fs.writeFileSync(out, h); console.log(out, `${(h.length / 1e6).toFixed(1)}MB · 능선 컵 · 코스 ${(WALL.코스 || []).length} · 설정 ${PROFILE}`);
