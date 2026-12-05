@@ -3,7 +3,7 @@
 //   손 = 좌·우 클릭(손 조작 2: 누르고 바로 뗌) · 발 = Shift + 클릭 · 몸 = W. 사람이 하듯이 손을 보내기 전에 미리보기가 "안 닿음"이면 W를 눌러 몸을 올리고(최대 1.2초) 보낸다.
 //   손을 보낼 때마다 적는 것: 겨눈 점(화면에 누른 자리의 세계 좌표) · 쉬운 조작이 맞춘 자리(aimGrip)와 그 상자 · 보이는 미리보기 문구 · 미리보기 판정(probe) · 실제 손 목표(grip)와 손목 자리 · 첫 거부 까닭.
 //   마지막: 꼭대기 모서리를 두 손 → W를 누르다 첫 손이 떠난 뒤 떼어 멈추는지(카드 1과 같은 시험) → 다시 W로 올라섬.
-// 사용: BUILD=한파일빌드.html [Q='&hip=0'(주소에 덧붙임 — 같은 빌드에서 옵션 켬·끔을 번갈아 잴 때)] [ROUTE=old(0.17.16의 엇갈린 발 순서)] [SEEDOFF=0.08(겨누는 자리를 흔드는 크기 m — 0이면 정확히)] [SEED=1] [HOLDW=0(W를 떼고 누름)] [OUT=결과.json] node test/card7_browser.mjs
+// 사용: BUILD=한파일빌드.html [Q='&hip=0'(주소에 덧붙임 — 같은 빌드에서 옵션 켬·끔을 번갈아 잴 때)] [ROUTE=old(0.17.16의 엇갈린 발 순서)] [SEEDOFF=0.08(겨누는 자리를 흔드는 크기 m — 0이면 정확히)] [SEED=1] [HOLDW=0(W를 떼고 누름)] [OUT=결과.json] [SAVEREC=폴더(정상까지 못 가면 입력 기록 저장)] node test/card7_browser.mjs
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url'; import { createRequire } from 'module';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url), { chromium } = require('playwright'), THREE = await import('three');
 const { makeGymData } = await import(pathToFileURL(path.join(HERE, '../src/world.js')).href);
@@ -77,5 +77,7 @@ for (const s of steps) say(`  ${String(s.at).padStart(6)}초 ${s.step}: ${s.res}
 check('페이지 오류 없음', !errs.length, errs.join(' / '));
 // EVDUMP=1 — 거부·보호·놓침·막힘 기록을 모두(걸린 팔·까닭까지 — p3d-0.17.19 뒤: 어느 팔이 왜 걸려 뻗기를 그만뒀는지)
 if (E.EVDUMP) for (const l of await P(() => __p3.climbLog().filter(e => /reject|deny|guard|slip|blk|cancel|plan/.test(e.type)).map(e => `${e.t.toFixed(2)} ${e.type}${e.limb ? '/' + e.limb + (e.i ?? '') : ''} ${e.name || ''} ${e.why || ''}${e.jamWhy !== undefined ? ` · 검사: ${e.act} · ${e.lose ? '오른' : '왼'}팔 ${e.when} ${(+e.at).toFixed(2)}초 "${e.jamWhy}" 모자람 ${(+e.far).toFixed(3)}` : ''}${e.other !== undefined ? ' · 걸린 팔 ' + e.other + ' ' + (e.jam ?? '') + ' ' + (typeof e.why === 'string' ? '' : JSON.stringify(e.why)) : ''}${e.blk ? ' ' + JSON.stringify(e.blk).slice(0, 160) : ''}`))) say('    ev ' + l.slice(0, 300));
+// SAVEREC=폴더 — 정상까지 못 가면 게임의 입력 기록(Enter = 기록 저장)을 그 폴더에 card7_씨앗.json으로(같은 빌드의 브라우저에서 play_replay로 다시 틀어 걸음마다 볼 때 — p3d-0.17.31 뒤 #155). SAVEREC_ALL=1 = 통과한 판도
+if (E.SAVEREC && (!top || E.SAVEREC_ALL)) { try { const [dl] = await Promise.all([pg.waitForEvent('download', { timeout: 15000 }), pg.keyboard.press('Enter')]); const f = path.join(path.resolve(E.SAVEREC), `card7_${E.SEED || 1}.json`); await dl.saveAs(f); say(`  입력 기록: ${f}`); } catch (e) { say(`  입력 기록을 못 받음: ${e.message}`); } }
 if (E.OUT) fs.writeFileSync(E.OUT, JSON.stringify({ build: path.basename(build), noise: NOISE, seed: E.SEED || 1, stop, lipOk, held, top: !!top, steps, log }, null, 1));
 await b.close(); say(`실패 ${fails}`); process.exit(fails ? 1 : 0);
