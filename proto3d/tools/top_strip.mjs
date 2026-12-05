@@ -1,10 +1,10 @@
 // 꼭대기 올라서기를 가까이에서 찍은 띠 그림(p3d-0.17.3 — 손바닥이 윗면을 짚는가 · 뒤따르는 발 · 일어서기). 벽 자료가 든 빌드를 열어, 시험 발판 위에서 꼭대기 모서리를 두 손으로 잡은 뒤
 // 발판을 치우고 W를 누른 채 한 걸음씩 돌리며 EVERY초마다 찍는다(멈춘 화면에서 계산 걸음만 돌린다 — **스크립트 입력, 사람 손 아님**).
-// 사용: node tools/top_strip.mjs <벽이 든 빌드.html> <벽.json> <출력 폴더> [SCN=jwall|over] [Q='topclip=1'] [EVERY=0.1] [T=6] [VIEWS='옆:1.571:1.7:0.10;위뒤:3.14:1.9:0.75'] [AT=hand|body] [X=옆 자리] [GAP=0.4] [REL=t1,t2(그 사이 W를 뗀다)] [KEYS='[[t,{입력}],…]']
+// 사용: node tools/top_strip.mjs <벽이 든 빌드.html> <벽.json> <출력 폴더> [SCN=jwall|over] [Q='topclip=1'] [EVERY=0.1] [T=6] [VIEWS='옆:1.571:1.7:0.10;위뒤:3.14:1.9:0.75'] [AT=hand|body] [X=옆 자리] [TNAME=벽 이름(그 상자의 꼭대기 — p3d-0.17.30)] [GAP=0.4] [REL=t1,t2(그 사이 W를 뗀다)] [KEYS='[[t,{입력}],…]']
 import fs from 'fs'; import path from 'path'; import { createRequire } from 'module'; import { pathToFileURL, fileURLToPath } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), require = createRequire(import.meta.url), { chromium } = require('playwright'), [build, wallF, out] = process.argv.slice(2), E = process.env;
 const { makeGymData } = await import(pathToFileURL(path.join(HERE, '../src/world.js')).href), world = makeGymData(JSON.parse(fs.readFileSync(wallF, 'utf8'))), SCN = E.SCN || 'jwall';
-const T = SCN === 'over' ? world.boxes.filter(b => b.stair).sort((a, c) => c.max.y - a.max.y)[0] : world.boxes.filter(b => b.kind === 'wall' && !b.stair).sort((a, c) => a.min.x - c.min.x)[0];
+const T = E.TNAME ? world.boxes.find(b => b.name === E.TNAME) : SCN === 'over' ? world.boxes.filter(b => b.stair).sort((a, c) => c.max.y - a.max.y)[0] : world.boxes.filter(b => b.kind === 'wall' && !b.stair).sort((a, c) => a.min.x - c.min.x)[0];
 const x0 = E.X !== undefined ? +E.X : (T.min.x + T.max.x) / 2, GAP = +(E.GAP || 0.4), lipY = T.max.y, plat = lipY - 1.75, EVERY = Math.round(+(E.EVERY || 0.1) * 120), TT = +(E.T || 6);
 const VIEWS = (E.VIEWS || '옆:1.571:1.7:0.10;위뒤:3.14159:1.9:0.75').split(';').map(v => { const [n, off, d, p] = v.split(':'); return { n, off: +off, d: +d, p: +p }; });
 fs.mkdirSync(out, { recursive: true });

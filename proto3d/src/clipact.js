@@ -21,7 +21,7 @@ export const ACT = { TB: 0.30, RATE: 1.0, BACK: 1.5, HOLD_T: 0.15, HOLD_FV: 0.4,
   TOP: { hang: ['Climbing (10)', 'Climbing (11)'], low: ['Braced Hang To Crouch', 'Braced Hang To Crouch (1)'] },
   // 산 동작(UTA — 2026-12-04 사용자 구매 · "1번부터 적용할 수 있는거 다 적용해"): 자료에 있고 옵션 topUta(UTATOP · NOUTATOP)가 켜져 있으면 매달린 자세의 올라서기를 이것으로(1.07초 — 끝이 선 자세라 일어서기를 잇지 않는다).
   //   낮은 턱(발이 바닥에 닿는 높이)에 맞는 UTA 동작은 없다(잰 것 — 문서 UTA_적용) → 낮은 턱은 Mixamo 그대로. 자료 이름은 tools/uta_acts.mjs가 'UTA '를 앞에 붙인다
-  TOP_UTA: { hang: ['UTA Climb_End_toCliffTop'] }, STAND_HIP: 1.1, ARM_R: 0.02,
+  TOP_UTA: { hang: ['UTA Climb_End_toCliffTop'] }, STAND_HIP: 1.1, ARM_R: 0.02, KNEE_BACK: 0.0,
   // 일어서기: 동작 이름 · 이어 붙일 장면을 찾는 범위(f0~f1) · 끝 장면(선 자세) · 앞 동작의 끝 자세와 섞는 시간 · 동작의 발볼이 바닥에서 뜬 만큼 가운데 게임의 선 자세가 갖는 몫
   //   'Stand' = 손을 짚고 웅크린 자세 → 선 자세(두 발이 제자리, 돌지 않음). 장면 0~8은 거의 가만히 웅크린 구간이라 찾는 범위에서 뺐다(낮은 대에서 0.25초 멈춘 듯 보였다). 먼저 고른 'Standing Up (1)'은 일어서며 한 발을 20cm 뒤로 빼서 모서리 끝에서 뒤꿈치가 벽 밖으로 나갔다. EDGE = 발목이 모서리에서 안쪽으로 있어야 하는 거리
   STAND: { name: 'Stand', f0: 9, f1: 14, end: 24, TB: 0.25, GY: 0.015, EDGE: 0.14, EDGE_MAX: 0.15 } };
@@ -216,6 +216,17 @@ function stepStand(S, inp, dt, api) { const K = S.climb, b = S.body, A = K.act, 
 // 두 마디(팔·다리)를 끝 자리에 맞춘다: 가운데 관절은 지금 향한 쪽(pole)을 지키고, 끝 뼈(손·발)의 방향은 그대로 둔다
 export function limbTo(B, up, mid, end, root, goal, l1, l2, pole) { const eq = B[end].getWorldQuaternion(Q()), ik = twoBone(root, goal, l1, l2, pole), dirs = [ik.mid.clone().sub(root).normalize(), ik.end.clone().sub(ik.mid).normalize()];
   [up, mid].forEach((bn, j) => { const base = B[bn].getWorldQuaternion(Q()), cur = DOWN.clone().applyQuaternion(base); setWorldQuat(B[bn], Q().setFromUnitVectors(cur, dirs[j]).multiply(base)); }); setWorldQuat(B[end], eq); return ik; }
+// p3d-0.17.30: 가운데 관절(팔꿈치·무릎)이 지형에 들면(bad) 뿌리–끝 축을 따라 돌려 빼낸다. 돌린 각은 동작의 방향(pole) 기준이고 걸음마다 이어 간다(st[key] — 같은 걸음에 다시 불리면 같은 앞 값):
+//   앞 각이 괜찮으면 0 쪽으로 걸음당 BACK°까지 돌아오고(들지 않는 데까지), 앞 각이 들면 앞 각에서 가까운 쪽으로 가장 적게 더 돈다 — 가장 가까운 해를 걸음마다 새로 고르면 50~100°씩 반대편으로 뒤집혔다.
+//   팔을 벽 쪽으로 뻗은 자세(어깨–손목 축이 벽을 향함)에서는 "pole에 벽 바깥을 더함"이 축에 거의 지워져 팔꿈치가 아래(벽 안)로 갔다 — 산 동작 꼭대기 0.21초에 팔꿈치가 앞면 안 1.5~5.6cm
+export const CLEARP = { BACK: 3, MAX: 120, STEP: 2.5 };
+export function clearPole(st, key, tick, root, goal, l1, l2, pole, bad) { const ax = goal.clone().sub(root); if (ax.lengthSq() < 1e-8) return null; ax.normalize();
+  const p0 = pole.clone().addScaledVector(ax, -pole.dot(ax)); if (p0.lengthSq() < 1e-8) return null; p0.normalize(); const w = ax.clone().cross(p0), R = Math.PI / 180, at = a => p0.clone().multiplyScalar(Math.cos(a * R)).addScaledVector(w, Math.sin(a * R)), ok = a => !bad(twoBone(root, goal, l1, l2, at(a)).mid);
+  const S0 = st[key], prev = !S0 ? 0 : S0.tick === tick ? S0.prev : S0.a, edge = (good, badA) => { for (let i = 0; i < 6; i++) { const m = (good + badA) / 2; if (ok(m)) good = m; else badA = m; } return good; };
+  let a = prev;
+  if (ok(prev)) { if (prev !== 0) { const c = prev - Math.sign(prev) * Math.min(Math.abs(prev), CLEARP.BACK); a = ok(c) ? c : edge(prev, c); } }
+  else { let f = null; for (let d = CLEARP.STEP; d <= 2 * CLEARP.MAX && f === null; d += CLEARP.STEP) for (const g of (prev > 0 ? [-1, 1] : [1, -1])) { const c = prev + g * d; if (Math.abs(c) > CLEARP.MAX) continue; if (ok(c)) { f = edge(c, c - g * CLEARP.STEP); break; } } a = f === null ? prev : f; }
+  st[key] = { a, prev, tick }; return Math.abs(a) < 1e-6 ? null : Object.assign(at(a), { ang: a }); }
 // 그리기: 동작의 자세를 넣고(처음 TB초는 시작할 때의 자세와 섞는다) 손을 실제로 잡은 자리에 붙이고, 다리가 벽·윗면·바닥에 묻히지 않게 발목을 뺀다
 export function poseAct(S, rig = S.rig, api = null) { const K = S.climb, A = K.act, P = A.P, B = rig.bones, f = A.f ?? A.t * P.c.fps;
   poseRaw(rig, S.acts.bones, P.c, A.t, A.O, A.yaw);
@@ -290,12 +301,16 @@ export function poseAct(S, rig = S.rig, api = null) { const K = S.climb, A = K.a
   if (A.kind === 'down') { downHands(A, B); rig.root.updateMatrixWorld(true); }
   // 2026-12-04(산 동작 UTA 꼭대기 — Climb_End_toCliffTop): 받은 동작의 손이 모서리를 넘어갈 때 손목이 모퉁이를 대각선으로 잘라 지나가 올라설 상자 안(앞면 뒤 4.7cm · 윗면 아래 1.3cm)에 들었다.
   //   손목이 모서리 안(앞면 뒤 · 윗면 아래)에 들면 가까운 쪽(위 또는 앞면 밖)으로 ARM_R만큼 빼고 손의 방향은 그대로 둔다. 팔꿈치가 모서리 안이면 팔꿈치를 벽 바깥으로 편다(다리의 무릎과 같은 방식). OLDACTARMC = 전처럼
+  // 올라설 상자 밖의 다른 상자(옆 벽·홀드 — 바닥은 뺌) 안에 r만큼 든 점인가(p3d-0.17.30)
+  const inOther = (p, r) => S.world.boxes.some(x => x !== A.box && x.kind !== 'floor' && p.x > x.min.x - r && p.x < x.max.x + r && p.y > x.min.y - r && p.y < x.max.y + r && p.z > x.min.z - r && p.z < x.max.z + r);
   if (!globalThis.OLDACTARMC) for (const s of ['L', 'R']) { const Hb = B[`hand.${s}`], hq = Hb.getWorldQuaternion(Q()), sh = worldPos(B[`upperArm.${s}`]), wr = worldPos(Hb), el = worldPos(B[`foreArm.${s}`]), r = ACT.ARM_R;
     const inC = p => { const a = face + r - p.dot(A.n), u = A.lipY + r - p.y; return a > 0 && u > 0 && p.y < A.lipY - 0.01 + r ? { a, u } : null; };
-    const cw = inC(wr), ce = inC(el); if (!cw && !ce) continue;
+    const cw = inC(wr), ce = inC(el) || (!globalThis.OLDACTPOLE && inOther(el, r)); if (!cw && !ce && !(A.pS && A.pS[s] && A.pS[s].a)) continue;
     const goal = wr.clone(); if (cw) { if (cw.u <= cw.a) goal.y += cw.u; else goal.addScaledVector(A.n, cw.a); }
-    let pole = el.clone().sub(sh).normalize(); if (ce) pole.addScaledVector(A.n, 1.5).normalize();
+    let pole = el.clone().sub(sh).normalize(); if (ce && globalThis.OLDACTPOLE) pole.addScaledVector(A.n, 1.5).normalize();
     { const dv = goal.clone().sub(sh), reach = (DIM.upperArm + DIM.foreArm) * REACH_K; if (dv.length() > reach) goal.copy(sh).addScaledVector(dv, reach / dv.length()); }
+    // p3d-0.17.30(OLDACTPOLE = 전처럼): 팔꿈치가 모서리 안 · 다른 상자 안이면 어깨–손목 축을 따라 돌려 빼낸다(clearPole)
+    if (!globalThis.OLDACTPOLE && rig === S.rig) { A.pS = A.pS || {}; const cp = clearPole(A.pS, s, K.tick, sh, goal, DIM.upperArm, DIM.foreArm, pole, p => !!inC(p) || inOther(p, r)); if (cp) { pole = cp; A.armP = (A.armP || 0) + 1; if (globalThis.ACTPDBG && rig === S.rig) { const m0 = twoBone(sh, goal, DIM.upperArm, DIM.foreArm, el.clone().sub(sh).normalize()).mid; console.log(`  [팔꿈치 돌림] f ${(A.f || 0).toFixed(1)} ${s} ${cp.ang.toFixed(1)}° 모서리 ${inC(m0) ? 'in' : '-'} 다른 ${inOther(m0, 0) ? 'in' : inOther(m0, r) ? 'near' : '-'} y ${(m0.y - A.lipY).toFixed(3)} 앞면 ${(face - m0.dot(A.n)).toFixed(3)}`); } } }
     limbTo(B, `upperArm.${s}`, `foreArm.${s}`, `hand.${s}`, sh, goal, DIM.upperArm, DIM.foreArm, pole); setWorldQuat(Hb, hq); A.armC = (A.armC || 0) + 1; }
   rig.root.updateMatrixWorld(true);
   // 다리: 발목·발끝이 올라설 상자의 앞면 뒤(모서리 아래)·윗면 아래·바닥 아래에 들어가면 그만큼 뺀다. 무릎이 앞면 뒤로 들어가면 무릎을 벽 바깥으로 편다
@@ -323,8 +338,18 @@ export function poseAct(S, rig = S.rig, api = null) { const K = S.climb, A = K.a
         const qf = fq.clone().slerp(Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(uT.clone().cross(fT), uT, fT)), k), bT = tip.clone().addScaledVector(h, -(DIM.toeZ - DIM.ballZ)); bT.y = A.lipY + ACT.TOE_T; const ins = face - bT.dot(A.n); if (ins < 0.03) bT.addScaledVector(A.n, -(0.03 - ins));
         goal.copy(bl.clone().lerp(bT, k).sub(V(...DIM.oToe).applyQuaternion(qf))); setWorldQuat(Fb, qf); moved = true; toeQ = Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(V(0, 1, 0).cross(h), V(0, 1, 0), h)); toeQ.k = k; } }
     if (globalThis.ACTLEG && rig === S.rig) globalThis.ACTLEG(s, A.f, moved, goal.clone().sub(worldPos(B[`foot.${s}`])), hj.distanceTo(goal));
+    const kd = (tag) => { if (!globalThis.KNEESTAGE || rig !== S.rig) return; rig.root.updateMatrixWorld(true); const h = worldPos(B[`upLeg.${s}`]), k2 = worldPos(B[`leg.${s}`]), a2 = worldPos(B[`foot.${s}`]), t2 = worldPos(B[`toe.${s}`]), ax = a2.clone().sub(h).normalize(), off = k2.clone().sub(h); off.addScaledVector(ax, -off.dot(ax)); const fw = t2.clone().sub(a2); fw.addScaledVector(ax, -fw.dot(ax)); console.log(`   [다리 단계] f ${(A.f || 0).toFixed(1)} ${s} ${tag} 무릎쪽·발끝쪽 ${off.normalize().dot(fw.normalize()).toFixed(2)} 무릎 앞면 ${(face - k2.dot(A.n)).toFixed(3)} 발목 옮김 ${goal.distanceTo(ank).toFixed(3)}`); };
+    kd('동작');
     let pole = kn.clone().sub(hj).normalize(), ik = moved ? limbTo(B, `upLeg.${s}`, `leg.${s}`, `foot.${s}`, hj, goal, DIM.thigh, DIM.shin, pole) : { mid: kn };
-    if (ik.mid.y < A.lipY - 0.01 && face + ACT.R_KNEE - ik.mid.dot(A.n) > 0) { pole = pole.addScaledVector(A.n, 1.5).normalize(); limbTo(B, `upLeg.${s}`, `leg.${s}`, `foot.${s}`, hj, goal, DIM.thigh, DIM.shin, pole); }
+    // 무릎이 앞면 앞 R_KNEE 안이면 무릎 쪽에 벽 바깥을 더한다(p3d-0.17.0 — OLDACTPOLE에서만): 몸이 벽에 붙어 오를 때 무릎은 벽 쪽을 볼 수밖에 없어 이 규칙이 무릎을 뒤로 뒤집었다(사용자 지적 2026-12-05 — 산 동작 꼭대기 0.18~0.43초 오른 무릎이 발끝 반대쪽 −0.99 · 벽에 들지도 않은 무릎(벽 밖 5cm)을 43cm 뒤로)
+    kd('발 옮김'); if (globalThis.OLDACTPOLE && ik.mid.y < A.lipY - 0.01 && face + ACT.R_KNEE - ik.mid.dot(A.n) > 0) { kd('벽바깥 전'); pole = pole.addScaledVector(A.n, 1.5).normalize(); ik = limbTo(B, `upLeg.${s}`, `leg.${s}`, `foot.${s}`, hj, goal, DIM.thigh, DIM.shin, pole); moved = true; }
+    // p3d-0.17.30(OLDACTPOLE = 전처럼): 그래도 무릎이 올라설 상자의 앞면 뒤 · 다른 상자(홀드) 안(2cm 여유)이면 고관절–발목 축을 따라 돌려 빼낸다(clearPole) — 받은 동작의 무릎이 모서리 82cm 아래 홀드(빨강 6)에 4~8cm 들었다
+    if (!globalThis.OLDACTPOLE && rig === S.rig) { A.pS = A.pS || {}; const gl = moved ? goal : worldPos(B[`foot.${s}`]), fw = B[`toe.${s}`].getWorldPosition(V()).sub(worldPos(B[`foot.${s}`])), axL = gl.clone().sub(hj).normalize(); fw.addScaledVector(axL, -fw.dot(axL)); const fwOk = fw.lengthSq() > 1e-6 ? fw.normalize() : null;
+      //   무릎은 발끝 쪽(축에 수직으로 본 발의 앞)에서 벗어나 뒤로 가지 않는다(KNEE_BACK — 무릎 쪽·발끝 쪽의 코사인 하한): 사람의 무릎은 뒤로 꺾이지 않는다
+      const back = p => { if (!fwOk) return false; const o = p.clone().sub(hj); o.addScaledVector(axL, -o.dot(axL)); return o.lengthSq() > 1e-6 && o.normalize().dot(fwOk) < ACT.KNEE_BACK; },
+        kBad = p => (p.y < A.lipY - 0.01 && face + ACT.ARM_R - p.dot(A.n) > 0) || inOther(p, ACT.ARM_R) || back(p), cp = clearPole(A.pS, 'k' + s, K.tick, hj, gl, DIM.thigh, DIM.shin, pole, kBad);
+      if (cp) { A.legP = (A.legP || 0) + 1; if (globalThis.ACTPDBG) console.log(`  [무릎 돌림] f ${(A.f || 0).toFixed(1)} ${s} ${cp.ang.toFixed(1)}°`); limbTo(B, `upLeg.${s}`, `leg.${s}`, `foot.${s}`, hj, gl, DIM.thigh, DIM.shin, cp); } }
+    kd('끝');
     if (toeQ) { const Tb = B[`toe.${s}`]; setWorldQuat(Tb, Tb.getWorldQuaternion(Q()).slerp(toeQ, toeQ.k)); } }
   rig.root.updateMatrixWorld(true);
   if (globalThis.ACTDBG && rig === S.rig) globalThis.ACTDBG(S, A); }
