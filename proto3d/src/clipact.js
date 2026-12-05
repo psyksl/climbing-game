@@ -361,7 +361,8 @@ export const actInfo = K => (K.act ? { kind: K.act.kind, name: K.act.name, t: K.
 //   손: 윗면을 짚는 동안은 꼭대기 올라서기와 같은 짚기(pressPrep 대신 downPress — 동작의 윗면 기준), 모서리에 닿을 무렵부터(손바닥이 모서리 면 10cm 안 · 윗면 6cm 안) 실제로 잡을 자리(anchorAt)로 IK.
 //   손이 닿지 않으면 모자란 만큼 몸을 그 손 쪽으로 옮긴다(올라서기와 같은 방식). 끝: 그 자리에서 두 손을 잡은 채 벽 문맥으로 넘긴다(climb.js downEnd — 그 뒤는 물리).
 //   첫 발이 윗면을 떠나기 전(COMMIT_F)에 웅크리기를 떼면 거꾸로 돌아가 선 자세로 그만둔다. 그 뒤는 끝까지 간다(1.7초 — "긴 조작 잠금" 결정 대기 · 꼭대기 올라서기와 같은 갈래).
-export const DOWNA = { name: 'UTA Climb_Start_fromCliffTop', DROP: 1.7, D_MIN: 0.12, D_MAX: 0.55, CORNER: 0.06, COMMIT_F: 7, GW_D: 0.10, GW_Y: 0.06, GW_F: 4, RETRY: 12, R_ARM: 0.04 };
+export const DOWNA = { name: 'UTA Climb_Start_fromCliffTop', DROP: 1.7, D_MIN: 0.12, D_MAX: 0.55, CORNER: 0.06, COMMIT_F: 7, GW_D: 0.10, GW_Y: 0.06, GW_F: 4, RETRY: 12, R_ARM: 0.04, STOP: 0.18, HOLD_T: 0.25 };
+//   STOP·HOLD_T(p3d-0.17.31 — 실험값): 높은 모서리 앞에서 멈추는 거리(몸 가운데 — D_MIN~D_MAX 안) · 그 모서리 쪽으로 이동 키를 계속 눌러야 내려가기를 시작하는 시간
 function downPrep(P) { if (P.down) return P.down; const F = P.F, n = F.length, end = F[n - 1], topY = Math.min(F[0].ball[0].y, F[0].ball[1].y) - 0.02, faceZ = Math.min(end.palm[0].z, end.palm[1].z) - 0.01, fps = P.c.fps;
   // 손이 모서리에 닿는 장면(그 뒤로 실제로 잡을 자리로 IK) · 짚는 무게(윗면 위 PRESS_H 안 · 모서리 면 뒤 · 빠르게 옮겨 가는 중이 아님 · 잡기 전)
   const g0 = [0, 1].map(e => { for (let f = 0; f < n; f++) if (F[f].palm[e].z >= faceZ - DOWNA.GW_D && F[f].palm[e].y <= topY + DOWNA.GW_Y && f > DOWNA.COMMIT_F) return f; return n - 1; });
@@ -396,7 +397,8 @@ export function downStart(S, ctx, api) { const G = S.acts; if (!G || !G.clips ||
   return { act: { kind: 'down', P, D, name: DOWNA.name, t: 0, t0: 0, yaw, n, mid: E0, O0, O: O0.clone(), lipY: ctx.lipY, box, floorY, out: outS, w: 0, commit: false, g, anc, gw: [0, 0], hw: [0, 0], fix: V(), pos0: b.pos.clone(), yaw0: b.yaw, legHit,
     hipW0: worldPos(B.hips), q0: S.rig.list.map(x => x.quaternion.clone()), started: S.climb.tick } }; }
 // 걸음: 웅크리기를 누르고 있는 동안 나아간다(첫 발이 떠나기 전에 떼면 거꾸로). 몸의 자리 = 동작의 골반 아래
-function stepDown(S, inp, dt, api) { const K = S.climb, b = S.body, A = K.act, P = A.P, D = A.D, fps = P.c.fps, hold = !!inp.crouch;
+// p3d-0.17.31: 나아가는 키 = 내려가기를 시작한 이동 키(지상 문맥에서 누른 채인 이동 키 — main.js downMove · 스크립트 입력은 이동 값). OLDDOWNKEY2 = 웅크리기(C)
+function stepDown(S, inp, dt, api) { const K = S.climb, b = S.body, A = K.act, P = A.P, D = A.D, fps = P.c.fps, hold = globalThis.OLDDOWNKEY2 ? !!inp.crouch : !!inp.downMove || Math.hypot(inp.mx || 0, inp.mz || 0) > 0.3;
   if (!A.commit && A.t * fps >= DOWNA.COMMIT_F && hold) { A.commit = true; api.note(S, 'mantle', null, 0, '내려가기 — 첫 발이 윗면을 떠남(끝까지 감)'); for (const F of K.feet) if (F.st === 'plant') api.liftFoot(S, F.i, '내려가며 뗌'); }
   const rate = A.commit || hold ? ACT.RATE : -ACT.BACK; A.t = clamp(A.t + rate * dt, 0, P.dur); const f = A.t * fps; A.f = f; A.w = clamp(A.t / ACT.TB, 0, 1);
   if (!A.commit && !hold && A.t <= 1e-6) { b.pos.copy(A.pos0); b.yaw = A.yaw0; b.vel.set(0, 0, 0); K.ref.copy(b.pos); K.act = null; api.note(S, 'mantle', null, 0, '내려가기를 그만둠'); api.exit(S, true, { y: A.lipY, box: A.box }); return; }

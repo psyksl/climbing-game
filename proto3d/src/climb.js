@@ -1229,7 +1229,11 @@ function actPalmDir(S, e, tp, n, box) { if (!optEffect(S.opt).palmp || !globalTh
 const ACT_API = { note: (...a) => note(...a), releaseHand: (...a) => releaseHand(...a), liftFoot: (...a) => liftFoot(...a), exit: (...a) => exit(...a), palmDir: (...a) => actPalmDir(...a), resolveGrip: (...a) => resolveGrip(...a), anchorAt: (...a) => anchorAt(...a), downEnd: (...a) => downEnd(...a) };
 // 꼭대기에서 내려가 매달리기(옵션 topDown — clipact.js downStart): 바닥 문맥에서 웅크리기를 누른 채 선 상자의 모서리 쪽으로 움직이고(이동 방향과 모서리가 보는 쪽의 cos > 0.6) 발이 모서리에서 D_MIN~D_MAX 안이면 시작한다.
 //   시작하지 못하면 까닭을 한 번 적고(같은 까닭이면 다시 적지 않음) RETRY 걸음 뒤에 다시 본다. 키는 임시(웅크리기 C + 이동) — 기획 결정 대기
-export function downTick(S, inp) { const K = S.climb, b = S.body; if (K.on || !b.onGround || !inp || !inp.crouch || !optEffect(S.opt).down || !(S.acts && S.acts.clips) || !DIM.boxCollide) return false;
+// p3d-0.17.31(사용자 결정 2026-12-05 "방향키가 시점 기준으로 절벽 쪽에 도달했는데도 같은 키를 누르면 아래로 내려가도록 — 다른 게임들도 그렇게"):
+//   걷다가 높은 모서리(아래까지 DOWNA.DROP 넘게)에 닿으면 모서리 앞 DOWNA.STOP에서 멈추고(downGuard — 걸음 계산 뒤), 그 모서리 쪽으로 이동 키를 DOWNA.HOLD_T 넘게 계속 누르면 내려가기를 시작한다(downTick — 걸음 계산 전).
+//   웅크리기(C)는 쓰지 않는다. 낮은 모서리(DROP 아래)는 멈추지 않고 전처럼 걸어 내려간다. 점프(Space)는 그대로 뛴다. OLDDOWNKEY2 = 0.17.29의 "C + 모서리 쪽"(멈춤 없음)
+export function downTick(S, inp) { const K = S.climb, b = S.body; if (!globalThis.OLDDOWNKEY2) return downHoldTick(S, inp);
+  if (K.on || !b.onGround || !inp || !inp.crouch || !optEffect(S.opt).down || !(S.acts && S.acts.clips) || !DIM.boxCollide) return false;
   const mv = V(inp.mx || 0, 0, inp.mz || 0); if (mv.length() < 0.3) return false; mv.normalize(); if ((K.downNext || 0) > S.tick) return false;
   const g = groundAt(S.world, b.pos.x, b.pos.z, b.pos.y + 0.05, 0, 0.02), box = g.box; if (!box || box.kind === 'floor' || box.stair || Math.abs(g.y - b.pos.y) > 0.03) return false;
   let best = null; for (const n of [V(1, 0, 0), V(-1, 0, 0), V(0, 0, 1), V(0, 0, -1)]) { if (mv.dot(n) < 0.6) continue; const d = (n.x > 0 ? box.max.x - b.pos.x : n.x < 0 ? b.pos.x - box.min.x : n.z > 0 ? box.max.z - b.pos.z : b.pos.z - box.min.z); if (d >= DOWNA.D_MIN && d <= DOWNA.D_MAX && (!best || d < best.d)) best = { n, d }; }
@@ -1237,6 +1241,31 @@ export function downTick(S, inp) { const K = S.climb, b = S.body; if (K.on || !b
   const r = downStart(S, { box, n: best.n, lipY: box.max.y }, ACT_API);
   if (typeof r === 'string') { K.downNext = S.tick + DOWNA.RETRY; if (K.downWhy !== r) { K.downWhy = r; note(S, 'mantle', null, 0, `내려가 매달리지 못함: ${r}`); } return false; }
   K.downWhy = ''; enter(S, '꼭대기에서 내려가기 시작'); K.act = r.act; note(S, 'mantle', null, 0, '내려가기 시작(받은 동작)', { box: box.name, clip: r.act.name, d: +best.d.toFixed(2), legHit: r.act.legHit }); return true; }
+const downOk = S => optEffect(S.opt).down && !!(S.acts && S.acts.clips) && DIM.boxCollide && !globalThis.OLDDOWNKEY2;
+// 서 있는 상자에서 모서리 n까지의 거리(몸 가운데)
+const edgeD = (box, n, p) => (n.x > 0 ? box.max.x - p.x : n.x < 0 ? p.x - box.min.x : n.z > 0 ? box.max.z - p.z : p.z - box.min.z);
+const EDGE_N = [V(1, 0, 0), V(-1, 0, 0), V(0, 0, 1), V(0, 0, -1)];
+// 모서리에서 멈춘 몸이 그 모서리 쪽으로 이동 키를 누르고 있으면 시간을 재어 내려가기를 시작한다. K.downEdge = 앞 걸음의 downGuard가 적은 "모서리에 닿아 멈춤"
+function downHoldTick(S, inp) { const K = S.climb, b = S.body, E = K.downEdge;
+  if (K.on || !inp || !b.onGround || !downOk(S) || !E || E.tick !== S.tick - 1) { K.downT = 0; return false; }
+  const mv = V(inp.mx || 0, 0, inp.mz || 0); if (mv.length() < 0.3 || mv.normalize().dot(E.n) < 0.6) { K.downT = 0; return false; }
+  K.downT = (K.downT || 0) + PHY.DT; if (K.downT < DOWNA.HOLD_T - 1e-9 || (K.downNext || 0) > S.tick) return false;
+  const r = downStart(S, { box: E.box, n: E.n, lipY: E.box.max.y }, ACT_API);
+  if (typeof r === 'string') { K.downNext = S.tick + DOWNA.RETRY; if (K.downWhy !== r) { K.downWhy = r; note(S, 'mantle', null, 0, `내려가 매달리지 못함: ${r}`); } return false; }
+  K.downWhy = ''; K.downT = 0; K.downEdge = null; enter(S, '꼭대기에서 내려가기 시작'); K.act = r.act; note(S, 'mantle', null, 0, '내려가기 시작(받은 동작 — 모서리에서 이동 키를 계속 누름)', { box: E.box.name, clip: r.act.name, d: +E.d.toFixed(2), legHit: r.act.legHit }); return true; }
+// 걸음 계산(stepBody) 뒤: 걷던 몸이 높은 모서리(아래까지 DROP 넘게)로 다가가 DOWNA.STOP보다 가까워지면 그 자리에 세운다(그 쪽 속도를 없앰 · 걸어 나가 떨어지려던 걸음이면 윗면에 되돌림).
+//   p0·on0 = 걸음 전의 자리·바닥에 섰는지. 뛰어오른 걸음(위 속도)은 막지 않는다. 모서리에 닿아 있으면 K.downEdge에 적는다(다음 걸음의 downHoldTick이 읽는다)
+export function downGuard(S, p0, on0) { const K = S.climb, b = S.body; K.downEdge = null; if (K.on || !on0 || !downOk(S) || b.vel.y > 0.01) return;
+  const W = S.worldAll || S.world, g0 = groundAt(S.world, p0.x, p0.z, p0.y + 0.05, 0, 0.02), box = g0.box; if (!box || box.kind === 'floor' || box.stair || Math.abs(g0.y - p0.y) > 0.03) return;
+  const lipY = box.max.y; let at = null;
+  for (const n of EDGE_N) { const d0 = edgeD(box, n, p0), d1 = edgeD(box, n, b.pos); if (d1 > DOWNA.STOP + 0.005) continue;
+    //   모서리 너머(30cm 밖)의 가장 높은 윗면 — 한 걸음에 오를 높이(STEP_UP) 안의 것까지. 아래까지 DROP에 못 미치면 멈추지 않는다(낮은 단은 걸어 내려간다)
+    const q = b.pos.clone().addScaledVector(n, Math.max(0, d1) + 0.30), gq = groundAt(W, q.x, q.z, lipY, PHY.STEP_UP, 0.12); if (lipY - gq.y < DOWNA.DROP) continue;
+    const keep = Math.min(Math.max(d0, 0), DOWNA.STOP); if (d1 < keep) { b.pos.addScaledVector(n, -(keep - d1)); const vn = b.vel.dot(n); if (vn > 0) b.vel.addScaledVector(n, -vn); }
+    if (!at || keep < at.d) at = { box, n: n.clone(), d: Math.max(keep, edgeD(box, n, b.pos)), tick: S.tick }; }
+  if (!at) return;
+  if (!b.onGround) { b.onGround = true; b.pos.y = lipY; b.vel.y = 0; b.ground = lipY; b.airT = 0; const k = b.events.findIndex(e => e.type === 'walkoff'); if (k >= 0) b.events.splice(k, 1); }
+  K.downEdge = at; }
 // 내려가기의 끝: 그 자리(그린 자세의 골반)에서 벽 문맥을 새로 열고 두 손을 시작할 때 고른 모서리 자리로 잡는다(발은 빈 발 — 그 뒤는 물리)
 function downEnd(S, A) { const K = S.climb; K.act = null; S.body.onGround = false; S.body.vel.set(0, 0, 0);
   //   받은 동작이 몸을 반 바퀴 넘게 돌려 벽을 보게 했으니 벽 상태의 몸 방향(b.yaw)도 벽 쪽으로 — 그대로 두면 몸통이 바깥을 보고 잡은 손이 등 뒤가 됐다("어깨가 돌아가지 않는 방향" → 놓침)
