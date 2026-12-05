@@ -1099,7 +1099,8 @@ function probeHand0(S, i, pt) {
   //   "닿음/잡음" → "못 닿음/잡음"으로 뒤집혔다 — 한 값으로 두 장면을 맞출 수 없어 기본에 넣지 않았다(뻗은 자세의 어깨를 풀어서 재야 한다). 벽에 붙은 몸(reachShift)은 그대로
   const gnd = !S.climb.on ? (globalThis.PROBE_GND || 0) : 0;
   const u = goal.clone().sub(sh).normalize(), A = assistOn(S) ? Math.min(CL.ASSIST_MAX, CL.ASSIST_S + CL.ASSIST_D * Math.min(Math.max(0, S.body.vel.dot(u)), 2)) : 0, far = d - CL.ARM + gnd;
-  if (far > A) return { ...base, ok: false, short: far, why: `닿지 않음(${short(far)} 모자람)` };
+  // p3d-0.17.34(#152): 실제 뻗기는 모자람 2mm까지 바로 잡는다(limbsStep의 far <= 0.002) — 미리보기도 같은 문턱. 서 있는 동작의 흔들림을 멈추자 옛 벽의 경계(assist_check ① -1.06)가 "2mm 모자람 · 못 닿음"인데 잡혔다. OLDPROBETOL = 전처럼 0
+  if (far > (globalThis.OLDPROBETOL ? A : Math.max(A, 0.002))) return { ...base, ok: false, short: far, why: `닿지 않음(${short(far)} 모자람)` };
   // p3d-0.17.27(#164): 어깨를 뻗은 자세(reachShift)로 쟀으면 머리·몸통도 그 자세로 잰다 — 전에는 머리·몸통만 지금 자세라, 전신 연결이 가슴을 숙인 자세에서 "팔이 머리를 지나감"(능선 컵 게임 설정 8/19 — 머리까지 뻗은 자세로 풀면 겹침 0). OLDPROBEBODY = 전처럼
   const K = S.climb, xf = !globalThis.OLDPROBEBODY && H.st === 'hold' && K.rsXf && K.rsKey && K.rsKey[i] && K.rsKey[i].startsWith(`${K.tick}|${i}|`) ? K.rsXf[i] : null;
   let c; K.selfXf = xf; try { c = armCheck(S, i, far > 0 ? sh.clone().addScaledVector(u, far) : sh, goal, g.n); } finally { K.selfXf = null; }
