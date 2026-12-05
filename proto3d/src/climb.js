@@ -2541,6 +2541,9 @@ export function stepClimb(S, inp, dt) {
   // p3d-0.17.32(#155 — 카드 7 실제 키 · 꼭대기 모서리의 첫 손): 잡은 팔이 **한 걸음(0.008초)** 머리를 스친 것만으로 이 멈춤이 걸려, W를 누른 채인 2.9초 동안 몸이 1.27m에 머물고 모서리로 보낸 손이 12cm 모자랐다(다른 판은 같은 자세에서 1.43m까지 오름).
   //   이제 W를 누르는 동안 걸린 시간이 모두 합쳐 JAM_LATCH(0.05초 — 실험값)를 넘어야 "W를 뗄 때까지"로 굳힌다. 걸린 걸음에는 전처럼 오르지 않고 조금 내려온다(걸림 경계에서 오르내리며 떠는 것은 합이 쌓여 굳는다). OLDJAMLATCH = 전처럼 첫 걸음에 굳힘
   { const jam = poseAssistOn(S) && !K.mt && held.some(h => (h.jam || 0) > 0); if (!((inp.cy || 0) > 0)) { K.jamStop = false; K.jamSum = 0; } else if (jam) { K.jamSum = (K.jamSum || 0) + dt; if (globalThis.OLDJAMLATCH || K.jamSum >= CL.JAM_LATCH) K.jamStop = true; }
+    // (진단) 걸림이 굳기 전에 풀린 걸음 — 옛 규칙이면 여기서부터 W를 뗄 때까지 오르지 않았다. JAMDBG=1이면 콘솔에, 늘 globalThis.JAMLATCH_N에 센다(읽기만)
+    if (!jam && K.jamWas && !K.jamStop && (inp.cy || 0) > 0 && !globalThis.OLDJAMLATCH) { globalThis.JAMLATCH_N = (globalThis.JAMLATCH_N || 0) + 1; if (globalThis.JAMDBG) console.log(`[걸림 굳기 전 풀림] ${(S.tick * PHY.DT).toFixed(2)}초 · 쌓인 걸림 ${K.jamSum.toFixed(3)}초`); }
+    K.jamWas = jam;
     if ((K.jamStop || jam) && !K.push) { upLim = 0; upWhy = 'jam'; if (jam) K.ref.y = wcEp(S) && wcBit(4) ? Math.min(K.ref.y, b.pos.y - (globalThis.WC_BACK ?? CL.WC_BACK)) : Math.min(K.ref.y, b.pos.y) - 0.25 * dt; }
     // 전신 연결(p3d-0.15.3): 걸린 뒤에 내려오는 대신, 지금 빠르기로 멈출 수 있는 높이(2cm + v²/5 — 제동 2.5m/s²)의 어깨와 거기서 4cm 더 위의 어깨로 같은 판정(armCheck)을 미리 해 보고 둘 다 걸리면(얇게 스치는 구간은 지나가게 둔다 — 걸림은 0.15초를 넘어야 놓친다) 그 자리에서 멈춘다(내려가지 않고, 손을 놓치지도 않는다). 까닭은 upWhy로 화면에 알린다. OLDPREJAM = 끔
     else if (linkOn(S) && !globalThis.OLDPREJAM && !K.mt && (inp.cy || 0) > 0 && !K.push && K.T && upLim > 0 && held.some(h => { if (!h.low) return false; const d0 = 0.02 + Math.max(0, b.vel.y) * b.vel.y / 5; return [d0, d0 + 0.04].every(dy => armCheck(S, h.i, K.T.sh[h.i].clone().add(V(0, dy, 0)), h.goal)); })) { upLim = 0; upWhy = 'jam'; } }
