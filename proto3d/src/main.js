@@ -143,6 +143,8 @@ try { console.info('[p3d 설정] ' + VERSION + ' ' + JSON.stringify({ ...sim.eff
 let viewMode = false, cxSign = 1; // viewMode = 시점 보기 모드(조작 멈춤). cxSign = 몸 좌우 입력을 화면에서 보이는 쪽으로 맞추는 부호
 const aim = { world: null, held: [null, null], pick: [false, false], foot: [false, false], tap: [false, false] }; // 겨눈 자리(세계 좌표). 마우스를 움직이지 않는 동안에는 화면이 저절로 움직여도 이 자리를 그대로 겨눈다
 const cam = { yaw: Math.PI + 0.35, pitch: 0.28, dist: 4.2, target: new THREE.Vector3(0, 1.1, 2), eff: 4.2, follow: null, followOff: 0, blocked: false }; // eff = 벽에 막혀 줄인 실제 거리, follow = 영상용 따라가기(몸 방향 기준 각도)
+// 골목(p3d-0.17.38): 켤 때도 T와 같은 시점(벽을 보는 비스듬한 뒤) — 전에는 기본 시점이라 캐릭터 정면을 봤다
+if (world.alley) { cam.yaw = 0.35; cam.pitch = 0.12; cam.dist = cam.eff = 3.6; cam.target.set(world.spawn.pos[0], 1.3, world.spawn.pos[2]); }
 // 동작 보기: 받은 동작을 하나씩 이 캐릭터로 튼다(게임 계산은 멈춘다. 발 고정·IK 없이 옮긴 자세 그대로)
 const gal = { on: false, i: 0, t: 0, names: GALLERY ? Object.keys(GALLERY.clips) : [], origin: new THREE.Vector3(), yaw: 0 };
 if (GALLERY) for (const c of Object.values(GALLERY.clips)) { c.hip = Float32Array.from(c.hip); c.q = Float32Array.from(c.q); }
@@ -598,7 +600,7 @@ window.__p3 = {
   effect: () => sim.effect(),
   gestures: () => gest.log.map(g => ({ ...g })), aimHeld: () => aim.held.map(v => !!v), aimPick: () => aim.pick.slice(),
   alley: () => (world.alley ? { arrived: alleyArrive.done, landT: alleyArrive.t, route: world.alley.route.map(r => ({ id: r.id, feature: r.feature, limbs: r.limbs, p: r.p.toArray() })) } : null),
-  // p3d-0.17.38 시험 발판(test/alley_video.mjs — 중간 구간을 따로 찍을 때: 서서 손발을 붙인 뒤 치운다 · null = 치움)
+  // p3d-0.17.38 시험 발판(test/play_replay.mjs가 alley_route의 기록을 다시 틀 때 — 중간 구간: 서서 손발을 붙인 뒤 치운다 · null = 치움)
   plat(a, b) { for (const w of new Set([world, sim.world])) { const j = w.boxes.findIndex(x => x.name === '시험 발판'); if (j >= 0) w.boxes.splice(j, 1); if (a) w.boxes.push({ name: '시험 발판', min: new THREE.Vector3(...a), max: new THREE.Vector3(...b), kind: 'floor', hidden: true }); w.edges = null; w.edgesN = -1; } },
   worldBoxes: () => sim.world.boxes.map(x => ({ name: x.name || '', kind: x.kind || '', stair: !!x.stair, min: x.min.toArray(), max: x.max.toArray() })), scene: () => (DSC ? DSC.state() : null), drill: () => (DRILL ? { mode: DRILL.mode, no: DRILL.no, title: DRILL.title, wall: DRILL.wall, hands: DRILL.hands, wallLabel: DRILL.wallLabel, handsLabel: DRILL.handsLabel, open: modeOpen, paused } : null),
   // p3d-0.17.35 입력 소유권 시험용(읽기만): UI가 입력을 가졌는가 · 멈춤 · 메뉴/일시정지 · 눌린 키(버림 표시 포함) · 뻗던 손 · 손·발 상태 · 지금 코스
