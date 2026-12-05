@@ -18,9 +18,11 @@ import { poseRaw } from './clipmotion.js';
 import { addArenaArt } from './arena_art.js';
 import { mountArenaMenu } from './arena_menu.js';
 import { mountPause } from './pause_menu.js';
+import { isAlleyData, makeAlleyWorld, alleyLanded, addAlleyArt, addAlleyDebug } from './alley.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.17.37';
+export const VERSION = 'p3d-0.17.38';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -45,8 +47,14 @@ const WALLDATA = globalThis.P3D_WALL && params.get('world') !== 'gym' ? globalTh
 // 홀드 모양 시안(그림만 — 손 홀드 둥근 막대 · 발판 쐐기, GPT 시안): 열 때 한 번 정한다
 const HOLD_SHAPE = params.get('shape') === '1';
 // p3d-0.17.26 능선 컵(GPT 벽 — 사용자 "앞으로 벽은 이걸로"): 벽 자료에 그림 자료(P3D_ARENA — GPT의 arena.style.json)가 함께 있으면 홀드를 깎은 모양으로 그리고 경기장(방·조명·이름표)을 더한다 — 그림만
-const world = WNAME === 'corner' ? makeFixtureWorld() : WNAME === 'old' ? makeWorld() : WALLDATA ? makeGymData(WALLDATA) : makeGym(), ARENA_ART = WALLDATA && world.arena && globalThis.P3D_ARENA ? globalThis.P3D_ARENA : null; buildWorldMeshes(world, scene, { shape: HOLD_SHAPE, arena: ARENA_ART });
+// p3d-0.17.38 골목 맵(GPT 시안 — tools/alley_build.mjs가 P3D_ALLEY(접촉·충돌 자료)와 P3D_ALLEY_GLB(보이는 모델)를 넣은 빌드): 그 맵을 연다. ?world=gym이면 클라이밍장
+const ALLEY = isAlleyData(globalThis.P3D_ALLEY) && !params.get('world') ? globalThis.P3D_ALLEY : null;
+const world = ALLEY ? makeAlleyWorld(ALLEY, { gripAll: params.get('alleygrip') === 'all' }) : WNAME === 'corner' ? makeFixtureWorld() : WNAME === 'old' ? makeWorld() : WALLDATA ? makeGymData(WALLDATA) : makeGym(), ARENA_ART = WALLDATA && world.arena && globalThis.P3D_ARENA ? globalThis.P3D_ARENA : null; buildWorldMeshes(world, scene, { shape: HOLD_SHAPE, arena: ARENA_ART });
 if (world.gym) { Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 13, bottom: -3 }); sun.shadow.mapSize.set(2048, 2048); sun.position.set(2, 14, 8); scene.fog = new THREE.Fog('#cfd6dc', 40, 90); }
+if (world.alley) { Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -3 }); sun.shadow.mapSize.set(2048, 2048); sun.position.set(-4, 9, 7); sun.shadow.bias = -0.0005; scene.background = new THREE.Color('#9fb0c0'); scene.fog = new THREE.Fog('#9fb0c0', 25, 60);
+  const g = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: '#5d666b', roughness: 1 })); g.rotation.x = -Math.PI / 2; g.position.y = -0.15; g.receiveShadow = true; scene.add(g);
+  if (globalThis.P3D_ALLEY_GLB) addAlleyArt(scene, globalThis.P3D_ALLEY_GLB, GLTFLoader).catch(e => console.error('골목 GLB 읽기 실패', e));
+  if (params.get('boxes') === '1') addAlleyDebug(scene, world); }
 if (ARENA_ART) addArenaArt(THREE, scene, world, ARENA_ART); // 클라이밍장은 12m 벽을 멀리서도 보게 안개를 멀리
 const rig = buildCharacter(); scene.add(rig.root);
 const skel = new THREE.SkeletonHelper(rig.mesh); skel.visible = false; scene.add(skel);
@@ -221,6 +229,7 @@ let courseI = -1;
 const syncCourseI = () => { if (!world.gym) return; const c = courseView(gym).course, k = c ? world.courses.indexOf(c) : -1; if (k >= 0) courseI = k; };
 const courseAway = () => { syncCourseI(); if (!world.gym || courseI < 0 || courseI >= world.courses.length) return false; const C = world.courses[courseI], p = sim.body.pos; return sim.climb.on || Math.hypot(p.x - C.startPos[0], p.z - C.startPos[2]) > 0.8 || Math.abs(p.y - C.startPos[1]) > 0.3; };
 function wallStart() { if (gal.on) galOpen(false);
+  if (world.alley) { reset(world.spawn); alleyArrive.t = 0; alleyArrive.done = null; cam.yaw = 0.35; cam.pitch = 0.12; cam.dist = cam.eff = 3.6; cam.follow = null; cam.dirEff = null; cam.target.set(world.spawn.pos[0], 1.3, world.spawn.pos[2]); return; } // 골목: T = 시작 자리로
   if (DSC) { DSC.start(); return; } // p3d-0.17.13: 한 파일 빌드의 카드에서는 T = 그 카드의 시험 자리로(잡은·디딘 상태까지 준비 — drillscene.js)
   // p3d-0.15.3: 코스를 다 돈 다음 한 번은 누르기 시험 조각(혼자 선 대) 앞이다(코스 선택 없음 = 자유 등반)
   // p3d-0.15.7(임시 — 키의 뜻은 GPT·사용자 결정): 코스의 시작 자리에서 떠나 있으면(벽에 붙었거나 0.8m 넘게 떨어져 있으면) T는 **같은 코스의 시작 자리로** 돌아간다. 시작 자리에 서 있을 때만 다음 코스로 넘어간다.
@@ -252,7 +261,7 @@ function playTrace() { const g = PLAY.cur; if (!g || g.cut) return; const K = si
   if (g.trace.length > PLAY.TRACE_N * 2) g.trace = g.trace.slice(-PLAY.TRACE_N); }
 function playSave() { const wallS = WALLDATA ? JSON.stringify(WALLDATA) : '', hash = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16); };
   const d = new Date(), z = n => String(n).padStart(2, '0'), stamp = `${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}_${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}`;
-  const out = { kind: 'p3d-play', version: VERSION, clipBuild: !!sim.clipSet, profile: globalThis.P3D_PROFILE || '', search: location.search, sw: SW_URL, drill: DRILL ? { mode: DRILL.mode, no: DRILL.no, title: DRILL.title, wall: DRILL.wall, wallLabel: DRILL.wallLabel, hands: DRILL.hands, handsLabel: DRILL.handsLabel, scene: DSC ? DSC.record() : null } : null, grip: globalThis.GRIP_FRAME ? 'frame' : 'old', world: WALLDATA ? `벽 자료 ${hash(wallS)}` : WNAME || 'gym', saved: stamp, view: [innerWidth, innerHeight], ua: navigator.userAgent,
+  const out = { kind: 'p3d-play', version: VERSION, clipBuild: !!sim.clipSet, profile: globalThis.P3D_PROFILE || '', search: location.search, sw: SW_URL, drill: DRILL ? { mode: DRILL.mode, no: DRILL.no, title: DRILL.title, wall: DRILL.wall, wallLabel: DRILL.wallLabel, hands: DRILL.hands, handsLabel: DRILL.handsLabel, scene: DSC ? DSC.record() : null } : null, grip: globalThis.GRIP_FRAME ? 'frame' : 'old', world: world.alley ? `골목 ${world.alley.id} ${world.alley.rev}` : WALLDATA ? `벽 자료 ${hash(wallS)}` : WNAME || 'gym', alley: world.alley ? { arrived: alleyArrive.done } : undefined, saved: stamp, view: [innerWidth, innerHeight], ua: navigator.userAgent,
     segs: PLAY.segs.map(g => ({ why: g.why, reset: g.reset, opt: g.opt, optEv: g.optEv, mode: g.mode, steps: g.n, cut: g.cut, inputs: g.inputs, trace: g.trace.slice(-PLAY.TRACE_N) })),
     end: { tick: sim.tick, limb: limbState(sim.climb), log: sim.climb.log.slice(-800).map(e => ({ k: e.k, t: e.t, type: e.type, limb: e.limb, i: e.i, name: e.name, why: e.why, cause: e.cause })) } };
   const name = `climb_record_${VERSION}_${stamp}.json`, a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(out)], { type: 'application/json' })); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
@@ -312,7 +321,11 @@ const pauseUi = DRILL ? null : mountPause({ course: arenaMenu ? () => arenaMenu.
 if (pauseUi) addEventListener('keydown', e => { if (e.code !== 'Escape' || e.repeat) return; e.preventDefault(); e.stopPropagation(); if (pauseUi.isOpen()) pauseUi.close(); else if (arenaMenu && arenaMenu.isOpen()) arenaMenu.show(false); else pauseUi.open(); }, true);
 // 메뉴가 열린 채 게임 화면을 누르면 메뉴만 닫는다(그 누름은 손 뻗기가 되지 않는다 — 누를 때 입력이 아직 메뉴에 있었다). 창의 거품 단계라 input.js의 누름보다 뒤
 if (arenaMenu) addEventListener('mousedown', e => { if (arenaMenu.isOpen() && !arenaMenu.el.contains(e.target)) arenaMenu.show(false); });
-function gymStep(dt) { if (!world.gym) return; const K = sim.climb; courseStep(gym, { tick: sim.tick, on: K.on, onGround: !!body.onGround, pos: [body.pos.x, body.pos.y, body.pos.z], hands: K.hands.map(h => ({ st: h.st, box: h.st === 'hold' && h.edge ? h.edge.box : null })) }, dt); }
+// 골목 도착(p3d-0.17.38): 벽에서 내려와 테라스 착지 범위에 0.5초 서 있으면 도착 — 기록(note)과 아래 알림(문구 임시)
+const alleyArrive = { t: 0, done: null };
+function alleyStep(dt) { if (!world.alley || alleyArrive.done) return; if (alleyLanded(world, body, sim.climb.on)) alleyArrive.t += dt; else alleyArrive.t = 0;
+  if (alleyArrive.t >= 0.5) { alleyArrive.done = { tick: sim.tick, pos: body.pos.toArray() }; { const K = sim.climb, e = { k: K.tick, t: +(K.tick / 120).toFixed(3), type: 'alley', limb: '', i: -1, name: '', why: '테라스 도착' }; K.events.push(e); K.log.push(e); } if (!override) { banner.textContent = '테라스 도착'; banner.style.display = 'block'; setTimeout(() => { if (banner.textContent === '테라스 도착') banner.style.display = 'none'; }, 3000); } } }
+function gymStep(dt) { alleyStep(dt); if (!world.gym) return; const K = sim.climb; courseStep(gym, { tick: sim.tick, on: K.on, onGround: !!body.onGround, pos: [body.pos.x, body.pos.y, body.pos.z], hands: K.hands.map(h => ({ st: h.st, box: h.st === 'hold' && h.edge ? h.edge.box : null })) }, dt); }
 // 코스 줄(p3d-0.15.2, GPT의 0.15.1 재검토 — 임시): 위에는 "자유 등반 · 코스 · 시도"만 짧게. 기록은 완등한 뒤에만, 손 홀드 색 준수(손만 검사하는 실험 규칙)는 진단(I)에서만 보인다
 const gymLine = () => { if (!world.gym) return ''; const v = courseView(gym), C = v.course, T = v.try, R = v.rec, sec = x => `${x.toFixed(1)}초`;
   const K = sim.climb, tops = T && !T.done && T.course ? K.hands.filter(h => h.st === 'hold' && h.edge && h.edge.box.role === 'top' && h.edge.box.course === T.course.id).length : 0, away = courseAway(), nx = world.courses.length ? world.courses[(Math.max(courseI, -1) + 1) % world.courses.length] : null;
@@ -584,6 +597,9 @@ window.__p3 = {
   VERSION, BIND, conflicts, PHY, rig, posture(p) { sim.opt.posture = p; sim.ref = p === 'ref' ? REFIDX : null; return !!(p !== 'ref' || (REFIDX && REFIDX.frames)); },
   effect: () => sim.effect(),
   gestures: () => gest.log.map(g => ({ ...g })), aimHeld: () => aim.held.map(v => !!v), aimPick: () => aim.pick.slice(),
+  alley: () => (world.alley ? { arrived: alleyArrive.done, landT: alleyArrive.t, route: world.alley.route.map(r => ({ id: r.id, feature: r.feature, limbs: r.limbs, p: r.p.toArray() })) } : null),
+  // p3d-0.17.38 시험 발판(test/alley_video.mjs — 중간 구간을 따로 찍을 때: 서서 손발을 붙인 뒤 치운다 · null = 치움)
+  plat(a, b) { for (const w of new Set([world, sim.world])) { const j = w.boxes.findIndex(x => x.name === '시험 발판'); if (j >= 0) w.boxes.splice(j, 1); if (a) w.boxes.push({ name: '시험 발판', min: new THREE.Vector3(...a), max: new THREE.Vector3(...b), kind: 'floor', hidden: true }); w.edges = null; w.edgesN = -1; } },
   worldBoxes: () => sim.world.boxes.map(x => ({ name: x.name || '', kind: x.kind || '', stair: !!x.stair, min: x.min.toArray(), max: x.max.toArray() })), scene: () => (DSC ? DSC.state() : null), drill: () => (DRILL ? { mode: DRILL.mode, no: DRILL.no, title: DRILL.title, wall: DRILL.wall, hands: DRILL.hands, wallLabel: DRILL.wallLabel, handsLabel: DRILL.handsLabel, open: modeOpen, paused } : null),
   // p3d-0.17.35 입력 소유권 시험용(읽기만): UI가 입력을 가졌는가 · 멈춤 · 메뉴/일시정지 · 눌린 키(버림 표시 포함) · 뻗던 손 · 손·발 상태 · 지금 코스
   ui: () => ({ ui: input.st.ui, paused, menu: !!(arenaMenu && arenaMenu.isOpen()), pause: !!(pauseUi && pauseUi.isOpen()), keys: input.peek(), held: aim.held.map(Boolean), pick: aim.pick.slice(), hands: sim.climb.hands.map(h => h.st), feet: sim.climb.feet.map(f => f.st), wall: sim.climb.on, course: (courseView(gym).course || {}).id || null, focus: document.activeElement ? document.activeElement.tagName + (document.activeElement.textContent || '').slice(0, 20) : null, help: help.className }),
@@ -592,7 +608,7 @@ window.__p3 = {
   openStances: () => sim.motion.legs.filter(L => L.stance).map(L => ({ leg: L.s, maxDev: L.stance.maxDev, path: L.stance.path, kinds: L.stance.kinds.join('>') })),
   legs: () => sim.motion.legs.map((L, i) => sim.clip && sim.clip.on ? { s: L.s, mode: sim.clip.feet[i].lock ? 'plant' : 'swing', heel: sim.clip.feet[i].kind === 'toe' ? 1 : -1, slide: L.slide, clip: true } : { s: L.s, mode: L.mode, heel: L.heel, slide: L.slide }), prm: () => ({ ...sim.motion.prm, phase: sim.motion.phase }),
   cam: () => ({ yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist, eff: cam.eff, blocked: cam.blocked, target: cam.target.toArray(), pos: camera.position.toArray() }),
-  setCam: o => { Object.assign(cam, o); if (o.dist) cam.eff = o.dist; cam.dirEff = null; }, // 영상용: { yaw, pitch, dist, follow: true/null, followOff }
+  setCam: o => { o = { ...o }; if (Array.isArray(o.target)) { cam.target.set(...o.target); delete o.target; } Object.assign(cam, o); if (o.dist) cam.eff = o.dist; cam.dirEff = null; }, // 영상용: { yaw, pitch, dist, follow: true/null, followOff }
   lineClear: (a, b) => rayHit(world, new THREE.Vector3(...a), new THREE.Vector3(...b)) >= 1 - 1e-6,
   camInside: () => world.boxes.some(b => b.kind !== 'floor' && camera.position.x > b.min.x && camera.position.x < b.max.x && camera.position.y > b.min.y && camera.position.y < b.max.y && camera.position.z > b.min.z && camera.position.z < b.max.z),
   // 시험용: 보이지 않는 임시 발판을 놓고(o = { min, max }) 치운다(o = null) — 벽 꼭대기에 매달린 상태를 만들 때(test/top_out.mjs의 '시험 발판'과 같다)

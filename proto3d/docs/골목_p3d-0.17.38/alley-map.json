@@ -1,0 +1,31 @@
+{
+  "id": "seowon-repair-alley",
+  "revision": "0.1",
+  "unit": "meter",
+  "coordinate_system": "Blender Z up, street in negative Y. Exported GLB uses (x, z, -y).",
+  "spawn": [-2.73, -1.25, 0.02],
+  "landing": {"min": [-0.04, 0.02, 3.50], "max": [1.29, 0.92, 3.52]},
+  "features": [
+    {"id":"curb","material":"concrete","min":[-2.91,-0.64,0.012],"max":[-2.08,-0.08,0.282],"bevel":0.033},
+    {"id":"left-base-stone","material":"sandstone","min":[-2.67,-0.20,0.659],"max":[-2.32,-0.010,0.751],"bevel":0.013},
+    {"id":"sill","material":"sandstone","min":[-2.54,-0.29,1.36],"max":[-0.77,0.074,1.491],"bevel":0.024},
+    {"id":"arch-impost","material":"sandstone","min":[-1.011,-0.214,2.105],"max":[-0.795,-0.004,2.187],"bevel":0.012},
+    {"id":"wall-rest","material":"brick","min":[-0.684,-0.134,1.322],"max":[-0.444,-0.019,1.407],"bevel":0.009},
+    {"id":"service-bracket","material":"steel","min":[-0.251,-0.203,1.824],"max":[-0.041,0.007,1.906],"bevel":0.015},
+    {"id":"masonry-band","material":"sandstone","min":[-0.794,-0.238,2.599],"max":[0.733,0.022,2.714],"bevel":0.015},
+    {"id":"roof-lip","material":"sandstone","min":[-0.035,-0.202,3.348],"max":[1.288,0.03,3.50],"bevel":0.018}
+  ],
+  "route": [
+    {"id":"first-step","feature":"curb","limbs":["foot"],"point":[-2.49,-0.42,0.282],"normal":[0,0,1]},
+    {"id":"higher-left-step","feature":"left-base-stone","limbs":["foot"],"point":[-2.47,-0.118,0.751],"normal":[0,0,1]},
+    {"id":"sill-left","feature":"sill","limbs":["hand","foot"],"point":[-2.16,-0.224,1.491],"normal":[0,0,1]},
+    {"id":"sill-right","feature":"sill","limbs":["hand","foot"],"point":[-1.49,-0.224,1.491],"normal":[0,0,1]},
+    {"id":"arch-side","feature":"arch-impost","limbs":["hand"],"point":[-0.90,-0.166,2.187],"normal":[0,0,1]},
+    {"id":"right-foot-stone","feature":"wall-rest","limbs":["foot"],"point":[-0.56,-0.098,1.407],"normal":[0,0,1]},
+    {"id":"masonry-band-left","feature":"masonry-band","limbs":["hand"],"point":[-0.59,-0.193,2.714],"normal":[0,0,1]},
+    {"id":"bracket-step","feature":"service-bracket","limbs":["foot"],"point":[-0.15,-0.148,1.906],"normal":[0,0,1]},
+    {"id":"masonry-band-right","feature":"masonry-band","limbs":["hand"],"point":[0.13,-0.193,2.714],"normal":[0,0,1]},
+    {"id":"finish-left","feature":"roof-lip","limbs":["hand"],"point":[0.37,-0.157,3.5],"normal":[0,0,1]},
+    {"id":"finish-right","feature":"roof-lip","limbs":["hand"],"point":[0.91,-0.157,3.5],"normal":[0,0,1]}
+  ]
+}

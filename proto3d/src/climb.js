@@ -85,6 +85,7 @@ export function gripEdges(world) {
   const E = [];
   for (const b of world.boxes) {
     if (b.kind === 'floor') continue;
+    if (b.noGrip) continue; // p3d-0.17.38 골목: 몸 충돌만인 상자(창 옆 돌·아치 돌·난간 등 — 손 잡기 허용은 맵 자료의 결정, ?alleygrip=all = 모두 잡힘)
     // p3d-0.17.26 능선 컵(arena.js): 형태가 있는 홀드는 보이는 앞 테두리 하나(돌린 홀드는 돌린 모서리 — edge.up = 돌린 윗면 쪽) · 작은 발판은 손 모서리 없음
     const ar = arenaHandEdges(b); if (ar) { E.push(...ar); continue; }
     const y = b.max.y;

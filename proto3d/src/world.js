@@ -249,6 +249,7 @@ export function buildWorldMeshes(world, scene, opt = {}) {
     m.position.copy(c); m.receiveShadow = true; m.castShadow = b.kind !== 'floor'; scene.add(m);
     if (b.edgeTop) { const y = b.max.y + 0.001, P = [[b.min.x, b.min.z], [b.max.x, b.min.z], [b.max.x, b.max.z], [b.min.x, b.max.z], [b.min.x, b.min.z]].map(([x, z]) => new THREE.Vector3(x, y, z)); scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(P), new THREE.LineBasicMaterial({ color: b.edgeTop }))); }
   }
+  if (world.alley) return; // 골목(p3d-0.17.38): 바닥 격자 없음 — 보이는 것은 GLB
   if (!world.gym) { const grid = new THREE.GridHelper(60, 120, 0x6f7766, 0x86907c); grid.position.y = 0.002; scene.add(grid); return; }
   // 클라이밍장의 그림만 하는 것(물리에 없다 — 상자 목록에 넣지 않는다): 매트, 벽의 색 띠(삼각형 칠), 시작·완등 테이프, 코스 이름표. 모양은 임시(GPT 디자인 요청)
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
