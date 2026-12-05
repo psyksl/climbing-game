@@ -49,7 +49,7 @@ export function makeSim(rig, world, clips = null, acts = null) {
     if (K.on) { stepClimb(S, inp, PHY.DT); if (K.exited) toGround(); }
     // B3: 웅크린 채 점프도 0.08초에 뜬다. 자작 모션은 p3d-0.8.0, 캡처 모션은 p3d-0.8.2(엉덩이 오름을 늦추는 처리, clipmotion.js)에서 풀었다
     // p3d-0.17.31 높은 모서리에서 멈춤(옵션 topDown — climb.js downGuard): 걸음 계산 뒤에 자리를 고치고 동작 계산은 고친 자리로
-    else { const p0 = S.body.pos.clone(), on0 = S.body.onGround; stepBody(S.body, inp, view); downGuard(S, p0, on0); if (rj) S.body.events.push({ type: 'takeoff', t: S.body.t, vy: rj.vy }); stepMotion(S.motion, S.body, inp, view, groundAt, PHY.DT); if (S.clip) stepClip(S.clip, S.motion, S.body, inp, PHY.DT, S.useClip); }
+    else { const p0 = S.body.pos.clone(), on0 = S.body.onGround; stepBody(S.body, inp, view); downGuard(S, p0, on0); if (rj) S.body.events.push({ type: 'takeoff', t: S.body.t, vy: rj.vy }); stepMotion(S.motion, S.body, inp, view, groundAt, PHY.DT); if (S.clip) { S.clip.holdIdle = !globalThis.OLDGNDSH && !!S.climb && !S.climb.on && S.climb.hands.some(h => h.st === 'reach'); stepClip(S.clip, S.motion, S.body, inp, PHY.DT, S.useClip); } }
     // 파워 점프의 마지막 뜀(화면·시험이 읽는다 — 계산은 읽지 않는다): 지상 = 밀기 시작 사건, 벽 = 밀기가 시작된 걸음
     { const e = !K.on && S.body.events.find(x => x.type === 'push' && x.pj); if (e) S.pjLast = { ctx: 'ground', k: e.k, tap: !!e.tap, tick: S.tick }; else if (K.on && K.push && K.push.pj && !K.push.seen) { K.push.seen = true; S.pjLast = { ctx: 'wall', k: K.push.k, tap: !!K.push.tap, sit: K.push.sit, tick: S.tick }; } }
     pose(PHY.DT); fingStep(PHY.DT); S.tick++;

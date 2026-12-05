@@ -157,7 +157,9 @@ export function stepClip(C, M, body, input, dt, enabled) {
     C.hipW = C.limOn && (a.kind === 'push' || a.kind === 'air') ? C.hipW + (1 - C.hipW) * (1 - Math.exp(-45 * dt)) : Math.max(0, C.hipW - 6 * dt);
   }
   if (body.onGround && gs > 0.02) { const p = C.phase + gs * dt / C.stride; if (p >= 1) C.turns = (C.turns + 1) % 2; C.phase = p % 1; } // turns = 지금이 짝수 번째 주기인지 홀수 번째인지(두 주기짜리 동작용)
-  C.idleT += dt; C.lastSpeed = gs;
+  // p3d-0.17.34: 바닥에 가만히 선 채 손을 뻗는 동안(C.holdIdle — sim.js가 정함)은 서 있는 동작을 멈춘다. 그 동작만으로 어깨가 0.5초에 ±1.3cm 흔들려, 보낼 때 미리보기가 잰 어깨와 손이 닿을 때의 어깨가 달라졌다(얕은 턱의 경계에서 미리보기 "닿음" → 실제 "닿지 않음"). OLDGNDSH = 전처럼
+  if (!(C.holdIdle && body.onGround && gs < 0.05)) C.idleT += dt;
+  C.lastSpeed = gs;
   C.gy = body.onGround ? C.gy + (body.pos.y - C.gy) * (1 - Math.exp(-12 * dt)) : body.pos.y; // 계단: 기준 땅 높이는 부드럽게 따라간다
 }
 

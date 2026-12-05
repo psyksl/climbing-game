@@ -4,7 +4,7 @@
 //   바닥에 선 몸(그 홀드 앞 42cm · 손 쪽으로 12cm 비켜)이 한 손을 앞 모서리 가운데로 보낸다(매번 처음부터, 왼손·오른손).
 //   각 홀드의 30cm 아래 · 18cm 옆(몸 가운데 쪽)에 이웃 홀드(깊이 14cm)를 둔다 — 겨눈 홀드가 아닌 이웃을 잡으면 "다른 상자"로 적는다.
 //   적는 것: 미리보기 · 결과(잡음/거부와 까닭) · 잡은 상자 · 손목(제어 뼈)의 높이 − 윗면 · 얹은 손가락의 패드–턱 틈. 끝에 깊이별 "잡힌 가장 높은 윗면"(손마다).
-// 사용: BUILD=빌드.html(벽 자료 없이) [Q=설정(예: 드릴 끔 설정 · sw=SHALLOW_BLEND=0.02)] [H0=1.96 H1=2.36 DH=0.02] [DEPTHS=0.03,0.035,…(m)] [OUT=폴더] node test/edge_reach.mjs
+// 사용: BUILD=빌드.html(벽 자료 없이) [Q=설정(예: 드릴 끔 설정 · sw=SHALLOW_BLEND=0.02)] [H0=1.96 H1=2.36 DH=0.02] [DEPTHS=0.03,0.035,…(m)] [PRE=30(보내기 전 선 걸음 — 서 있는 동작의 때)] [OUT=폴더] node test/edge_reach.mjs
 import fs from 'fs'; import path from 'path'; import os from 'os'; import { createRequire } from 'module'; import { pathToFileURL } from 'url';
 const require = createRequire(import.meta.url), { chromium } = require('playwright'), E = process.env;
 const base = JSON.parse(fs.readFileSync(path.resolve('docs/벽_설계_p3d-0.17.1_GPT_수직수정.json'), 'utf8'));
@@ -20,7 +20,7 @@ for (const [hi, H] of heights.entries()) {
   const P = (f, a) => pg.evaluate(f, a), run = n => P(n => { __p3.run(n, { mx: 0, mz: 0, cxSign: 1, cmd: [] }); }, n); VER = await P(() => __p3.VERSION);
   for (const [j, d] of DEPTHS.entries()) { const bx = W.boxes.find(q => q.kind === 'ledge' && Math.abs((q.min.x + q.max.x) / 2 - (X0 + j * DX)) < 0.01 && Math.abs(q.max.y - H) < 0.004); if (!bx) { out.push({ H, d, 결과: '상자 못 찾음' }); continue; }
     for (const i of [0, 1]) { const x = (bx.min.x + bx.max.x) / 2, front = bx.max.z, pt = [x, bx.max.y, front];
-      await P(([p]) => { __p3.pause(true); __p3.reset({ pos: p, yaw: Math.PI }); }, [[x + (i ? -0.12 : 0.12), 0, front + 0.42]]); await run(30);
+      await P(([p]) => { __p3.pause(true); __p3.reset({ pos: p, yaw: Math.PI }); }, [[x + (i ? -0.12 : 0.12), 0, front + 0.42]]); await run(+(E.PRE || 30));
       const pr = await P(([i, p]) => { const r = __p3.probe('hand', i, p); return { ok: r.ok, why: r.why || '' }; }, [i, pt]);
       // 어깨: 보내기 전(미리보기가 쓰는 자리)과 뻗는 동안 손목이 목표에 가장 가까웠던 걸음의 자리(p3d-0.17.14 — 미리보기와 실제의 차이를 가른다)
       const L0 = (await P(() => __p3.climbLog())).length, SH = await P(([c, i]) => { const bn = `upperArm.${i ? 'R' : 'L'}`, s0 = __p3.bonesWorld()[bn]; __p3.cmd(c); let best = 9, s1 = s0; for (let k = 0; k < 160; k++) { __p3.run(1, { mx: 0, mz: 0, cxSign: 1, cmd: [] }); const h = __p3.climb().hands[i]; if (h.st !== 'reach') { if (h.st === 'hold') s1 = __p3.bonesWorld()[bn]; continue; } const d = Math.hypot(h.w[0] - c.p[0], h.w[1] - c.p[1], h.w[2] - c.p[2]); if (d < best) { best = d; s1 = __p3.bonesWorld()[bn]; } } return [s1[0] - s0[0], s1[1] - s0[1], s1[2] - s0[2]].map(v => +(v * 100).toFixed(1)); }, [{ type: 'hand', i, p: pt }, i]);
