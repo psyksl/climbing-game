@@ -1,0 +1,214 @@
+{
+  "build": "p3d-0.17.34",
+  "inputModel": "HTML handlers with synthetic capture/bubble propagation",
+  "original": {
+    "variant": "original",
+    "downAfterMenuKeyup": true,
+    "trackedAfter": {
+      "pressed": [],
+      "released": [],
+      "down": [
+        [
+          "KeyW",
+          "ground",
+          false
+        ]
+      ]
+    },
+    "downAfterFreshKeyCycle": false
+  },
+  "capture": {
+    "variant": "capture",
+    "downAfterMenuKeyup": false,
+    "trackedAfter": {
+      "pressed": [],
+      "released": [
+        "KeyW"
+      ],
+      "down": []
+    },
+    "downAfterFreshKeyCycle": false
+  },
+  "normal": {
+    "which": "normal-release",
+    "stillDown": false,
+    "startZ": -4.5,
+    "afterTap": [
+      0,
+      0,
+      -4.533333333333334
+    ],
+    "after3s": [
+      0,
+      0,
+      -4.552083333333334
+    ],
+    "velocity": [
+      0,
+      0,
+      -1.3877787807814457e-17
+    ],
+    "minZ": -4.552083333333334
+  },
+  "stuck": {
+    "which": "toward-wall",
+    "stillDown": true,
+    "startZ": -5.6,
+    "afterTap": [
+      0,
+      0,
+      -5.633333333333334
+    ],
+    "after3s": [
+      0,
+      0,
+      -6.58
+    ],
+    "velocity": [
+      0,
+      0,
+      0
+    ],
+    "minZ": -6.58
+  },
+  "jump": {
+    "apex": 0.2543625000000002,
+    "releaseIssuedPowerJump": true
+  },
+  "mouse": {
+    "leftButtonStillDown": true
+  },
+  "exactFoot": [
+    {
+      "height": 1.993,
+      "selected": null
+    },
+    {
+      "height": 1.938,
+      "selected": "가로지르기 발11"
+    }
+  ],
+  "courseCount": 5,
+  "startPos": [
+    -2.98,
+    0,
+    -4.67
+  ],
+  "courseIds": [
+    "sunline",
+    "ridgeline",
+    "riverline",
+    "switchback",
+    "storm"
+  ],
+  "fixtures": {
+    "loaded": 68,
+    "b3": [
+      {
+        "id": "b3-135",
+        "height": 1.35,
+        "row": [
+          {
+            "delay": 30,
+            "preview": true,
+            "catch": true
+          },
+          {
+            "delay": 60,
+            "preview": true,
+            "catch": true
+          },
+          {
+            "delay": 90,
+            "preview": true,
+            "catch": true
+          },
+          {
+            "delay": 120,
+            "preview": true,
+            "catch": true
+          }
+        ]
+      },
+      {
+        "id": "b3-150",
+        "height": 1.5,
+        "row": [
+          {
+            "delay": 30,
+            "preview": true,
+            "catch": true
+          },
+          {
+            "delay": 60,
+            "preview": true,
+            "catch": true
+          },
+          {
+            "delay": 90,
+            "preview": true,
+            "catch": true
+          },
+          {
+            "delay": 120,
+            "preview": true,
+            "catch": true
+          }
+        ]
+      },
+      {
+        "id": "b3-165",
+        "height": 1.65,
+        "row": [
+          {
+            "delay": 30,
+            "preview": true,
+            "catch": true
+          },
+          {
+            "delay": 60,
+            "preview": true,
+            "catch": true
+          },
+          {
+            "delay": 90,
+            "preview": true,
+            "catch": true
+          },
+          {
+            "delay": 120,
+            "preview": true,
+            "catch": true
+          }
+        ]
+      },
+      {
+        "id": "b3-180",
+        "height": 1.8,
+        "row": [
+          {
+            "delay": 30,
+            "preview": true,
+            "catch": true
+          },
+          {
+            "delay": 60,
+            "preview": true,
+            "catch": true
+          },
+          {
+            "delay": 90,
+            "preview": true,
+            "catch": true
+          },
+          {
+            "delay": 120,
+            "preview": true,
+            "catch": true
+          }
+        ]
+      }
+    ],
+    "note": "Headless exact native hand commands; first hand only; browser and setup-dependent right/left/both pending."
+  }
+}

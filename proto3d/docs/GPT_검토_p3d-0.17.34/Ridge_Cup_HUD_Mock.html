@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>능선 컵 HUD 시안</title>
+<style>
+  :root{color-scheme:dark;font-family:system-ui,sans-serif;--panel:#1b2421;--text:#f3f0e3;--quiet:#c7d0c5;--line:#708076;--accent:#f4d081}
+  *{box-sizing:border-box}body{margin:0;color:var(--text);background:#202826}
+  #arena{position:relative;isolation:isolate;min-height:100svh;overflow:hidden;background:linear-gradient(170deg,#3a4643 0 52%,#263039 52%)}
+  #arena::before,#arena::after{content:"";position:absolute;z-index:-1;inset:10% 16% 18% 14%;background:#7b8375;clip-path:polygon(9% 4%,100% 13%,95% 93%,0 97%)}
+  #arena::after{inset:12% 4% 9% 60%;background:#5e7070;clip-path:polygon(24% 0,100% 13%,94% 100%,0 73%)}
+  .topbar,.controls,.dock,.preview{position:absolute;display:flex;align-items:center;gap:.5rem;max-width:calc(100% - 2rem)}
+  .topbar{top:1rem;left:1rem;padding:.65rem .85rem;background:var(--panel);border:1px solid #65746b;border-radius:.55rem}
+  .topbar span{font-size:.85rem;color:var(--quiet)}
+  .topbar h1{font-size:1rem;font-weight:650;margin:0}
+  .controls{bottom:1.1rem;left:50%;transform:translateX(-50%);justify-content:center;flex-wrap:wrap;gap:.3rem .75rem;width:max-content;padding:.42rem .7rem;border-radius:.5rem;background:var(--panel);font-size:.86rem}
+  .controls i{font-style:normal;white-space:nowrap}
+  .dock{bottom:1rem;left:1rem;z-index:2}
+  .preview{top:1rem;right:1rem;font-size:.78rem;color:var(--quiet);border:1px solid #65746b;border-radius:.5rem;padding:.45rem .55rem;background:var(--panel)}
+  button,select{font:inherit;color:inherit;background:#27342d;border:1px solid var(--line);border-radius:.38rem;padding:.45rem .65rem;cursor:pointer}
+  button:hover{background:#34433a}
+  button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  kbd{font-family:inherit;font-size:.77em;font-weight:650;color:#242d27;background:#e9e6d8;border-radius:.22rem;padding:.13rem .32rem}
+  #hint{position:absolute;top:49%;left:50%;transform:translate(-50%,-50%);display:grid;gap:.42rem;justify-items:center;width:min(24rem,calc(100% - 2rem));pointer-events:none;text-align:center}
+  #anchor{display:block;width:3.35rem;height:1.65rem;border:2px solid var(--accent);border-radius:.65rem .35rem .8rem .28rem;transform:rotate(-18deg);background:#ad8051}
+  #hint[data-mode="conditional"] #anchor{border-style:dashed}
+  #hint[data-mode="blocked"] #anchor{border-color:#e4a6a0;border-style:dotted}
+  #hint p,#notice{margin:0;background:var(--panel);border:1px solid #65746b;border-radius:.38rem;padding:.35rem .55rem;font-size:.86rem}
+  #notice{position:absolute;bottom:4.2rem;left:1rem}
+  .menu{position:absolute;bottom:calc(100% + .5rem);left:0;width:min(19rem,calc(100vw - 2rem));max-height:calc(100svh - 7rem);overflow:auto;background:var(--panel);border:1px solid #65746b;border-radius:.55rem;padding:.55rem}
+  .menu button{width:100%;text-align:left;margin:.1rem 0;display:flex;gap:.55rem;align-items:center}
+  .menu button[aria-current="true"]{border-color:var(--accent)}
+  .dot{display:inline-block;border-radius:50%;height:.66rem;width:.66rem;flex:none;outline:1px solid #eee8c777}
+  .menu small{margin-left:auto;color:var(--quiet)}
+  dialog{color:var(--text);background:var(--panel);border:1px solid #65746b;border-radius:.7rem;width:min(24rem,calc(100% - 2rem));padding:1rem}
+  dialog::backdrop{background:#101410aa}
+  dialog h2{font-size:1.1rem;margin:.1rem 0 .8rem}
+  dialog .stack{display:grid;gap:.45rem}
+  dialog p{font-size:.86rem;margin:.55rem 0 0;color:var(--quiet)}
+  [hidden]{display:none!important}
+  @media(max-width:840px){.controls{bottom:3.9rem}.preview{top:4.1rem;left:1rem;right:auto}#notice{bottom:7.6rem}}
+  @media(max-width:530px){.topbar{font-size:.86rem}.controls{font-size:.76rem}.preview{font-size:.71rem}.controls .wide{display:none}}
+</style>
+</head>
+<body>
+<main id="arena" aria-label="능선 컵 경기 HUD 시안">
+  <header class="topbar"><h1>능선 컵</h1><span aria-hidden="true">·</span><span id="current">햇살</span></header>
+  <label class="preview">HUD 시안
+    <select id="sample">
+      <option value="free">일반 플레이</option>
+      <option value="ready">잡기 가능</option>
+      <option value="conditional">올라간 뒤 잡기</option>
+      <option value="blocked">손 경로 막힘</option>
+    </select>
+  </label>
+  <div id="hint" hidden role="status"><span id="anchor" aria-hidden="true"></span><p id="hintText"></p></div>
+  <div class="controls" aria-label="조작">
+    <i><kbd>W A S D</kbd> 이동</i><i class="wide"><kbd>좌·우 클릭</kbd> 손</i>
+    <i><kbd>Space</kbd> 점프</i><i><kbd>T</kbd> 다시 시작</i><i><kbd>Esc</kbd> 일시정지</i><i><kbd>K</kbd> 조작법</i>
+  </div>
+  <div class="dock">
+    <button id="picker" type="button" aria-expanded="false" aria-controls="routes">코스 선택 · 햇살</button>
+    <div id="routes" class="menu" aria-label="코스" hidden></div>
+  </div>
+  <p id="notice" role="status" hidden></p>
+</main>
+<dialog id="pause" aria-labelledby="pauseTitle">
+  <h2 id="pauseTitle">일시정지</h2>
+  <div class="stack">
+    <button id="resume" autofocus>계속하기</button>
+    <button id="choose">코스 선택</button>
+    <button id="help">조작법</button>
+    <button id="save">기록 저장</button>
+  </div>
+  <p id="pauseNote" hidden></p>
+</dialog>
+<script>
+const $=id=>document.getElementById(id);
+const routes=[
+  ['햇살','입문','#efb22d'],['능선','중급','#497dee'],['물길','입문','#54c38a'],
+  ['가로지르기','중급','#f06848'],['폭풍','상급','#b282e5'],['자유 등반','','#b9c2bd']
+];
+const picker=$('picker'), menu=$('routes'), pause=$('pause');
+let routeIndex=0,noticeTimer=0;
+function showNotice(message){
+  $('notice').textContent=message;
+  $('notice').hidden=false;
+  clearTimeout(noticeTimer);
+  noticeTimer=setTimeout(()=>$('notice').hidden=true,2350);
+}
+function showMenu(open){
+  menu.hidden=!open;
+  picker.setAttribute('aria-expanded',String(open));
+  if(open)menu.children[routeIndex].focus();
+  else picker.focus();
+}
+function choose(index){
+  routeIndex=index;
+  $('current').textContent=routes[index][0];
+  picker.textContent='코스 선택 · '+routes[index][0];
+  [...menu.children].forEach((button,i)=>button.setAttribute('aria-current',String(i===index)));
+  showMenu(false);
+}
+routes.forEach(([name,level,color],index)=>{
+  const button=document.createElement('button');
+  button.type='button';
+  button.setAttribute('aria-current',String(index===0));
+  const dot=document.createElement('span');
+  dot.className='dot';
+  dot.style.background=color;
+  dot.setAttribute('aria-hidden','true');
+  const label=document.createElement('span');
+  label.textContent=name;
+  button.append(dot,label);
+  if(level){const badge=document.createElement('small');badge.textContent=level;button.append(badge);}
+  button.addEventListener('click',()=>choose(index));
+  menu.append(button);
+});
+const helpText='WASD 이동 · Shift 달리기 · 좌·우 클릭 손 · Space 점프 · T 다시 시작';
+function showPause(note){
+  $('pauseNote').hidden=!note;
+  $('pauseNote').textContent=note||'';
+  if(!pause.open)pause.showModal();
+}
+picker.addEventListener('click',()=>showMenu(menu.hidden));
+$('resume').addEventListener('click',()=>pause.close());
+$('choose').addEventListener('click',()=>{pause.close();showMenu(true);});
+$('help').addEventListener('click',()=>showPause(helpText));
+$('save').addEventListener('click',()=>showPause('게임에서는 이 버튼으로 현재 입력 기록을 저장합니다.'));
+$('sample').addEventListener('change',event=>{
+  const state=event.target.value, hint=$('hint');
+  hint.hidden=state==='free';
+  hint.dataset.mode=state;
+  $('hintText').textContent={
+    ready:'잡기 가능',
+    conditional:'W로 몸을 더 올려 보세요',
+    blocked:'버티는 팔에 걸려요',
+  }[state]||'';
+});
+document.addEventListener('keydown',ev=>{
+  if(ev.repeat)return;
+  if(ev.key==='Escape'){
+    ev.preventDefault();
+    if(pause.open)pause.close();
+    else if(!menu.hidden)showMenu(false);
+    else showPause();
+  }else if(ev.code==='KeyK'&&menu.hidden&&ev.target.tagName!=='SELECT'){
+    showPause(helpText);
+  }else if(ev.code==='KeyT'&&!pause.open&&menu.hidden&&ev.target.tagName!=='SELECT'){
+    showNotice(routes[routeIndex][0]+' 시작 위치');
+  }
+});
+</script>
+</body>
+</html>
