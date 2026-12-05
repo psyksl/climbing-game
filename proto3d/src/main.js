@@ -8,6 +8,7 @@ import { PHY } from './controller.js';
 import { makeSim } from './sim.js';
 import { BIND, conflicts, keyName, makeInput, setKeys, resetKeys, loadKeys, TAP } from './input.js';
 import { probeHand, probeFoot, limbState, CL, aimGrip, aimFoot, selfProbe } from './climb.js';
+import { ccInfo } from './clipclimb.js';
 import { makeCourseState, courseSelect, courseReset, courseStep, courseView } from './course.js';
 import CLIPS from 'clip-data';
 import REFIDX from 'ref-data'; // 참고 자세 색인(캡처 빌드에만. 자작 빌드는 null)
@@ -22,7 +23,7 @@ import { isAlleyData, makeAlleyWorld, alleyLanded, addAlleyArt, addAlleyDebug } 
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.17.38';
+export const VERSION = 'p3d-0.18.0';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -49,7 +50,8 @@ const HOLD_SHAPE = params.get('shape') === '1';
 // p3d-0.17.26 능선 컵(GPT 벽 — 사용자 "앞으로 벽은 이걸로"): 벽 자료에 그림 자료(P3D_ARENA — GPT의 arena.style.json)가 함께 있으면 홀드를 깎은 모양으로 그리고 경기장(방·조명·이름표)을 더한다 — 그림만
 // p3d-0.17.38 골목 맵(GPT 시안 — tools/alley_build.mjs가 P3D_ALLEY(접촉·충돌 자료)와 P3D_ALLEY_GLB(보이는 모델)를 넣은 빌드): 그 맵을 연다. ?world=gym이면 클라이밍장
 const ALLEY = isAlleyData(globalThis.P3D_ALLEY) && !params.get('world') ? globalThis.P3D_ALLEY : null;
-const world = ALLEY ? makeAlleyWorld(ALLEY, { gripAll: params.get('alleygrip') === 'all' }) : WNAME === 'corner' ? makeFixtureWorld() : WNAME === 'old' ? makeWorld() : WALLDATA ? makeGymData(WALLDATA) : makeGym(), ARENA_ART = WALLDATA && world.arena && globalThis.P3D_ARENA ? globalThis.P3D_ARENA : null; buildWorldMeshes(world, scene, { shape: HOLD_SHAPE, arena: ARENA_ART });
+// p3d-0.18.0 동작 중심 등반(?cc=1 — clipclimb.js): 꼭대기는 받은 동작(UTA) 올라서기로 넘기고(topUta), 골목은 보이는 턱을 모두 잡을 수 있게(손 모서리 — 설계 2절)
+const world = ALLEY ? makeAlleyWorld(ALLEY, { gripAll: params.get('alleygrip') === 'all' || params.get('cc') === '1' }) : WNAME === 'corner' ? makeFixtureWorld() : WNAME === 'old' ? makeWorld() : WALLDATA ? makeGymData(WALLDATA) : makeGym(), ARENA_ART = WALLDATA && world.arena && globalThis.P3D_ARENA ? globalThis.P3D_ARENA : null; buildWorldMeshes(world, scene, { shape: HOLD_SHAPE, arena: ARENA_ART });
 if (world.gym) { Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 13, bottom: -3 }); sun.shadow.mapSize.set(2048, 2048); sun.position.set(2, 14, 8); scene.fog = new THREE.Fog('#cfd6dc', 40, 90); }
 if (world.alley) { Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -3 }); sun.shadow.mapSize.set(2048, 2048); sun.position.set(-4, 9, 7); sun.shadow.bias = -0.0005; scene.background = new THREE.Color('#9fb0c0'); scene.fog = new THREE.Fog('#9fb0c0', 25, 60);
   const g = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: '#5d666b', roughness: 1 })); g.rotation.x = -Math.PI / 2; g.position.y = -0.15; g.receiveShadow = true; scene.add(g);
@@ -85,13 +87,13 @@ loadKeys();
 const input = makeInput(renderer.domElement);
 const pending = []; // 다음 계산 걸음에 한 번만 들어갈 명령(손발 보내기·놓기)
 // 고를 수 있는 조작 설정(저장됨). handMode 1 = 눌러 보내기, 2 = 누르는 동안 뻗기(떼면 잡기). footAssist = 발 보조(간편 조작). diag = 진단 정보. helpAll = 조작표 모두 보기
-const OPT = { handMode: 1, grabAssist: true, poseAssist: true, easy: true, autoBody: true, keepHold: false, press: true, linkPose: true, planReach: true, autoGuard: true, wClear: false, handDry: false, bodyPass: false, highStep: false, softGrip: false, bodyUse: false, bodyKeys: false, sideStep: false, pickBack: true, kneeRoom: false, hipOver: true, topOut: false, topClip: false, topUta: false, topDown: false, footHolds: false, footSnap: false, relJump: true, powerJump: true, palmPress: false, footAssist: false, wallRest: false, diag: false, helpAll: false, helpFold: true, dev: false, oldPose: false };
+const OPT = { handMode: 1, grabAssist: true, poseAssist: true, easy: true, autoBody: true, keepHold: false, press: true, linkPose: true, planReach: true, autoGuard: true, wClear: false, handDry: false, bodyPass: false, highStep: false, softGrip: false, bodyUse: false, bodyKeys: false, sideStep: false, pickBack: true, kneeRoom: false, hipOver: true, topOut: false, topClip: false, topUta: false, topDown: false, footHolds: false, footSnap: false, relJump: true, powerJump: true, palmPress: false, clipClimb: false, footAssist: false, wallRest: false, diag: false, helpAll: false, helpFold: true, dev: false, oldPose: false };
 // 조작표 접힘(p3d-0.15.5: 새 프로필의 기본 = 접힘). 저장된 값은 사용자가 K로 직접 고른 것(helpFoldSet)일 때만 따른다 — 0.15.3·0.15.4는 고르지 않아도 기본값(펼침)을 저장했다
 // 발 보조(p3d-0.15.7, 사용자 결정 2026-11-28: **기본 끔** — 직접 디디는 것이 기본. F = 켬(초보자용 자동 발, 옵션으로 남긴다)). 저장된 값은 사용자가 F로 직접 고른 것(footAssistSet)일 때만 따른다 —
 //   0.15.6까지는 고르지 않아도 옛 기본값(켬)을 저장했으므로, 그 값이 새 기본을 덮어쓰지 않게 한다. 주소의 ?foot=1|0 이 저장된 값보다 먼저다(시험·비교 진입 파일이 켬·끔을 분명히 적는다)
 // 전신 연결·뻗기 전 검사·자동 이동 보호(p3d-0.15.8, 사용자 결정 2026-11-28: **게임의 기본으로 켠다**). 0.15.3~0.15.7은 고르지 않아도 옛 기본값(끔)을 저장했으므로 그 값이 새 기본을 덮지 않게 한다:
 //   전신 연결은 개발 모드의 9 키로 직접 고른 표시(linkPoseSet)가 있을 때만 저장된 값을 따르고, 키가 없는 둘(검사·보호)과 비교 후보(W 막힘 풀기)는 저장된 값을 따르지 않는다(주소의 ?plan=0·?guard=0·?wclear=1로만 바꾼다)
-let SAVED0 = {}; try { const sv = JSON.parse(localStorage.getItem('p3dOpt_v1') || '{}'); if (!sv.helpFoldSet) delete sv.helpFold; if (!sv.footAssistSet) delete sv.footAssist; if (!sv.linkPoseSet) delete sv.linkPose; delete sv.planReach; delete sv.autoGuard; delete sv.wClear; delete sv.handDry; delete sv.bodyPass; delete sv.highStep; delete sv.softGrip; delete sv.bodyUse; delete sv.bodyKeys; delete sv.sideStep; delete sv.pickBack; delete sv.kneeRoom; delete sv.hipOver; delete sv.topOut; delete sv.topClip; delete sv.topUta; delete sv.topDown; delete sv.footHolds; delete sv.footSnap; delete sv.relJump; delete sv.powerJump; delete sv.palmPress; SAVED0 = { ...sv }; Object.assign(OPT, sv); } catch (e) { OPT.handMode = 1; }
+let SAVED0 = {}; try { const sv = JSON.parse(localStorage.getItem('p3dOpt_v1') || '{}'); if (!sv.helpFoldSet) delete sv.helpFold; if (!sv.footAssistSet) delete sv.footAssist; if (!sv.linkPoseSet) delete sv.linkPose; delete sv.planReach; delete sv.autoGuard; delete sv.wClear; delete sv.handDry; delete sv.bodyPass; delete sv.highStep; delete sv.softGrip; delete sv.bodyUse; delete sv.bodyKeys; delete sv.sideStep; delete sv.pickBack; delete sv.kneeRoom; delete sv.hipOver; delete sv.topOut; delete sv.topClip; delete sv.topUta; delete sv.topDown; delete sv.footHolds; delete sv.footSnap; delete sv.relJump; delete sv.powerJump; delete sv.palmPress; delete sv.clipClimb; SAVED0 = { ...sv }; Object.assign(OPT, sv); } catch (e) { OPT.handMode = 1; }
 // 두 손 놓고 발로 뛰기(p3d-0.17.4, 사용자 결정 2026-12-01: **게임의 기본으로 켠다** — 키는 우선 Q·E + Space, 나중에 바꿀 수 있음). 키가 없어 저장된 값은 따르지 않는다(주소의 ?rjump=0으로만 끈다). 시험의 기본은 그대로 끔(RELJUMP=1로 켬)
 // 떼어 보낸 손 되돌림(p3d-0.17.28, 사용자 결정 2026-12-04: **게임의 기본으로 켠다** — 손 조작 2에서 떼어 보낸 손이 못 닿으면 잡던 자리로 · #167). 저장된 값은 따르지 않는다(주소의 ?back=0으로만 끈다). 시험의 기본은 그대로 끔(PICKBACK=1로 켬)
 // 파워 점프(p3d-0.17.17, 사용자 결정 2026-12-02: **Space를 떼는 순간 뛴다** — 누르면 앉고, 짧게 눌렀다 떼면 짧게, 길게 누르면 게이지가 오가고 떼면 그만큼. 바닥의 제자리 점프도 같다). 게임의 기본 켬 —
@@ -118,7 +120,7 @@ urlOpt('soft', 'softGrip');
 urlOpt('use', 'bodyUse');
 urlOpt('keys', 'bodyKeys');
 urlOpt('side', 'sideStep');
-urlOpt('back', 'pickBack'); urlOpt('knee', 'kneeRoom'); urlOpt('hip', 'hipOver'); urlOpt('top', 'topOut'); urlOpt('topclip', 'topClip'); urlOpt('utatop', 'topUta'); urlOpt('down', 'topDown'); urlOpt('footholds', 'footHolds'); urlOpt('footsnap', 'footSnap'); urlOpt('rjump', 'relJump'); urlOpt('pjump', 'powerJump'); urlOpt('palm', 'palmPress'); { const v = +(params.get('kneemax') || 0); if (v > 0) globalThis.KNEE_OUT_MAX = Math.min(0.5, Math.max(0.1, v)); }
+urlOpt('back', 'pickBack'); urlOpt('knee', 'kneeRoom'); urlOpt('hip', 'hipOver'); urlOpt('top', 'topOut'); urlOpt('topclip', 'topClip'); urlOpt('utatop', 'topUta'); urlOpt('down', 'topDown'); urlOpt('footholds', 'footHolds'); urlOpt('footsnap', 'footSnap'); urlOpt('rjump', 'relJump'); urlOpt('pjump', 'powerJump'); urlOpt('palm', 'palmPress'); urlOpt('cc', 'clipClimb'); if (OPT.clipClimb) OPT.topUta = true; { const v = +(params.get('kneemax') || 0); if (v > 0) globalThis.KNEE_OUT_MAX = Math.min(0.5, Math.max(0.1, v)); }
 // 비교 스위치(p3d-0.15.4, 견주는 영상·시험용): ?sw=NOHELDCLR,FOLD_KEEP=0.3 → 계산의 전역 비교 스위치를 켠다(시험의 환경 변수와 같은 이름). 화면 위쪽에 켠 스위치를 적는다
 const SW_URL = (params.get('sw') || '').split(',').filter(Boolean); for (const k of SW_URL) { const [a, v] = k.split('='); if (/^[A-Z][A-Z0-9_]*$/.test(a)) globalThis[a] = v === undefined ? 1 : +v; }
 // 개발 모드(p3d-0.15.3): F2 또는 ?dev — 개발 키(잡기 보정 U·자세 보조 Y·누르기 P·전신 연결 9·벽 딛기 J·몸 자세 O·진단 I·뼈대 B·느리게 N·모션 M·동작 보기 G)는 이때만 듣는다. 진단 정보도 이때만 보인다
@@ -136,7 +138,7 @@ const saveOpt = () => { if (MANUAL) return; const o = { ...OPT }; for (const k o
 const PLAY = { segs: [], cur: null, KEEP: 4, MAX: 120 * 900, TRACE_N: 120 * 90 };
 const playOpt = () => JSON.stringify(OPT);
 function syncOpt() { if (PLAY.cur) { const js = playOpt(); if (js !== PLAY.cur.optS) { PLAY.cur.optS = js; PLAY.cur.optEv.push({ k: sim.tick, opt: JSON.parse(js) }); } }
-  for (const k of ['footAssist', 'grabAssist', 'poseAssist', 'easy', 'autoBody', 'keepHold', 'press', 'linkPose', 'planReach', 'autoGuard', 'wClear', 'handDry', 'bodyPass', 'highStep', 'softGrip', 'bodyUse', 'bodyKeys', 'sideStep', 'pickBack', 'kneeRoom', 'hipOver', 'topOut', 'topClip', 'topUta', 'topDown', 'footHolds', 'footSnap', 'relJump', 'powerJump', 'palmPress', 'wallRest']) sim.opt[k] = OPT[k]; sim.climb.oldPose = OPT.oldPose; DIAG = !!(OPT.dev && DIAG); input.setDev(OPT.dev); }
+  for (const k of ['footAssist', 'grabAssist', 'poseAssist', 'easy', 'autoBody', 'keepHold', 'press', 'linkPose', 'planReach', 'autoGuard', 'wClear', 'handDry', 'bodyPass', 'highStep', 'softGrip', 'bodyUse', 'bodyKeys', 'sideStep', 'pickBack', 'kneeRoom', 'hipOver', 'topOut', 'topClip', 'topUta', 'topDown', 'footHolds', 'footSnap', 'relJump', 'powerJump', 'palmPress', 'clipClimb', 'wallRest']) sim.opt[k] = OPT[k]; sim.climb.oldPose = OPT.oldPose; DIAG = !!(OPT.dev && DIAG); input.setDev(OPT.dev); }
 syncOpt();
 // 열 때 실제로 적용된 설정을 한 번 적는다(p3d-0.15.8, GPT: 예전 저장값에 새 기본이 묻히지 않는지 확인할 수 있게). 계산이 읽는 값(sim.effect) 그대로
 try { console.info('[p3d 설정] ' + VERSION + ' ' + JSON.stringify({ ...sim.effect(), 발_보조: !!OPT.footAssist, 손_조작: OPT.handMode, 저장값을_따른_항목: Object.keys(SAVED0).filter(k => !/Set$/.test(k)), 주소로_정한_항목: [...URLK] })); } catch (e) { /* 기록만 */ }
@@ -665,7 +667,7 @@ window.__p3 = {
   gallery(name, t = 0, o = {}) { if (!GALLERY) return false; if (name === null) { galOpen(false); return true; } if (!gal.on) galOpen(true); gal.i = Math.max(0, gal.names.indexOf(name)); gal.t = t; galPose(); const h = rig.bones.hips.getWorldPosition(new THREE.Vector3()); cam.yaw = gal.yaw + (o.off ?? Math.PI / 2); cam.pitch = o.pitch ?? 0.1; cam.dist = cam.eff = o.dist ?? 3.4; cam.follow = null; cam.dirEff = null; if (o.at) { cam.target.set(o.at[0], o.at[1], o.at[2]); } else cam.target.set(o.fixed ? gal.origin.x : h.x, (o.fixed ? gal.origin.y + 1.0 : h.y) + (o.up ?? 0.1), o.fixed ? gal.origin.z : h.z); const want = cam.target.clone(); updateCamera(0); cam.target.copy(want); camera.position.copy(cam.target).addScaledVector(cam.dirEff, cam.dist); camera.lookAt(cam.target); draw(); drawHud(fpsS); return { hip: h.toArray() }; }, // o.at = 세계 자리로 시점 고정(띠 그림 — 2026-12-04)
   // 벽 접촉(W2): 상태·기록·명령·미리보기. 시험은 cmd()로 명령을 넣거나 실제 마우스·키 입력을 쓴다
   bodyUse: () => ({ ub: sim.climb.ub ? { ...sim.climb.ub } : null, use: sim.climb.use ? { ...sim.climb.use } : null, um: sim.climb.um ? { ...sim.climb.um } : null, wout: sim.climb.wout || 0, outF: sim.climb.outF || 0 }),
-  climb: () => ({ ...limbState(sim.climb), stats: { ...sim.climb.stats }, lean: { ...sim.climb.lean }, yaw: body.yaw, plan: sim.climb.planLast || null }), climbLog: () => sim.climb.log.slice(), CL,
+  climb: () => ({ ...limbState(sim.climb), stats: { ...sim.climb.stats }, lean: { ...sim.climb.lean }, yaw: body.yaw, plan: sim.climb.planLast || null }), climbLog: () => sim.climb.log.slice(), cc: () => ccInfo(sim.climb), act: () => (sim.climb.act ? sim.climb.act.kind : null), CL,
   cmd: c => { pending.push(c); }, selfAt: (i, p, r) => selfProbe(sim, i, p, r),
   playSave: () => playSave(), playSegs: () => PLAY.segs.map(g => ({ why: g.why, steps: g.n, runs: g.inputs.length, trace: g.trace.length, optEv: g.optEv.length })), playData: () => JSON.parse(JSON.stringify({ version: VERSION, segs: PLAY.segs.map(g => ({ why: g.why, reset: g.reset, opt: g.opt, optEv: g.optEv, mode: g.mode, steps: g.n, cut: g.cut, inputs: g.inputs, trace: g.trace.slice(-PLAY.TRACE_N) })) })),
   recStart: () => { REC = []; return sim.tick; }, recStop: () => { const r = REC; REC = null; return r; }, tick: () => sim.tick,

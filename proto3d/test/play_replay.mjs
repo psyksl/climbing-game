@@ -7,7 +7,7 @@ const R = JSON.parse(fs.readFileSync(E.REC, 'utf8')), build = path.resolve(E.BUI
 const inputs = []; for (const [n, js] of G.inputs) { const x = JSON.parse(js); for (let i = 0; i < n; i++) inputs.push(x); }
 const T0 = +(E.FROM || 0), T1 = E.TO !== undefined ? +E.TO : inputs.length / 120, K0 = Math.round(T0 * 120), K1 = Math.min(inputs.length, Math.round(T1 * 120));
 const tr = new Map(G.trace.map(t => [t[0], t]));
-const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), pg = await b.newPage({ viewport: { width: 1280, height: 760 } }), errs = []; pg.on('pageerror', e => errs.push(e.message));
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), pg = await b.newPage({ viewport: { width: +(E.VW || 1280), height: +(E.VH || 760) } }), errs = []; pg.on('pageerror', e => errs.push(e.message)); // VW·VH = 창 크기(큰 지형은 작게 — 찍기가 빨라짐)
 const q = new URLSearchParams(R.search || ''); q.set('noshadow', ''); if (E.SW) q.set('sw', [q.get('sw'), E.SW].filter(Boolean).join(','));
 await pg.goto('file://' + build + '?' + q.toString().replace(/=(&|$)/g, '$1')); await pg.waitForTimeout(2500);
 // 켤 때의 구간(why 'load')도 그 시작 자리로 되돌리고 걸음 0부터 튼다(p3d-0.17.15 #137 — 전에는 되돌리지 않아 페이지가 2.5초 동안 혼자 돈 걸음 위에서 이어 틀었다: 걸음 번호가 밀려 걷는 첫 걸음에 0.278mm로 어긋나 보였다).

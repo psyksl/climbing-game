@@ -7,7 +7,7 @@ import { groundWalk as groundAt } from './world.js'; // 지상의 발·몸은 �
 import { makeBody, stepBody, PHY } from './controller.js';
 import { makeMotion, stepMotion, poseProc, measure } from './motion.js';
 import { makeClipSet, makeClipState, stepClip, poseClip } from './clipmotion.js';
-import { makeClimb, command, stepClimb, poseClimb, groundHands, outBlend, afterPose, torsoClear, optEffect, relJumpTick , downTick, downGuard } from './climb.js';
+import { makeClimb, command, stepClimb, poseClimb, groundHands, outBlend, afterPose, torsoClear, optEffect, relJumpTick , downTick, downGuard, ccEnter } from './climb.js';
 import { DIM } from './rig.js';
 
 // clips = 캡처 동작 자료(없으면 null → 자작 모션만). S.useClip으로 두 모션을 바꾼다(자료가 있을 때만).
@@ -46,6 +46,8 @@ export function makeSim(rig, world, clips = null, acts = null) {
     const rj = relJumpTick(S, inp); if (rj && K.exited) { ground(); S.body.jumpHeld = true; }
     // 꼭대기에서 내려가 매달리기(옵션 topDown — climb.js downTick): 시작하면 이 걸음부터 벽 문맥(받은 동작의 재생)
     if (!K.on && !rj) downTick(S, inp);
+    // p3d-0.18.0 동작 중심 등반(옵션 clipClimb — clipclimb.js): 벽 쪽으로 걸어 붙으면 이 걸음부터 벽 문맥(받은 동작의 재생)
+    if (!K.on && !rj) ccEnter(S, inp);
     if (K.on) { stepClimb(S, inp, PHY.DT); if (K.exited) toGround(); }
     // B3: 웅크린 채 점프도 0.08초에 뜬다. 자작 모션은 p3d-0.8.0, 캡처 모션은 p3d-0.8.2(엉덩이 오름을 늦추는 처리, clipmotion.js)에서 풀었다
     // p3d-0.17.31 높은 모서리에서 멈춤(옵션 topDown — climb.js downGuard): 걸음 계산 뒤에 자리를 고치고 동작 계산은 고친 자리로

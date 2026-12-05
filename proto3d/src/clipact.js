@@ -178,7 +178,7 @@ export function stepAct(S, inp, dt, api) { if (S.climb.act.kind === 'stand') ret
   A.held = A.held && !globalThis.OLDACTHOLD;
   A.t = clamp(A.t + rate * dt, A.t0, P.dur); A.up = up; const f = A.t * fps;
   // 손을 떼기 전에 W를 놓아 처음으로 돌아왔다 → 그만둔다(매달린 자세 그대로: 손·발의 상태는 건드리지 않았다)
-  if (!A.commit && !up && A.t <= A.t0 + 1e-6) { b.pos.copy(A.pos0); b.vel.set(0, 0, 0); K.ref.copy(b.pos); K.act = null; api.note(S, 'mantle', null, 0, '올라서기를 그만둠(받은 동작)'); return; }
+  if (!A.commit && !up && A.t <= A.t0 + 1e-6) { b.pos.copy(A.pos0); b.vel.set(0, 0, 0); K.ref.copy(b.pos); K.act = A.ccBack || null; if (A.ccBack) A.ccBack.resume = true; api.note(S, 'mantle', null, 0, '올라서기를 그만둠(받은 동작)'); return; }
   A.w = clamp((A.t - A.t0) / ACT.TB, 0, 1);
   for (const e of [0, 1]) { A.hw[e] = f <= P.att[e] ? 1 : Math.max(0, 1 - (f - P.att[e]) / ACT.ATT_FADE); if (f > P.att[e] && A.commit && K.hands[e].st === 'hold') api.releaseHand(S, e, '올라서며 손을 뗌'); }
   // 동작 원점의 자리 = 맞춘 자리 + 벽에서 뺀 양. 붙어 있는 손에 팔이 닿지 않으면(손 사이 간격이 동작과 다르거나 몸을 뺀 만큼) 모자란 만큼 몸을 그 손 쪽으로 옮긴다(세 번 되풀이)
