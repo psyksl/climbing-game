@@ -7,20 +7,22 @@
 import { pathToFileURL, fileURLToPath } from 'url'; import path from 'path'; import fs from 'fs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const THREE = await import('three'); const { shoulderExcess, humerusTwist, ANAT, legParts } = await import(pathToFileURL(path.join(HERE, '../src/anat.js')).href);
-const D = 180 / Math.PI, LIMBS = ['왼팔', '오른팔', '왼다리', '오른다리'], R = { ticks: 0, by: {} }; let reported = false; // 여러 몸(봇의 판마다 새 sim)을 한 표로 모은다
+const D = 180 / Math.PI, LIMBS = ['왼팔', '오른팔', '왼다리', '오른다리'], R = { ticks: 0, by: {} }; let reported = false; const PREV = new WeakMap(); // 팔꿈치·무릎 빠르기 — 상태가 바뀌는 걸음도 바뀐 뒤 상태로 센다
+ // 여러 몸(봇의 판마다 새 sim)을 한 표로 모은다
 export function attachJoint(sim, rig, o = {}) {
   const B = rig.bones, q = new THREE.Quaternion(), wp = n => B[n].getWorldPosition(new THREE.Vector3()).toArray(), wq = n => B[n].getWorldQuaternion(q).toArray();
-  const MIN = +(process.env.JOINTMIN || 0) / D, VERB = process.env.JOINT === '2', mode = o.mode || (() => (sim.climb.on ? 'wall' : 'ground'));
+  const MIN = +(process.env.JOINTMIN || 0) / D, VJ = +(process.env.JOINTVJ || 3), VERB = process.env.JOINT === '2', mode = o.mode || (() => (sim.climb.on ? 'wall' : 'ground'));
   const L = LIMBS;
   const rec = (m, k, part, ex) => { const key = `${m}`; const r = (R.by[key] ||= { ticks: 0, over: 0, limb: [0, 0, 0, 0], part: {}, max: 0, at: '' }); if (ex <= MIN) return false; r.limb[k]++; r.part[`${L[k]}·${part}`] = (r.part[`${L[k]}·${part}`] || 0) + 1; if (ex > r.max) { r.max = ex; r.at = `${L[k]}·${part} ${(ex * D).toFixed(1)}° @${(sim.tick / 120).toFixed(2)}s`; } return true; };
   const check = () => {
-    rig.root.updateMatrixWorld(true); const m = mode(); R.ticks++; const r = (R.by[m] ||= { ticks: 0, over: 0, limb: [0, 0, 0, 0], part: {}, max: 0, at: '' }); r.ticks++;
+    rig.root.updateMatrixWorld(true); const m = mode(); R.ticks++; const r = (R.by[m] ||= { ticks: 0, over: 0, limb: [0, 0, 0, 0], part: {}, max: 0, at: '', vmax: [], vat: [] }); r.ticks++;
     const qC = wq('chest'), qH = wq('hips'); let any = false; const line = [];
     for (const [k, s, sx] of [[0, 'L', 1], [1, 'R', -1]]) { const sh = wp(`upperArm.${s}`), el = wp(`foreArm.${s}`), tw = humerusTwist(qC, sh, el, wp(`hand.${s}`)), parts = { 어깨: shoulderExcess(qC, sh, el, sx), '위팔 비틀림(팔꿈치 방향)': tw === null ? -1 : tw - ANAT.ARM_TWIST };
       const [nm, ex] = Object.entries(parts).sort((a, b) => b[1] - a[1])[0]; if (ex > MIN) line.push(`${L[k]} ${nm} ${(ex * D).toFixed(1)}`); any = rec(m, k, nm, ex) || any; }
     for (const [k, s, sx] of [[2, 'L', 1], [3, 'R', -1]]) { const p = legParts(qH, wp(`upLeg.${s}`), wp(`leg.${s}`), wp(`foot.${s}`), sx), parts = { 넓적다리: p.hip, '다리 선': p.line, 정강이: p.shin, 비틀림: p.tw };
       const [nm, ex] = Object.entries(parts).sort((a, b) => b[1] - a[1])[0]; if (ex > MIN) line.push(`${L[k]} ${nm} ${(ex * D).toFixed(1)}`); any = rec(m, k, nm, ex) || any; }
     if (DUMP && DUMP.some(t => Math.abs(sim.tick / 120 - t) < 0.5 / 120)) { const pts = {}; for (const n of ['hips', 'spine', 'chest', 'neck', 'head', 'upperArm.L', 'foreArm.L', 'hand.L', 'upperArm.R', 'foreArm.R', 'hand.R', 'upLeg.L', 'leg.L', 'foot.L', 'toe.L', 'upLeg.R', 'leg.R', 'foot.R', 'toe.R']) pts[n] = wp(n); DUMPS.push({ t: +(sim.tick / 120).toFixed(3), mode: m, note: line.join(' · '), pts, yaw: sim.body.yaw }); }
+    { const cur = ['foreArm.L', 'foreArm.R', 'leg.L', 'leg.R'].map(wp); const pv = PREV.get(sim); if (pv && pv.t === sim.tick - 1) cur.forEach((c, i) => { const v = Math.hypot(c[0] - pv.p[i][0], c[1] - pv.p[i][1], c[2] - pv.p[i][2]) * 120; if (v > (r.vmax[i] || 0)) { r.vmax[i] = v; r.vat[i] = (sim.tick / 120).toFixed(2); } if (v > VJ) { r.vj = (r.vj || 0) + 1; if (process.env.JOINTV) console.log(`  [튐] ${(sim.tick / 120).toFixed(3)} ${m} ${['왼팔꿈치', '오른팔꿈치', '왼무릎', '오른무릎'][i]} ${v.toFixed(1)}m/s`); } }); PREV.set(sim, { p: cur, t: sim.tick }); }
     if (any) { r.over++; if (VERB) console.log(`  [관절] ${(sim.tick / 120).toFixed(3)} ${m} · ${line.join(' · ')}`); }
   };
   const DUMP = process.env.JOINTDUMP ? process.env.JOINTDUMP.split(',').map(Number) : null, DUMPS = [];
@@ -29,6 +31,6 @@ export function attachJoint(sim, rig, o = {}) {
   if (reported) return { R }; reported = true;
   const report = () => { console.log(`\n[관절 범위] 잰 걸음 ${R.ticks} (넘침 문턱 ${(MIN * D).toFixed(0)}° · 골반·가슴 틀 · 손목 안 잼)`);
     for (const [m, r] of Object.entries(R.by)) { if (!r.ticks) continue; const top = Object.entries(r.part).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${v}`).join(' · ');
-      console.log(`  ${m.padEnd(10)} 걸음 ${String(r.ticks).padStart(5)} · 넘은 걸음 ${String(r.over).padStart(5)} (${(100 * r.over / r.ticks).toFixed(1)}%) · 팔다리별 ${r.limb.join('/')} · 최대 ${r.at || '-'}${top ? '\n             ' + top : ''}`); } };
+      console.log(`  ${m.padEnd(10)} 걸음 ${String(r.ticks).padStart(5)} · 넘은 걸음 ${String(r.over).padStart(5)} (${(100 * r.over / r.ticks).toFixed(1)}%) · 팔다리별 ${r.limb.join('/')} · 최대 ${r.at || '-'}${top ? '\n             ' + top : ''}${r.vmax && r.vmax.length ? '\n             가장 빠른 걸음(m/s) 팔꿈치 ' + [0, 1].map(i => (r.vmax[i] || 0).toFixed(1) + '@' + r.vat[i]).join(' · ') + ' · 무릎 ' + [2, 3].map(i => (r.vmax[i] || 0).toFixed(1) + '@' + r.vat[i]).join(' · ') + ` · ${VJ}m/s 넘은 팔다리-걸음 ${r.vj || 0}` : ''}`); } };
   process.on('exit', report); return { report, R };
 }

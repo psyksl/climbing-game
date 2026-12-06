@@ -12,7 +12,7 @@ const ACTSF = path.resolve(E.ACTSF || path.join(HERE, '../assets_local/uta/acts_
 const ACTS = JSON.parse(fs.readFileSync(ACTSF, 'utf8')), CLF = [path.join(HERE, '../assets_local/uta/clips_uta.json'), path.join(HERE, '../assets_local/clips.json')].find(f => fs.existsSync(f)), CLIPS = CLF ? JSON.parse(fs.readFileSync(CLF, 'utf8')) : null;
 const world = makeAlleyWorld({ map: rd('alley-map.json'), coll: rd('alley-collision.json') }, { gripAll: true }), rig = buildCharacter(), sim = makeSim(rig, world, CLIPS, ACTS);
 // JOINT=1 = 관절 범위 검사(test/joint_mon.mjs — 걸음마다 팔·다리가 anat.js 범위를 넘었는지)
-if (process.env.JOINT) (await import('./joint_mon.mjs')).attachJoint(sim, rig, { mode: () => { const K = sim.climb; return K.act ? (K.act.kind === 'cc' ? 'cc·' + K.act.mode : K.act.kind) : K.on ? 'wall' : 'ground'; } });
+if (process.env.JOINT) (await import('./joint_mon.mjs')).attachJoint(sim, rig, { mode: () => { const K = sim.climb; return (globalThis.__ccSweep ? 'sweep·' : '') + (K.act ? (K.act.kind === 'cc' ? 'cc·' + K.act.mode : K.act.kind) : K.on ? 'wall' : 'ground'); } });
 Object.assign(sim.opt, { clipClimb: E.PICK !== '0', ccPick: E.PICK !== '0', topUta: true, topClip: true, posture: 'fb' });
 console.log(`[실제 설정] ${JSON.stringify(sim.effect ? { cc: sim.effect().cc, ccpick: sim.effect().ccpick } : {})} · 시작 ${E.START || '-1.85,0.75'} · 흔듦 ${E.JIT || 0} 씨앗 ${E.SEED || 1}`);
 const [sx, sz] = (E.START || '-1.85,0.75').split(',').map(Number); sim.reset({ pos: [sx, 0, sz], yaw: Math.PI });
@@ -63,6 +63,10 @@ const tryFoot = (hi = false) => { const c = ccInfo(K), fb = c.fb.map(a => a && V
 rep('붙음');
 while (acts < MAXACT && mode() !== 'ground') { const y0 = wp('hips').y; holdKey({ cy: 1 }, 1.0); const h = tryHand(); if (mode() === 'ground') break; holdKey({ cy: 1 }, 1.0); if (mode() === 'ground') break; const f = tryFoot(!h && /발이 (다 펴|낮)/.test(lastWhy)); lastWhy = ''; if (mode() === 'ground') break;
   if (!h && !f) { holdKey({ cy: 1 }, 1.5); if (mode() === 'ground') break; if (wp('hips').y < y0 + 0.02) { rep('막힘'); break; } } }
+// SWEEP=1 = 끝 자리에서 WASD로 몸만 옮겨 본다(옆 ±·아래·위 — 관절 범위 검사에서 'sweep·'으로 따로 셈 · 0.18.1 뒤 관절 2단계: 붙은 손발이 범위를 넘는 쪽으로는 몸이 안 가는가)
+if (E.SWEEP && mode() === 'idle') { globalThis.__ccSweep = 1; const h0 = wp('hips'), mv = [];
+  for (const [k, sec] of [[{ cx: 1 }, 1.5], [{ cx: -1 }, 3.0], [{ cx: 1 }, 1.5], [{ cy: -1 }, 0.8], [{ cy: 1 }, 0.8]]) { const a = wp('hips'); holdKey(k, sec); mv.push(`${JSON.stringify(k)} ${(wp('hips').sub(a).length() * 100).toFixed(0)}cm`); if (mode() !== 'idle') break; }
+  globalThis.__ccSweep = 0; console.log(`몸만 옮겨 보기: ${mv.join(' · ')} · 끝 ${mode()} · 처음에서 ${(wp('hips').sub(h0).length() * 100).toFixed(0)}cm`); }
 let land = 0; for (let i = 0; i < 120; i++) { run(1); if (alleyLanded(world, sim.body, K.on)) land++; }
 console.log(`끝: ${mode()} · 시간 ${(sim.tick / 120).toFixed(1)}초 · 명령 ${acts} (손 옮김 ${stats.hand} · 발 옮김 ${stats.foot}) · 테라스 도착 ${land >= 60 ? '예' : '아니오'}`);
 console.log(`못 옮긴 까닭: ${Object.entries(stats.why).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(' · ')}`);

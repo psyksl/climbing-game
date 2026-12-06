@@ -29,7 +29,7 @@ let scratch = null; const PREP = new Map();
 // 동작의 한 장면을 뼈대에 넣고 필요한 점을 잰다(origin = 동작 원점의 세계 자리, yaw = 동작의 앞이 향할 쪽)
 function sample(rig, G, c, t, origin, yaw) { poseRaw(rig, G.bones, c, t, origin, yaw); const B = rig.bones, hq = ['L', 'R'].map(s => B[`hand.${s}`].getWorldQuaternion(Q())), fw = V(0, 0, 1).applyQuaternion(B.hips.getWorldQuaternion(Q()));
   return { hips: worldPos(B.hips), wrist: ['L', 'R'].map(s => worldPos(B[`hand.${s}`])), palm: ['L', 'R'].map(s => B[`hand.${s}`].localToWorld(PALM.clone())), sh: ['L', 'R'].map(s => worldPos(B[`upperArm.${s}`])), ank: ['L', 'R'].map(s => worldPos(B[`foot.${s}`])), knee: ['L', 'R'].map(s => worldPos(B[`leg.${s}`])),
-    ball: ['L', 'R'].map(s => worldPos(B[`toe.${s}`])), chest: B.chest.localToWorld(V(0, DIM.chest * 0.45, 0)), head: B.head.localToWorld(V(0, DIM.headR * 0.9, 0.01)), yaw: Math.atan2(fw.x, fw.z), hq }; }
+    ball: ['L', 'R'].map(s => worldPos(B[`toe.${s}`])), chest: B.chest.localToWorld(V(0, DIM.chest * 0.45, 0)), head: B.head.localToWorld(V(0, DIM.headR * 0.9, 0.01)), yaw: Math.atan2(fw.x, fw.z), hq, cq: B.chest.getWorldQuaternion(Q()) }; }
 // 동작마다 한 번: 장면마다의 점(동작의 틀), 기준(처음 두 손바닥의 가운데), 손이 모서리에 붙어 있는 마지막 장면(att), 끝 자세
 export function actPrep(G, name) { const c = G && G.clips && G.clips[name]; if (!c) return null; let P = PREP.get(c); if (P) return P; scratch = scratch || buildCharacter();
   const F = []; for (let f = 0; f < c.n; f++) F.push(sample(scratch, G, c, f / c.fps, ZERO, 0)); const ref = F[0].palm[0].clone().add(F[0].palm[1]).multiplyScalar(0.5);

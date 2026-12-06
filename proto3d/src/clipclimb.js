@@ -16,6 +16,7 @@ import { DIM } from './rig.js';
 import { poseRaw } from './clipmotion.js';
 import { worldPos, setWorldQuat } from './ik.js';
 import { actPrep, limbTo, actStart, clearPole } from './clipact.js';
+import { armExcess, kneeExcess, midAt } from './anat.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0);
 const sm = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
@@ -214,7 +215,7 @@ function tryExit(S, api, A) { const ff = A.fb.filter(Boolean); if (!ff.length) r
 //   LEAN_IN = 손발이 닿게 하려고 몸을 쉬는 자리보다 벽 쪽으로 붙이는 한계(낮게 잡은 손 위로 몸을 올릴 때 — 쉬는 동작의 어깨는 손목보다 벽에서 20~30cm 뒤라 몸을 올리면 낮은 손이 먼저 닿지 않았다)
 //   LEAN_V = WASD로 옮기는 동안 벽 쪽으로 붙이는 양이 바뀌는 빠르기(m/s — 한 걸음에 15cm 바뀌어 골반이 6m/s로 튀었다)
 //   CHEST_UP = 가슴이 가장 높은 손보다 이만큼 위로는 안 감 · FOOT_HIP = 발이 골반보다 높아지지 않게(골반 − 발볼 최소) · TOP_T = 위로 더 못 가는데 W를 누르고 있으면 꼭대기 올라서기를 보는 시간 · CMD_T = 옮기는 중에 누른 것을 기다려 주는 시간 · SEG_T/SEG_V = 옮기는 구간의 최소 시간(초) · 손발 평균 빠르기 한계 · SEG_VPEAK = 가장 빠른 토막의 한계(m/s)
-export const PK = { V_BODY: 0.45, MOVE_MAX: 0.20, SHAPE: 0.5, R_HAND: 0.15, R_FOOT: 0.20, CHEST_UP: 0.12, FOOT_HIP: 0.05, TOP_T: 0.25, SEG_T: 0.3, SEG_V: 1.5, SEG_VPEAK: 2.5, CMD_T: 0.8, SEP_PICK: 0.10, REACH: 0.995, LEAN_IN: 0.15, LEAN_V: 0.4 };
+export const PK = { V_BODY: 0.45, MOVE_MAX: 0.20, SHAPE: 0.5, R_HAND: 0.15, R_FOOT: 0.20, CHEST_UP: 0.12, FOOT_HIP: 0.05, TOP_T: 0.25, SEG_T: 0.3, SEG_V: 1.5, SEG_VPEAK: 2.5, CMD_T: 0.8, SEP_PICK: 0.10, REACH: 0.995, LEAN_IN: 0.15, LEAN_V: 0.4, JX_TOL: 3 * Math.PI / 180, JX_N: 16, JX_STEP: 0.03, JX_IT: 8 };
 export const ccPickOn = S => ccOn(S) && !!S.opt.ccPick;
 const LIMB = ['왼손', '오른손', '왼발', '오른발'];
 const MOVES = [...new Set(Object.values(MV).flat())].flatMap(m => [clipName(m, false), clipName(m, true)]);
@@ -240,19 +241,43 @@ function bodyFit(S, A, Op, hw, fb) { const { F, hj } = idleRef(S), n = A.n, y = 
   const ar = (DIM.upperArm + DIM.foreArm) * PK.REACH, lr = (DIM.thigh + DIM.shin) * PK.REACH, J = [rotY(F.sh[0], y).add(O), rotY(F.sh[1], y).add(O), rotY(hj[0], y).add(O), rotY(hj[1], y).add(O)], T = [hw[0], hw[1], fb[0], fb[1]];
   const ex = T.map((t, k) => (t ? t.distanceTo(J[k]) - (k < 2 ? ar : lr) : -1));
   const hipY = rotY(F.hips, y).add(O).y, chY = rotY(F.chest, y).add(O).y, lim = Math.max(0, chY - (Math.max(hw[0].y, hw[1].y) + PK.CHEST_UP)) - Math.max(0, (ff.length ? Math.max(...ff.map(p => p.y)) + PK.FOOT_HIP : -99) - hipY);
-  return { O, out, why, ex, J, T, lim }; }
+  const jx = jointOn(A) ? [0, 1].map(k => (hw[k] ? armRoom(chestQ(F, y), J[k], hw[k], k ? -1 : 1, W) : -1)) : [-1, -1];
+  return { O, out, why, ex, J, T, lim, jx }; }
+// 손발 고르기의 관절 범위 3단계(몸 자리): 잡은 손 하나의 팔이 팔꿈치를 어디로 돌려도 남는 넘침(rad — 어깨의 방향 · 위팔 비틀림. 안이면 음수).
+//   팔꿈치 방향(그리기의 anatPole)으로는 못 고치는 넘침 = 어깨에서 손으로 가는 방향 자체가 범위 밖(손이 가슴을 가로질러 반대쪽 어깨 높이 등) — 몸의 자리로만 고친다.
+//   가슴의 틀 = 쉬는 동작 첫 장면의 가슴(그리기의 가슴은 쉬는 동작을 따라 조금 움직인다 — 어림). OLDCCJOINT = 몸 자리는 닿는 거리만 본다(0.18.1 그대로)
+const jointOn = A => A.pick && !globalThis.OLDCCJOINT && !globalThis.OLDCCANAT;
+const chestQ = (F, y) => Q().setFromAxisAngle(UP, y).multiply(F.cq);
+function armRoom(qC, sh, goal, sx, W = null) { const ax = goal.clone().sub(sh), L = ax.length(); if (L < 1e-6) return -1; ax.normalize();
+  const a = Math.abs(ax.y) < 0.9 ? V(0, 1, 0) : V(1, 0, 0), p0 = a.addScaledVector(ax, -a.dot(ax)).normalize(), w = ax.clone().cross(p0), s0 = [sh.x, sh.y, sh.z], g0 = [goal.x, goal.y, goal.z], qq = [qC.x, qC.y, qC.z, qC.w];
+  let best = Infinity, bestA = Infinity; for (let i = 0; i < PK.JX_N; i++) { const th = 2 * Math.PI * i / PK.JX_N, pl = [p0.x * Math.cos(th) + w.x * Math.sin(th), p0.y * Math.cos(th) + w.y * Math.sin(th), p0.z * Math.cos(th) + w.z * Math.sin(th)];
+    const m = midAt(s0, g0, DIM.upperArm, DIM.foreArm, pl).mid, c = armExcess(qq, s0, m, g0, sx); if (c < bestA) bestA = c; if (c < best && !(W && solid(W, V(m[0], m[1], m[2]), 0.04))) best = c; }
+  return best < Infinity ? best : bestA; }
+// 넘친 팔의 넘침을 줄이는 몸의 옮김(벽 면 안 · 한 번에 JX_STEP까지): 어깨만 옮겨 보는 차분(1cm). ax = 누른 방향이면 그 성분은 뺀다
+function jointStep(S, fit, A, ax) { const { F } = idleRef(S), W = S.worldAll || S.world, qC = chestQ(F, A.yaw), r = A.n.clone().negate().cross(UP), mv = V();
+  for (const k of [0, 1]) { const e = fit.jx[k]; if (!(e > PK.JX_TOL)) continue; const sx = k ? -1 : 1, g = V();
+    for (const u of [r, UP]) { const h = 0.01, d = armRoom(qC, fit.J[k].clone().addScaledVector(u, h), fit.T[k], sx, W) - armRoom(qC, fit.J[k].clone().addScaledVector(u, -h), fit.T[k], sx, W); g.addScaledVector(u, d / (2 * h)); }
+    if (ax) g.addScaledVector(ax, -g.dot(ax)); const g2 = g.lengthSq(); if (g2 < 1e-6) continue; mv.addScaledVector(g, -(e - PK.JX_TOL * 0.5) / g2); }
+  if (mv.length() > PK.JX_STEP) mv.setLength(PK.JX_STEP); return mv; }
 // 닿게 하는 가장 적은 옮김(벽 면 안): 넘친 손발 쪽으로 넘친 만큼씩 되풀이
 //   Op = 벽 면 안의 자리 + 벽 쪽으로 붙인 양(n 성분 — 0 ~ −LEAN_IN). leanOnly = 붙이는 양만 바꾼다(WASD로 옮길 때 — 누른 쪽과 다른 쪽으로 미끄러지지 않게)
 //   ax = 누른 방향(WASD): 그 방향의 옮김은 두고 나머지 방향(옆·앞뒤)으로만 비킨다 — 막히면 그만두지 않고 닿는 쪽으로 미끄러져 간다(사용자 원칙 2026-11-28 "막혀서 못 간다로 끝내지 않는다")
-function project(S, A, Op0, hw, fb, leanOnly = false, ax = null) { const n = A.n; let Op = planeOf(Op0, n).addScaledVector(n, clamp(Op0.dot(n), -PK.LEAN_IN, 0)), fit = bodyFit(S, A, Op, hw, fb);
+function project(S, A, Op0, hw, fb, leanOnly = false, ax = null, jt = null) { const n = A.n; let Op = planeOf(Op0, n).addScaledVector(n, clamp(Op0.dot(n), -PK.LEAN_IN, 0)), fit = bodyFit(S, A, Op, hw, fb);
   for (let it = 0; it < 24; it++) { const mv = V(); let bad = false;
     fit.ex.forEach((e, k) => { if (e > 1e-4) { bad = true; mv.add(fit.T[k].clone().sub(fit.J[k]).normalize().multiplyScalar(e)); } });
     if (Math.abs(fit.lim) > 1e-4) { bad = true; mv.y -= fit.lim; }
     if (!bad) break; if (ax) mv.addScaledVector(ax, -mv.dot(ax)); else if (leanOnly) { const dn = mv.dot(n); mv.copy(n).multiplyScalar(dn); } Op.add(mv.multiplyScalar(0.8)); Op.addScaledVector(n, clamp(Op.dot(n), -PK.LEAN_IN, 0) - Op.dot(n)); fit = bodyFit(S, A, Op, hw, fb); }
-  const ok = !fit.why && fit.ex.every(e => e <= 2e-3) && Math.abs(fit.lim) <= 2e-3; return { Op, fit, ok }; }
+  const ok = !fit.why && fit.ex.every(e => e <= 2e-3) && Math.abs(fit.lim) <= 2e-3; let res = { Op, fit, ok };
+  // 관절(jt — 쉬기·옮기기의 끝 자리): 닿는 자리를 찾은 뒤, 잡은 팔이 범위를 넘으면 넘침이 줄어드는 쪽으로 몸을 옮기며 다시 닿게 맞춘다 — 닿음이 깨지거나 넘침이 줄지 않으면 그만둔다.
+  //   base·cap = 옮김의 기준 자리와 한계(닿는 자리가 cap 안이었으면 관절 때문에 cap을 넘지 않는다 — 관절이 새 "못 옮김"을 만들지 않게)
+  if (jt && ok && jointOn(A)) for (let it = 0; it < PK.JX_IT; it++) { const m0 = Math.max(...res.fit.jx); if (!(m0 > PK.JX_TOL)) break; const d = jointStep(S, res.fit, A, ax); if (d.lengthSq() < 1e-8) break;
+    const c = project(S, A, res.Op.clone().add(d), hw, fb, false, ax); if (!c.ok || Math.max(...c.fit.jx) >= m0 - 1e-4) break;
+    if (jt.base && planeOf(c.Op.clone().sub(jt.base), n).length() > jt.cap && planeOf(res.Op.clone().sub(jt.base), n).length() <= jt.cap) break; res = c; }
+  if (globalThis.CCJXDBG && jt) console.log(`  [관절 자리] jx ${fit.jx.map(v => (v * 180 / Math.PI).toFixed(1))} → ${res.fit.jx.map(v => (v * 180 / Math.PI).toFixed(1))} 옮김 ${planeOf(res.Op.clone().sub(Op), n).length().toFixed(3)}`);
+  return res; }
 const dirWord = (A, v) => { const r = A.n.clone().negate().cross(UP), x = v.dot(r), y = v.y; return Math.abs(y) >= Math.abs(x) ? (y > 0 ? '위로' : '아래로') : (x > 0 ? '오른쪽으로' : '왼쪽으로'); };
 function pickIdle(S, api, A, tb) { const R = idleRef(S); let Op = A.Ob; if (!Op) Op = A.hw[0].clone().add(A.hw[1]).multiplyScalar(0.5).sub(rotY(R.F.wrist[0].clone().add(R.F.wrist[1]).multiplyScalar(0.5), A.yaw));
-  const pj = project(S, A, Op, A.hw, A.fb); A.Ob = pj.Op; A.fit = pj.fit; begin(S, A, 'idle', R.P, { O0: pj.fit.O, D: V(), depth0: 0, depth1: 0, out: [0], hw1: A.hw, g1: A.g, fb1: A.fb }, tb); setHands(S, A); }
+  const pj = project(S, A, Op, A.hw, A.fb, false, null, {}); A.Ob = pj.Op; A.fit = pj.fit; begin(S, A, 'idle', R.P, { O0: pj.fit.O, D: V(), depth0: 0, depth1: 0, out: [0], hw1: A.hw, g1: A.g, fb1: A.fb }, tb); setHands(S, A); }
 // 발이 디딜 자리(누른 자리에서 벽 쪽으로 가장 가까운 면) + 그 상자
 function footAt(S, p, n, floorY) { const W = S.worldAll || S.world, q = p.clone(); q.y = Math.max(q.y, floorY + 0.05); const h = rayBoxes(W, q.clone().addScaledVector(n, 0.45), n.clone().negate(), 0.45 + CC.WALL_D);
   if (!h || h.n.dot(n) < 0.5) return null; return { p: q.addScaledVector(n, 0.45 - h.t + CC.FOOT_OFF), box: h.box }; }
@@ -266,7 +291,7 @@ function pickPlan(S, api, A, k, T) { const n = A.n, hw1 = A.hw.map(p => p.clone(
     // 손이 잡고 있는 홀드의 발 면은 막는다(사용자 결정 ⑤ — 손을 놓은 뒤엔 쓸 수 있다)
     if (A.g.some(g => g && g.edge && g.edge.box === f.box)) return { why: '손이 잡고 있는 홀드' };
     const o = A.fb[1 - e]; if (o && to.distanceTo(o) < 0.08) return { why: '다른 발과 너무 붙음' }; if (A.fb[e] && to.distanceTo(A.fb[e]) < 0.03) return { why: '이미 디디고 있음' }; fb1[e] = to; }
-  const pj = project(S, A, A.Ob, hw1, fb1); if (globalThis.CCDBG && !pj.ok) console.log(`  [못 닿음] ${LIMB[k]} ex ${pj.fit.ex.map(v => v.toFixed(3))} lim ${pj.fit.lim.toFixed(3)} ${pj.fit.why} out ${pj.fit.out.toFixed(3)} J ${pj.fit.J.map(p => p.toArray().map(v => v.toFixed(2)).join(",")).join(" ")} T ${pj.fit.T.map(p => p ? p.toArray().map(v => v.toFixed(2)).join(",") : "-").join(" ")}`); if (!pj.ok) { if (pj.fit.why) return { why: pj.fit.why };
+  const pj = project(S, A, A.Ob, hw1, fb1, false, null, { base: A.Ob, cap: PK.MOVE_MAX }); if (globalThis.CCDBG && !pj.ok) console.log(`  [못 닿음] ${LIMB[k]} ex ${pj.fit.ex.map(v => v.toFixed(3))} lim ${pj.fit.lim.toFixed(3)} ${pj.fit.why} out ${pj.fit.out.toFixed(3)} J ${pj.fit.J.map(p => p.toArray().map(v => v.toFixed(2)).join(",")).join(" ")} T ${pj.fit.T.map(p => p ? p.toArray().map(v => v.toFixed(2)).join(",") : "-").join(" ")}`); if (!pj.ok) { if (pj.fit.why) return { why: pj.fit.why };
     // 무엇이 막는지: 다 펴진(넘침 −2cm 안) 다른 손발 · 몸 높이 한계(임시 문구)
     const taut = [0, 1, 2, 3].filter(i => i !== k && pj.fit.T[i] && pj.fit.ex[i] > -0.02), ft = taut.filter(i => i >= 2).length, hd = taut.filter(i => i < 2).length;
     const by = ft ? (ft === 2 ? '두 발이 낮아요' : `${LIMB[taut.find(i => i >= 2)]}이 다 펴졌어요`) : hd ? `${LIMB[taut[0]]}이 다 펴졌어요` : Math.abs(pj.fit.lim) > 2e-3 ? '몸을 더 올릴 수 없어요' : '';
@@ -323,7 +348,7 @@ function pickTick(S, inp, dt, api, A) { const K = S.climb;
   const cx = (inp.cx || 0) * (inp.cxSign || 1), cy = inp.cy || 0; if (inp.auto || (!cx && !cy)) { A.blockT = 0; return false; }
   const r = A.n.clone().negate().cross(UP), step = PK.V_BODY * dt; let moved = false, upBlocked = false, dnBlocked = false;
   for (const [ax, s] of [[r, cx], [UP, cy]]) { if (!s) continue; const prev = A.fit || bodyFit(S, A, A.Ob, A.hw, A.fb), P0 = A.Ob.clone().addScaledVector(ax, Math.sign(s) * step);
-    const bad = f2 => f2.ex.some((e2, i) => e2 > 1e-3 && e2 > prev.ex[i] - 1e-6) || (Math.abs(f2.lim) > 1e-3 && Math.abs(f2.lim) >= Math.abs(prev.lim) - 1e-6) || (f2.why && !prev.why);
+    const bad = f2 => f2.ex.some((e2, i) => e2 > 1e-3 && e2 > prev.ex[i] - 1e-6) || f2.jx.some((e2, i) => e2 > PK.JX_TOL && e2 > prev.jx[i] + 1e-4) || (Math.abs(f2.lim) > 1e-3 && Math.abs(f2.lim) >= Math.abs(prev.lim) - 1e-6) || (f2.why && !prev.why);
     let pj = project(S, A, P0, A.hw, A.fb, true); if (bad(pj.fit) && !globalThis.OLDCCSLIDE) { const p2 = project(S, A, P0, A.hw, A.fb, true, ax); if (planeOf(p2.Op.clone().sub(P0), A.n).length() <= step * 1.5) pj = p2; }
     const Op = pj.Op, l0 = clamp(A.Ob.dot(A.n), -PK.LEAN_IN, 0), dl = Op.dot(A.n) - l0, lv = PK.LEAN_V * dt; if (Math.abs(dl) > lv) Op.addScaledVector(A.n, Math.sign(dl) * lv - dl);
     const fit = Math.abs(dl) > lv ? bodyFit(S, A, Op, A.hw, A.fb) : pj.fit, worse = bad(fit);
@@ -339,6 +364,24 @@ export function ccCommand(S, c) { const K = S.climb, A = K.act; if (!A || A.kind
   A.cmd = { k: (c.type === 'foot' ? 2 : 0) + c.i, p: V(...c.p), t: K.tick }; return true; }
 
 // ── 그리기 ──
+// 손발 고르기의 관절 범위(2단계 · 2026-12-06 사용자 "관절 동작이 가동 범위를 넘어서지 않게"): 붙은·옮기는 팔다리의 팔꿈치·무릎이 굽는 쪽을 anat.js 범위 안으로 돌린다(물리 등반의 clampElbow·clampKnee와 같은 잣대).
+//   지형 겹침(단단한 조건)이 관절 범위(부드러운 조건)보다 먼저 — 지형에 든 자리는 큰 값을 매긴다. 축을 따라 가까운 쪽부터 찾으므로(fitPole) 이어진 자리를 고른다.
+//   몸·손발 자리는 그대로(굽는 쪽만) — 끝 자리 자체가 범위 밖이면 가장 덜 넘는 쪽에 머문다. 관절 검사 test/joint_mon.mjs: 팔꿈치 방향 넘침 쉬기 82%·옮기기 93%였다. OLDCCANAT = 전처럼
+const arr = v => [v.x, v.y, v.z], qa = q => [q.x, q.y, q.z, q.w];
+//   이어짐: 앞 걸음에 고른 굽는 쪽(st)이 범위 안이면 그 쪽과 이어진 범위 안에서만 동작의 굽는 쪽으로 천천히(ANAT_SLOW) 돌고, 범위 밖·지형 속이면 가장 가까운 범위 안으로 빨리(ANAT_FAST) 나온다.
+//   가까운 쪽부터 찾기만 하면 범위가 좁아질 때 반대쪽 답으로 건너뛰어 팔꿈치가 한 걸음 37cm 튀었고, 한 빠르기로만 돌면 무릎이 창턱에 5cm 들었다(값은 실험값)
+const ANAT_N = 72, ANAT_SLOW = 4 * Math.PI / 180, ANAT_FAST = 10 * Math.PI / 180;
+function anatPole(st, key, root, goal, l1, l2, pole, q, sx, arm, inT) { const r = arr(root), g = arr(goal), qq = qa(q), ax = goal.clone().sub(root); if (ax.lengthSq() < 1e-8) return null; ax.normalize();
+  const flat = v => { const p = v.clone().addScaledVector(ax, -v.dot(ax)); return p.lengthSq() < 1e-8 ? null : p.normalize(); }, pc = flat(pole); if (!pc) return null;
+  const prev = st && st[key] ? flat(st[key]) : null, p0 = prev || pc, w = ax.clone().cross(p0), at = th => p0.clone().multiplyScalar(Math.cos(th)).addScaledVector(w, Math.sin(th)), wrap = th => Math.atan2(Math.sin(th), Math.cos(th));
+  const cost = th => { const m = midAt(r, g, l1, l2, arr(at(th))).mid; return inT && inT(V(m[0], m[1], m[2])) ? 1 : arm ? armExcess(qq, r, m, g, sx) : kneeExcess(qq, r, m, g, sx); };
+  const tc = wrap(Math.atan2(pc.dot(w), pc.dot(p0))), dA = 2 * Math.PI / ANAT_N; let th, fast = false;
+  if (cost(0) <= 0) { // 범위 안: 0과 이어진 범위 안 호 [lo, hi]에서 동작 쪽(tc)에 가장 가까운 곳
+    let lo = 0, hi = 0; while (hi < Math.PI && cost(hi + dA) <= 0) hi += dA; while (lo > -Math.PI && cost(lo - dA) <= 0) lo -= dA;
+    th = hi - lo >= 2 * Math.PI - 2 * dA ? tc : clamp(tc, lo, hi); }
+  else { fast = true; let best = null, bc = null; for (let i = 1; i <= ANAT_N / 2; i++) for (const sg of [1, -1]) { const t2 = sg * i * dA, c = cost(t2); if (c <= 0) { if (best === null) best = t2; } else if (!bc || c < bc.c) bc = { t: t2, c }; } th = best !== null ? best : bc ? bc.t : 0; }
+  if (prev) th = clamp(th, -(fast ? ANAT_FAST : ANAT_SLOW), fast ? ANAT_FAST : ANAT_SLOW);
+  const out = at(th); if (st) st[key] = out.clone(); return out; }
 export function ccPose(S, rig = S.rig) { const K = S.climb, A = K.act, P = A.P, B = rig.bones, t = A.mode === 'idle' ? (A.f / P.c.fps) : A.f / P.c.fps;
   poseRaw(rig, S.acts.bones, P.c, t, A.O, A.yaw);
   if (A.w < 1) { const w = sm(A.w), tq = Q(), hw = A.hipW0.clone().lerp(worldPos(B.hips), w); rig.list.forEach((x, i) => x.quaternion.copy(tq.copy(A.q0[i]).slerp(x.quaternion, w))); B.hips.position.set(hw.x - rig.root.position.x, hw.y, hw.z - rig.root.position.z); }
@@ -350,15 +393,18 @@ export function ccPose(S, rig = S.rig) { const K = S.climb, A = K.act, P = A.P, 
   const W = S.worldAll || S.world, pin = A.pick && rig === S.rig && !globalThis.OLDCCPOLE, inT = p => !!solid(W, p, 0.04); if (pin) A.pS = A.pS || {};
   // 붙은 손발의 방향은 놓인 때 그대로(OLDCCORI = 동작 방향): 동작이 바뀌어 섞일 때 발 방향이 돌면 발끝은 제자리인데 발목이 발끝을 돌아 벽 속(14.6cm)으로 지나가며 한 걸음 10.9m/s로 움직였다. 옮기는 손발·붙는 동안은 동작 방향
   const ori = A.pick && rig === S.rig && !globalThis.OLDCCORI, mv = k => A.mode === 'enter' || (A.mode === 'move' && A.plan && A.plan.seg && A.plan.k === k); if (ori) A.ori = A.ori || [];
+  const anat = A.pick && !globalThis.OLDCCANAT, aSt = anat && rig === S.rig ? (A.aP = A.aP || {}) : null;
   const keepQ = (k, q) => { if (!ori) return null; if (mv(k) || !A.ori[k]) { A.ori[k] = q.clone(); return null; } const r = A.ori[k].clone().multiply(q.clone().invert()); q.copy(A.ori[k]); return r; };
   for (const e of [0, 1]) { const tg = A.ht[e]; if (!tg) continue; const s = e ? 'R' : 'L', Hb = B[`hand.${s}`], sh = worldPos(B[`upperArm.${s}`]), el = worldPos(B[`foreArm.${s}`]), wr = worldPos(Hb), hq = Hb.getWorldQuaternion(Q()); keepQ(e, hq);
     const goal = wr.clone().lerp(tg, wPin), dv = goal.clone().sub(sh); if (dv.length() > reach) goal.copy(sh).addScaledVector(dv, reach / dv.length());
     let pole = el.sub(sh).normalize(); if (pin) { const cp = clearPole(A.pS, 'a' + s, K.tick, sh, goal, DIM.upperArm, DIM.foreArm, pole, inT); if (cp) pole = cp; }
+    if (anat) { const ap = anatPole(aSt, 'a' + s, sh, goal, DIM.upperArm, DIM.foreArm, pole, B.chest.getWorldQuaternion(Q()), e ? -1 : 1, true, pin ? inT : null); if (ap) pole = ap; }
     limbTo(B, `upperArm.${s}`, `foreArm.${s}`, `hand.${s}`, sh, goal, DIM.upperArm, DIM.foreArm, pole); setWorldQuat(Hb, hq); }
   rig.root.updateMatrixWorld(true);
   for (const e of [0, 1]) { const tg = A.ft[e]; if (!tg) continue; const s = e ? 'R' : 'L', Fb = B[`foot.${s}`], hj = worldPos(B[`upLeg.${s}`]), kn = worldPos(B[`leg.${s}`]), an = worldPos(Fb), off = worldPos(B[`toe.${s}`]).sub(an), fq = Fb.getWorldQuaternion(Q()); { const r = keepQ(2 + e, fq); if (r) off.applyQuaternion(r); }
     const goal = an.clone().lerp(tg.clone().sub(off), wPin), dv = goal.clone().sub(hj); if (dv.length() > legR) goal.copy(hj).addScaledVector(dv, legR / dv.length());
     let pole = kn.sub(hj).normalize(); if (pin) { const cp = clearPole(A.pS, 'k' + s, K.tick, hj, goal, DIM.thigh, DIM.shin, pole, inT); if (cp) pole = cp; }
+    if (anat) { const ap = anatPole(aSt, 'k' + s, hj, goal, DIM.thigh, DIM.shin, pole, B.hips.getWorldQuaternion(Q()), e ? -1 : 1, false, pin ? inT : null); if (ap) pole = ap; }
     limbTo(B, `upLeg.${s}`, `leg.${s}`, `foot.${s}`, hj, goal, DIM.thigh, DIM.shin, pole); setWorldQuat(Fb, fq); }
   rig.root.updateMatrixWorld(true); }
 export const ccInfo = K => (K.act && K.act.kind === 'cc' ? { mode: K.act.mode, name: K.act.name, f: +K.act.f.toFixed(1), hw: K.act.hw.map(p => p.toArray().map(v => +v.toFixed(3))), fb: K.act.fb.map(p => p && p.toArray().map(v => +v.toFixed(3))) } : null);

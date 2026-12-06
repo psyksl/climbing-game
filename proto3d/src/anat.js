@@ -68,7 +68,7 @@ export function femurTwist(qH, hj, knee, ank, sx) {
 }
 const twistOver = tw => (tw === null ? -1 : Math.max(tw - ANAT.KNEE_EXT - HS.tw, -tw - ANAT.KNEE_INT));
 // 두 마디의 가운데 관절 자리: a = 뿌리 관절, e = 끝, pole = 굽는 쪽
-const midAt = (a, e, l1, l2, pole) => { const dv = [e[0] - a[0], e[1] - a[1], e[2] - a[2]], d0 = len(dv), d = Math.min(Math.max(d0, Math.abs(l1 - l2) + 1e-4), (l1 + l2) * 0.999), u = d0 > 1e-6 ? [dv[0] / d0, dv[1] / d0, dv[2] / d0] : [0, -1, 0], x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), k = dot(pole, u), q = nrm([pole[0] - u[0] * k, pole[1] - u[1] * k, pole[2] - u[2] * k]);
+export const midAt = (a, e, l1, l2, pole) => { const dv = [e[0] - a[0], e[1] - a[1], e[2] - a[2]], d0 = len(dv), d = Math.min(Math.max(d0, Math.abs(l1 - l2) + 1e-4), (l1 + l2) * 0.999), u = d0 > 1e-6 ? [dv[0] / d0, dv[1] / d0, dv[2] / d0] : [0, -1, 0], x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), k = dot(pole, u), q = nrm([pole[0] - u[0] * k, pole[1] - u[1] * k, pole[2] - u[2] * k]);
   return { mid: [a[0] + u[0] * x + q[0] * h, a[1] + u[1] * x + q[1] * h, a[2] + u[2] * x + q[2] * h], u, q, h }; };
 // 굽는 쪽(pole)을 관절의 범위 안으로: 주어진 쪽이 범위 안이면 그대로, 아니면 다리(팔) 선 둘레로 가장 적게 돌려 범위에 드는 쪽. 어느 쪽으로도 들지 않으면 가장 덜 넘는 쪽.
 //   cost(가운데 관절 자리) = 넘은 각(rad, 안이면 ≤ 0). 돌려주는 값 = { pole, over(남은 넘침), moved(돌린 각) }
