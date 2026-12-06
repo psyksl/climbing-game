@@ -11,6 +11,8 @@ const DIR = path.join(HERE, '../docs/골목_p3d-0.17.38'), rd = f => JSON.parse(
 const ACTSF = path.resolve(E.ACTSF || path.join(HERE, '../assets_local/uta/acts_merged.json')); if (!fs.existsSync(ACTSF)) { console.log('받은 동작 자료 없음:', ACTSF); process.exit(0); }
 const ACTS = JSON.parse(fs.readFileSync(ACTSF, 'utf8')), CLF = [path.join(HERE, '../assets_local/uta/clips_uta.json'), path.join(HERE, '../assets_local/clips.json')].find(f => fs.existsSync(f)), CLIPS = CLF ? JSON.parse(fs.readFileSync(CLF, 'utf8')) : null;
 const world = makeAlleyWorld({ map: rd('alley-map.json'), coll: rd('alley-collision.json') }, { gripAll: true }), rig = buildCharacter(), sim = makeSim(rig, world, CLIPS, ACTS);
+// JOINT=1 = 관절 범위 검사(test/joint_mon.mjs — 걸음마다 팔·다리가 anat.js 범위를 넘었는지)
+if (process.env.JOINT) (await import('./joint_mon.mjs')).attachJoint(sim, rig, { mode: () => { const K = sim.climb; return K.act ? (K.act.kind === 'cc' ? 'cc·' + K.act.mode : K.act.kind) : K.on ? 'wall' : 'ground'; } });
 Object.assign(sim.opt, { clipClimb: E.PICK !== '0', ccPick: E.PICK !== '0', topUta: true, topClip: true, posture: 'fb' });
 console.log(`[실제 설정] ${JSON.stringify(sim.effect ? { cc: sim.effect().cc, ccpick: sim.effect().ccpick } : {})} · 시작 ${E.START || '-1.85,0.75'} · 흔듦 ${E.JIT || 0} 씨앗 ${E.SEED || 1}`);
 const [sx, sz] = (E.START || '-1.85,0.75').split(',').map(Number); sim.reset({ pos: [sx, 0, sz], yaw: Math.PI });

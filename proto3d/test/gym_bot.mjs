@@ -24,8 +24,10 @@ const GYMOPT = LAD ? { courses: LAD.map(ladder) } : E.FILLER ? { filler: +E.FILL
 const mulberry = a => () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 console.log(provLine(prov()), `· 쉬운 조작 ${EASY ? '켬' : '끔'} · 누르기 ${E.PRESS === '1' ? '켬' : '끔'} · 자동 몸 맞추기 ${E.AUTOBODY !== '0' ? '켬' : '끔'} · 보조가 잡은 손을 놓지 않음 ${E.KEEP === '1' ? '켬' : '끔'} · 흔들기 ${NOISE * 100}cm${E.WBUD ? ' · W 길이 ' + E.WBUD : ''}${E.JIT ? ' · 시작 자리 옮김 ' + E.JIT + 'm' : ''}${E.PICK === '1' ? ' · 손 명령 = 손 조작 2의 떼어 보내기' : ''}${E.STEPMAX ? ` · 한 걸음 ${E.STEPMAX}m · 옆 ${E.STEPLAT || 0.5}m` : ''}`);
 
+const JM = process.env.JOINT ? await import('./joint_mon.mjs') : null; // JOINT=1 = 관절 범위 검사(test/joint_mon.mjs)
 function climbCourse(courseId, seed) {
   const world = makeGym(LAD ? { courses: GYMOPT.courses.filter(c => c.id === courseId), free: false } : { ...GYMOPT, free: E.FREE !== '0' }), C = world.courses.find(c => c.id === courseId), sim = makeSim(rig, world, CLIPS, ACTS), rnd = mulberry(seed * 7919 + courseId.length);
+  if (JM) JM.attachJoint(sim, rig);
   // JIT = 시작 자리를 벽을 따라 그만큼(m) 옮긴다 — 뜻 없는 변화(대조)의 흔들림을 재는 데 쓴다(0.0001 = 0.1mm)
   sim.reset({ pos: E.JIT ? [C.startPos[0] + +E.JIT * C.frame.t[0], C.startPos[1], C.startPos[2] + +E.JIT * C.frame.t[2]] : C.startPos, yaw: C.startYaw }); Object.assign(sim.opt, { wallRest: false, footAssist: E.FOOT !== '0', grabAssist: true, poseAssist: true, posture: 'fb', easy: EASY, press: E.PRESS === '1', autoBody: E.AUTOBODY !== '0', keepHold: E.KEEP === '1', linkPose: E.LINK === '1' }); if (!globalThis.__optLine) console.log(globalThis.__optLine = provOptLine(sim));
   const W = C.frame, t = V3(...W.t), n = V3(...W.n), o = V3(...W.o), uOf = p => p.clone().sub(o).dot(t);
