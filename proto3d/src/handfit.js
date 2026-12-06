@@ -37,6 +37,7 @@ const thumbAng = (A, B, t) => mixAngles({ thumb: A.thumb }, { thumb: B.thumb }, 
 const GA = [0, 0.2, 0.4, 0.6, 0.8, 1.0, 1.2, 1.4], TT = [0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5], TU = [0, 0.25, 0.5, 0.75], PM = [-20, -15, -10, -5, 0, 5, 10, 15, 20, 25, 30];
 export const KIND_TGT = { jug: 'grip', edge: 'crimp' };
 export const EDGE_D = 0.065; // 윗면 깊이가 이보다 얕으면 얇은 턱(걸기), 아니면 저그(감싸 쥐기) — 실험값. 물리는 3.5cm보다 얕은 턱을 잡지 않는다(손가락 자리 handFits — 홀드 1단계에서)
+export const RELAX_CURL = 0.30; // 놓은 손: 쉬는 손에서 쥔 손 쪽으로 — 실험값
 export const PALM_SPREAD = 0.35; // 짚는 손: 편 손(flat)에서 벌린 손(open) 쪽으로 — 실험값
 // 손가락으로 누르는 손(p3d-0.17.12, GPT 0.17.9 검토 ③): 모은 손가락의 가운데 마디를 PRESS_PIP·끝마디를 PRESS_DIP만큼 살짝 굽히고, 첫 마디만 고쳐(PMP — 뒤로는 5°까지만: 관절을 뒤로 꺾어 닿게 하지 않는다) 끝마디 가운데(패드)를 윗면에 댄다 — 실험값
 export const PRESS_PIP = 22, PRESS_DIP = 12; const PMP = [-5, 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60];
@@ -112,6 +113,9 @@ export function makeHandFit(H, fingerAxis) {
   }
   // 기본 쥔 모양(턱에 맞추지 않음 — 첫 마디·가운데 마디 몫 1, 엄지 0.35·0.25): 잡으러 뻗는 동안 미리 만드는 손 모양. 손·종류마다 한 번 만들어 둔다
   const canon = {}; function gripCanon(h, kind) { const key = h + kind; if (!canon[key]) { const tgt = ANG[KIND_TGT[kind]], o = { kind, canon: true, f: {} }; for (const f of FING) o.f[f] = { loc: fingerQ(h, f, fingAng(ANG.flat, tgt, f, 1, 1)).loc }; o.f.thumb = { loc: fingerQ(h, 'thumb', gripThumb(0.35, 0.25)).loc }; canon[key] = o; } return canon[key]; }
+  // p3d-0.18.7 놓은 손(사용자 2026-12-06 "저 손 자체가 정상이 아니야 — Q·E를 눌렀을 때 저런 모양"): 힘을 뺀 손 — IWER 쉬는 손(relaxed)에서 쥔 손(grip) 쪽으로 RELAX_CURL만큼, 엄지는 쉬는 손 그대로.
+  //   전에는 놓은 손이 마네킹의 바인드(손가락을 부채처럼 벌린 손)에 첫 마디만 15° 굽힌 모양이었다. 값은 실험값(개발 쪽 임시)
+  const relaxC = {}; function relaxCanon(h) { if (!relaxC[h]) { const o = { kind: 'relax', canon: true, f: {} }; for (const f of FING) o.f[f] = { loc: fingerQ(h, f, fingAng(ANG.relaxed, ANG.grip, f, RELAX_CURL, RELAX_CURL)).loc }; o.f.thumb = { loc: fingerQ(h, 'thumb', thumbAng(ANG.relaxed, ANG.relaxed, 0)).loc }; relaxC[h] = o; } return relaxC[h]; }
   // 손바닥으로 짚는 손: 편 손가락을 조금 벌리고, 마디가 윗면에 들지 않고 패드가 윗면에 닿게 첫 마디만 고친다
   function palm(h, top, near, pw, qw, r = 0.012) {
     const pb = mixAngles(ANG.flat, ANG.open, PALM_SPREAD), out = { kind: 'palm', f: {} };
@@ -146,5 +150,5 @@ export function makeHandFit(H, fingerAxis) {
     for (const f of [...FING, 'thumb']) H2.bones[`${f}_01_${h}`].updateMatrixWorld(true); }
   // 손바닥 겉이 상자에 든 가장 큰 깊이
   function palmPen(h, near, pw, qw) { let pen = 0; for (const p of S[h].palmPts) { const w = p.clone().applyQuaternion(qw).add(pw); for (const bx of near) pen = Math.max(pen, inBox(w, bx, 0)); } return pen; }
-  return { S, fingerQ, grip, gripCanon, palm, press, pinchOpen, pinchQ, put, palmPen, soft, T, sm };
+  return { S, fingerQ, grip, gripCanon, relaxCanon, palm, press, pinchOpen, pinchQ, put, palmPen, soft, T, sm };
 }
