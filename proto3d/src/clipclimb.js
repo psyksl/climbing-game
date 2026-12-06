@@ -302,7 +302,9 @@ function pickPlan(S, api, A, k, T) { const n = A.n, hw1 = A.hw.map(p => p.clone(
   for (const nm of MOVES) { const P = actPrep(S.acts, nm); if (!P) continue; for (const [fa, fb] of runs(P, k)) { const dC = rotY(P.F[fb][key][e].clone().sub(P.F[fa][key][e]), A.yaw), c = dC.distanceTo(d); if (!best || c < best.c) best = { P, nm, fa, fb, c }; } }
   if (!best) return { why: '동작 없음' };
   // 몸(골반)의 길: 지금 골반 → 끝 자리의 쉬는 골반, 동작의 골반 흔들림을 더해서 · 지나갈 몸통이 지형에 들면 그만큼 뺀다
-  const R = idleRef(S), Hs = rotY(lerpF(A.P, 'hips', A.f), A.yaw).add(A.O), He = rotY(R.F.hips, A.yaw).add(pj.fit.O), P = best.P, W = S.worldAll || S.world, out = [];
+  // 시작 골반 = 지난 걸음의 몸 자리(b.pos는 늘 그 걸음의 골반 − hipY). 옮김이 끝난 바로 다음 걸음에 기다리던 클릭이 나가면 쉬기 걸음이 한 번도 돌지 않아 A.O가 앞 동작의 원점이었다 —
+  //   "쉬기 동작의 골반 + 앞 동작의 원점"에서 출발해 몸이 한 걸음 16 ~ 61cm 튀고 0.3초 동안 돌아왔다(사용자 기록 p3d-0.18.2 90초에 8번). OLDCCHS = 전처럼
+  const b0 = S.body.pos, R = idleRef(S), Hs = globalThis.OLDCCHS ? rotY(lerpF(A.P, 'hips', A.f), A.yaw).add(A.O) : V(b0.x, b0.y + DIM.hipY, b0.z), He = rotY(R.F.hips, A.yaw).add(pj.fit.O), P = best.P, W = S.worldAll || S.world, out = [];
   for (let f = best.fa; f <= best.fb; f++) { const O = segO(A, P, best.fa, best.fb, f, Hs, He), Fr = P.F[f]; let o = 0;
     for (const [p0, r, nm] of [[Fr.hips, CC.R_HIP, '골반'], [Fr.chest, CC.R_CHEST, '가슴'], [Fr.head, CC.R_HEAD, '머리']]) { const p = rotY(p0, A.yaw).add(O);
       for (const x of W.boxes) { if (x.kind === 'floor') continue; const s2 = sphOut(p, x, r, n); if (s2 <= 0) continue; if (s2 <= CC.OUT_MAX) o = Math.max(o, s2); else return { why: `${nm}이 지나갈 자리가 없음(${x.name || '지형'})` }; } }
@@ -371,6 +373,8 @@ const arr = v => [v.x, v.y, v.z], qa = q => [q.x, q.y, q.z, q.w];
 //   이어짐: 앞 걸음에 고른 굽는 쪽(st)이 범위 안이면 그 쪽과 이어진 범위 안에서만 동작의 굽는 쪽으로 천천히(ANAT_SLOW) 돌고, 범위 밖·지형 속이면 가장 가까운 범위 안으로 빨리(ANAT_FAST) 나온다.
 //   가까운 쪽부터 찾기만 하면 범위가 좁아질 때 반대쪽 답으로 건너뛰어 팔꿈치가 한 걸음 37cm 튀었고, 한 빠르기로만 돌면 무릎이 창턱에 5cm 들었다(값은 실험값)
 const ANAT_N = 72, ANAT_SLOW = 4 * Math.PI / 180, ANAT_FAST = 10 * Math.PI / 180;
+// 팔꿈치가 바라는 쪽(ccPose): 손 높이 − 어깨 높이가 ELB_LO 아래면 아래쪽으로 다, ELB_HI 위면 받은 동작 그대로 · 아래쪽 = 아래 + ELB_BACK(벽에서 멀어지는 쪽) + ELB_OUT(바깥)
+const ELB_LO = 0.20, ELB_HI = 0.45, ELB_BACK = 0.35, ELB_OUT = 0.35;
 function anatPole(st, key, root, goal, l1, l2, pole, q, sx, arm, inT) { const r = arr(root), g = arr(goal), qq = qa(q), ax = goal.clone().sub(root); if (ax.lengthSq() < 1e-8) return null; ax.normalize();
   const flat = v => { const p = v.clone().addScaledVector(ax, -v.dot(ax)); return p.lengthSq() < 1e-8 ? null : p.normalize(); }, pc = flat(pole); if (!pc) return null;
   const prev = st && st[key] ? flat(st[key]) : null, p0 = prev || pc, w = ax.clone().cross(p0), at = th => p0.clone().multiplyScalar(Math.cos(th)).addScaledVector(w, Math.sin(th)), wrap = th => Math.atan2(Math.sin(th), Math.cos(th));
@@ -398,6 +402,9 @@ export function ccPose(S, rig = S.rig) { const K = S.climb, A = K.act, P = A.P, 
   for (const e of [0, 1]) { const tg = A.ht[e]; if (!tg) continue; const s = e ? 'R' : 'L', Hb = B[`hand.${s}`], sh = worldPos(B[`upperArm.${s}`]), el = worldPos(B[`foreArm.${s}`]), wr = worldPos(Hb), hq = Hb.getWorldQuaternion(Q()); keepQ(e, hq);
     const goal = wr.clone().lerp(tg, wPin), dv = goal.clone().sub(sh); if (dv.length() > reach) goal.copy(sh).addScaledVector(dv, reach / dv.length());
     let pole = el.sub(sh).normalize(); if (pin) { const cp = clearPole(A.pS, 'a' + s, K.tick, sh, goal, DIM.upperArm, DIM.foreArm, pole, inT); if (cp) pole = cp; }
+    // 팔꿈치가 바라는 쪽(p3d-0.18.3): 손이 어깨 위 ELB_HI보다 낮으면 받은 동작의 팔꿈치 쪽(손을 머리 위로 건 매달림 — 옆·위) 대신 아래 + 조금 뒤 + 조금 바깥으로(락오프 · 누르기).
+    //   손이 어깨 높이인데 팔꿈치가 어깨보다 20 ~ 26cm 위였다(사용자 기록 p3d-0.18.2 — "손이 머리 뒤" · 닭 날개). 범위·지형 검사는 그대로 거친다. 값은 실험값. OLDCCELB = 전처럼
+    if (anat && !globalThis.OLDCCELB) { const dh = goal.y - sh.y, w = 1 - sm(clamp((dh - ELB_LO) / (ELB_HI - ELB_LO), 0, 1)); if (w > 0) { const out = A.n.clone().negate().cross(UP).multiplyScalar(e ? 1 : -1), pref = V(0, -1, 0).addScaledVector(A.n, ELB_BACK).addScaledVector(out, ELB_OUT).normalize(); pole = pole.clone().multiplyScalar(1 - w).addScaledVector(pref, w); if (pole.lengthSq() < 1e-6) pole.copy(pref); pole.normalize(); } }
     if (anat) { const ap = anatPole(aSt, 'a' + s, sh, goal, DIM.upperArm, DIM.foreArm, pole, B.chest.getWorldQuaternion(Q()), e ? -1 : 1, true, pin ? inT : null); if (ap) pole = ap; }
     limbTo(B, `upperArm.${s}`, `foreArm.${s}`, `hand.${s}`, sh, goal, DIM.upperArm, DIM.foreArm, pole); setWorldQuat(Hb, hq); }
   rig.root.updateMatrixWorld(true);
