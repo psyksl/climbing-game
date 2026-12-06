@@ -1255,7 +1255,7 @@ const topClipOn = S => optEffect(S.opt).topc && !!(S.acts && S.acts.clips) && fb
 //   팔꿈치는 받은 동작이 정해 이 고르기가 어림한 팔꿈치 원과 다르다. 꼭대기의 손은 0.17.7 그대로
 function actPalmDir(S, e, tp, n, box) { if (!optEffect(S.opt).palmp || !globalThis.PALMACTDIR || globalThis.OLDPALMACT || !S.climb.T) return null; const nn = n.clone().setY(0).normalize(), t = UP.clone().cross(nn).normalize(), c = palmChoose(S, { i: e, grip: tp.clone(), n: nn, edge: { box } }, nn, t, 1, tp.clone(), nn.clone().negate());
   note(S, 'palm', 'hand', e, '짚는 손가락 쪽(꼭대기)', { th: c.th, sg: c.sg, cost: c.cost }); return c.f; }
-const ACT_API = { gripEdges: (...a) => gripEdges(...a), note: (...a) => note(...a), releaseHand: (...a) => releaseHand(...a), liftFoot: (...a) => liftFoot(...a), exit: (...a) => exit(...a), palmDir: (...a) => actPalmDir(...a), resolveGrip: (...a) => resolveGrip(...a), anchorAt: (...a) => anchorAt(...a), downEnd: (...a) => downEnd(...a) };
+const ACT_API = { C: CL, gripEdges: (...a) => gripEdges(...a), note: (...a) => note(...a), releaseHand: (...a) => releaseHand(...a), liftFoot: (...a) => liftFoot(...a), exit: (...a) => exit(...a), palmDir: (...a) => actPalmDir(...a), resolveGrip: (...a) => resolveGrip(...a), anchorAt: (...a) => anchorAt(...a), downEnd: (...a) => downEnd(...a) };
 // 꼭대기에서 내려가 매달리기(옵션 topDown — clipact.js downStart): 바닥 문맥에서 웅크리기를 누른 채 선 상자의 모서리 쪽으로 움직이고(이동 방향과 모서리가 보는 쪽의 cos > 0.6) 발이 모서리에서 D_MIN~D_MAX 안이면 시작한다.
 //   시작하지 못하면 까닭을 한 번 적고(같은 까닭이면 다시 적지 않음) RETRY 걸음 뒤에 다시 본다. 키는 임시(웅크리기 C + 이동) — 기획 결정 대기
 // p3d-0.17.31(사용자 결정 2026-12-05 "방향키가 시점 기준으로 절벽 쪽에 도달했는데도 같은 키를 누르면 아래로 내려가도록 — 다른 게임들도 그렇게"):
@@ -1526,8 +1526,9 @@ export function command(S, c) {
   // p3d-0.17.35 입력 소유권: 화면의 메뉴·일시정지가 입력을 가져가면 모으던 점프를 뜨지 않고 거둔다(그 Space의 뗌이 뜀이 되지 않게 — GPT 0.17.34 검토). 이미 다리를 펴기 시작한 밀기(push)는 그대로 둔다. 잡은 손·디딘 발은 건드리지 않는다
   if (c.type === 'jumpCancel') { const b = S.body; if (b && b.pj) { b.pj = null; b.charging = false; b.events && b.events.push({ type: 'jumpCancel', t: b.t }); } if (K.pj) { K.pj = null; K.pjBack = null; note(S, 'cancel', null, 0, '뛰려던 앉기를 거둠(메뉴·일시정지)'); } return; } // 벽에서는 앉은 높이에 그대로 둔다(앉기 전 높이로 저절로 올리면 — pjBack — 두 손 + 두 발에서 한 발이 "다리가 닿는 범위를 벗어남"으로 떨어졌다). 올라가려면 W
   // p3d-0.18.0 동작 중심 등반(옵션 clipClimb): 손·발을 하나씩 보내는 명령은 쓰지 않는다(옮기기는 방향 키 — clipclimb.js)
-  // p3d-0.18.1 손발 고르기(옵션 ccPick): 누른 손·발은 동작 중심 등반이 받아 받은 동작으로 옮긴다(clipclimb.js ccCommand). 놓기(Q·E)는 아직 없음
+  // p3d-0.18.1 손발 고르기(옵션 ccPick): 누른 손·발은 동작 중심 등반이 받아 받은 동작으로 옮긴다(clipclimb.js ccCommand)
   if (ccOn(S) && (c.type === 'hand' || c.type === 'foot' || c.type === 'release')) { ccCommand(S, c); return; }
+  // p3d-0.18.5: 놓기(Q·E)도 동작 중심 등반이 받는다(손발 고르기에서 — ccCommand). 바닥·공중의 누름은 붙기·잡기(clipclimb.js clickTick)
   if (c.type === 'assistResume') { for (const F of K.feet) { F.userOff = false; F.offBox = null; } return; }
   if (c.type === 'release') { if (c.limb === 'hand') { K.hands[c.i].arm = null; K.hands[c.i].planWait = null; const had = K.hands.some(h => h.st === 'hold'); releaseHand(S, c.i, '놓음'); K.rjRelT = K.tick; if (had && K.on && !K.hands.some(h => h.st === 'hold')) relSnap(S); } else liftFoot(S, c.i, '뗌'); return; }
   if (c.type === 'hand') {

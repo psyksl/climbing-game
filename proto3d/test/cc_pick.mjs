@@ -36,7 +36,8 @@ const inputs = [], opt0 = { ...sim.opt }; // RECIN=파일: play_replay가 읽는
 const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { const cmd = inp.cmd && i === 0 ? inp.cmd : [], x = { mx: 0, mz: 0, cx: 0, cy: 0, ...inp, cmd }; inputs.push(x); sim.step(x); drain(); tick(); } };
 const settle = () => { let w = 0; while (mode() !== 'idle' && mode() !== 'ground' && w < 720) { run(1); w++; } run(6); };
 // 붙기
-let t = 0; while (!K.on && t < 360) { run(1, { mz: -1 }); t++; } run(Math.round(120 * 1.6)); settle();
+// p3d-0.18.5: 땅에서 걸어 붙기는 손발 고르기에서 빠졌다 — 이 시험의 출발은 옛 걸어 붙기 그대로(0.18.4와 같은 상태에서 잼)
+const WE0 = globalThis.OLDCCWENTER; globalThis.OLDCCWENTER = 1; let t = 0; while (!K.on && t < 360) { run(1, { mz: -1 }); t++; } globalThis.OLDCCWENTER = WE0; run(Math.round(120 * 1.6)); settle();
 console.log(`붙기: ${K.on ? (t / 120).toFixed(2) + '초' : '못 붙음'} · ${mode()}`);
 if (!K.act || K.act.kind !== 'cc') process.exit(1);
 const A = () => K.act, n = () => A().n, right = () => n().clone().negate().cross(V(0, 1, 0));

@@ -15,7 +15,8 @@ function fresh() { const world = makeAlleyWorld({ map: MAP, coll: COLL }, { grip
   Object.assign(sim.opt, { clipClimb: true, ccPick: true, topUta: true, topClip: true, posture: 'fb' }); sim.reset({ pos: [-1.85, 0, 0.75], yaw: Math.PI }); const K = sim.climb, evs = [];
   const mode = () => (K.act ? (K.act.kind === 'cc' ? K.act.mode : K.act.kind) : K.on ? 'wall' : 'ground');
   const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { sim.step({ mx: 0, mz: 0, cx: 0, cy: 0, ...inp, cmd: i === 0 && inp.cmd ? inp.cmd : [] }); for (const e of K.events) if (e.type === 'cc') evs.push(e.why); } };
-  let t = 0; while (!K.on && t < 360) { run(1, { mz: -1 }); t++; } run(240); let w = 0; while (mode() !== 'idle' && w < 720) { run(1); w++; }
+  // p3d-0.18.5: 땅에서 걸어 붙기는 손발 고르기에서 빠졌다 — 이 시험의 출발은 옛 걸어 붙기 그대로(0.18.4와 같은 상태에서 잼)
+  const WE0 = globalThis.OLDCCWENTER; globalThis.OLDCCWENTER = 1; let t = 0; while (!K.on && t < 360) { run(1, { mz: -1 }); t++; } globalThis.OLDCCWENTER = WE0; run(240); let w = 0; while (mode() !== 'idle' && w < 720) { run(1); w++; }
   const send = (i, p) => { const m0 = evs.length; run(1, { cmd: [{ type: 'hand', i, p: p.toArray() }] }); let w2 = 0; while (mode() !== 'idle' && w2 < 720) { run(1); w2++; } run(20); return evs.slice(m0).join(' / '); };
   return { sim, K, world, mode, send }; }
 const f0 = fresh(); if (!f0.K.act || f0.K.act.kind !== 'cc') { console.log('붙지 못함'); process.exit(1); }

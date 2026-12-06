@@ -18,7 +18,8 @@ const mode = () => (K.act ? (K.act.kind === 'cc' ? K.act.mode : K.act.kind) : K.
 let pb = null, ph = null, jb = { d: 0, at: '' }, jh = { d: 0, at: '' }, nb = 0; const evs = [];
 const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { sim.step({ mx: 0, mz: 0, cx: 0, cy: 0, ...inp, cmd: i === 0 && inp.cmd ? inp.cmd : [] }); for (const e of K.events) if (e.type === 'cc') evs.push(`${(e.k / 120).toFixed(2)} ${e.why}`);
   const b = sim.body.pos.clone(), h = wp('hips'); if (K.act && K.act.kind === 'cc' && pb) { const d1 = b.distanceTo(pb), d2 = h.distanceTo(ph); if (d1 > 0.05) nb++; if (d1 > jb.d) jb = { d: d1, at: `${(sim.tick / 120).toFixed(2)} ${mode()}` }; if (d2 > jh.d) jh = { d: d2, at: `${(sim.tick / 120).toFixed(2)} ${mode()}` }; } pb = b; ph = h; } };
-let t = 0; while (!K.on && t < 360) { run(1, { mz: -1 }); t++; } run(240); let w = 0; while (mode() !== 'idle' && w < 720) { run(1); w++; }
+// p3d-0.18.5: 땅에서 걸어 붙기는 손발 고르기에서 빠졌다 — 이 시험의 출발은 옛 걸어 붙기 그대로(0.18.4와 같은 상태에서 잼)
+const WE0 = globalThis.OLDCCWENTER; globalThis.OLDCCWENTER = 1; let t = 0; while (!K.on && t < 360) { run(1, { mz: -1 }); t++; } globalThis.OLDCCWENTER = WE0; run(240); let w = 0; while (mode() !== 'idle' && w < 720) { run(1); w++; }
 if (!K.act || K.act.kind !== 'cc') { console.log('붙지 못함'); process.exit(1); }
 const n = () => K.act.n, right = () => n().clone().negate().cross(V(0, 1, 0));
 const pts = () => { const out = []; for (const e of gripEdges(world)) { if (e.n.dot(n()) < 0.7) continue; const ab = e.b.clone().sub(e.a), L = ab.length(); for (let s = 0.04; s < L - 0.03; s += 0.06) out.push(e.a.clone().addScaledVector(ab, s / L)); } return out; };
