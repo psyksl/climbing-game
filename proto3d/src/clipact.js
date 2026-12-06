@@ -157,10 +157,11 @@ function actSupport(S, A) { if ((A.footN || 0) > 0) return (A.footN >= 2 ? '윗�
 function palmGoal(A, e, f) { const F = A.P.F, i = clamp(Math.floor(f), 0, F.length - 1), j = Math.min(i + 1, F.length - 1), p = F[i].palm[e].clone().lerp(F[j].palm[e], clamp(f - i, 0, 1)).sub(F[0].palm[e]); return rotY(p, A.yaw).add(A.grip[e]); }
 // 걸음마다(stepClimb의 처음): 시각을 옮기고, 몸의 자리(b.pos)와 그리기가 읽을 값(A.O · A.hw · A.w)을 정한다. 접촉의 상태도 여기서만 바꾼다
 // p3d-0.18.4 올라선 발 내려놓기(사용자 플레이 0.18.3 — "올라가고 나서 어디에 살짝 떠 있다가 한 칸 내려온 다음 움직여져"): 받은 동작(UTA Climb_End_toCliffTop)의 끝 장면은 손을 모서리에 맞추면
-//   두 발목이 윗면 위 27.7cm(선 자세 10.6cm)에 떠 있었다 → 윗면의 발 판정(발볼이 윗면 −6 ~ +8cm)이 안 걸려 '유효 지지'가 없음 → W를 먼저 뗐으면 멈춤도 조작권도 오지 않아 S·A가 먹히지 않음(2.1초 · 183초 장면은 400초) → W로 끝나면 바닥 조작이 17cm를 0.5초에 내림.
+//   두 발목이 윗면 위 27.7cm(선 자세 10.6cm)에 떠 있었다 → 윗면의 발 판정(발볼이 윗면 −6 ~ +8cm)이 안 걸려 '유효 지지'가 없음 → W를 먼저 뗐으면 멈춤도 조작권도 오지 않아 S·A가 먹히지 않음(151초 장면 2.1초 — 183 ~ 585초의 멈춤은 사용자가 아무 키도 누르지 않은 400초였다) → W로 끝나면 바닥 조작이 17cm를 0.5초에 내림.
 //   그래서 끝 장면의 두 발목이 선 높이(LAND_ANK)보다 LAND_MIN 넘게 떠 있으면, 두 발볼이 윗면 안쪽(LAND_IN)에 처음 들어온 장면부터 LAND_T초에 걸쳐 동작 전체를 그만큼 내린다(그 전은 그대로 — 모서리를 넘는 발끝이 걸리지 않게).
+//   선 자세로 끝나는 동작(TOP_UTA)에만 건다 — Mixamo 동작(Climbing (10))은 웅크린 끝 자세라 발목이 8cm 높은 것이 맞고 일어서기를 잇는다(걸면 8cm를 내렸다 — 잰 것)
 //   값: LAND_ANK = 바닥에 선 몸의 그려진 발목 높이(사용자 기록 다시 틀기 155초에서 잰 것) · 나머지는 실험값. OLDACTLAND = 전처럼
-function landPlan(S, A, P) { if (globalThis.OLDACTLAND) return null; const fps = P.c.fps, nF = Math.floor(P.dur * fps + 1e-6), face = A.mid.dot(A.n);
+function landPlan(S, A, P) { if (globalThis.OLDACTLAND || !ACT.TOP_UTA.hang.includes(A.name)) return null; const fps = P.c.fps, nF = Math.floor(P.dur * fps + 1e-6), face = A.mid.dot(A.n);
   const at = j => sample(scratch, S.acts, P.c, j / fps, A.O0.clone().addScaledVector(A.n, lerpArr(A.out, j)), A.yaw); let f0 = -1;
   for (let j = 0; j <= nF && f0 < 0; j++) { const s = at(j); if ([0, 1].every(i => face - s.ball[i].dot(A.n) > ACT.LAND_IN && s.ball[i].y > A.lipY - 0.06)) f0 = j; }
   const e = at(nF), dy = A.lipY + ACT.LAND_ANK - (e.ank[0].y + e.ank[1].y) / 2; if (dy > -ACT.LAND_MIN) return null; const nf = Math.max(1, ACT.LAND_T * fps);
