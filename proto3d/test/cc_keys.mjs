@@ -14,11 +14,11 @@ const ACTS = JSON.parse(fs.readFileSync(ACTSF, 'utf8')), CLF = [path.join(HERE, 
 let world = makeAlleyWorld({ map: rd('alley-map.json'), coll: rd('alley-collision.json') }, { gripAll: true }), rig = buildCharacter(); let sim = makeSim(rig, world, CLIPS, ACTS);
 const OPT = { clipClimb: true, ccPick: true, topUta: true, topClip: true, posture: 'fb', powerJump: E.PJ !== '0', relJump: E.RJ !== '0', bodyKeys: true };
 let K = sim.climb; const V = (x, y, z) => new THREE.Vector3(x, y, z), f2 = v => v.toFixed(2), B = rig.bones, wp = n => B[n].getWorldPosition(V(0, 0, 0));
-const mode = () => (K.act ? (K.act.kind === 'cc' ? K.act.mode : K.act.kind) : K.on ? 'wall' : sim.body.onGround ? 'ground' : 'air');
+const mode = () => (K.act ? (K.act.kind === 'cc' ? (K.act.hop ? 'hop' : K.act.mode) : K.act.kind) : K.on ? 'wall' : sim.body.onGround ? 'ground' : 'air');
 const seen = []; const drain = () => { for (const e of K.events) if (/^(cc|mantle|exit|takeoff|walkoff|note)$/.test(e.type) || e.why) seen.push(`${(sim.tick / 120).toFixed(2)} [${e.type}] ${e.why || ''}`); };
 let vMax = {}, gripOff = 0, vPrev = null; const VB = ['hips', 'hand.L', 'hand.R'];
 const tick = () => { const cur = VB.map(n => wp(n)); if (vPrev && (K.on || K.act)) VB.forEach((n, i) => { const v = cur[i].distanceTo(vPrev[i]) * 120; if (!vMax[n] || v > vMax[n].v) vMax[n] = { v, at: `${mode()}·${(sim.tick / 120).toFixed(2)}` }; }); vPrev = cur;
-  const A = K.act; if (E.HTR) { const [a, b2] = E.HTR.split(',').map(Number), t = sim.tick / 120; if (t >= a && t <= b2) console.log(`    t ${t.toFixed(3)} ${mode()} 골반 ${cur[0].toArray().map(f2).join(',')} · sit ${A && A.sit != null ? A.sit.toFixed(3) : '-'} · pj ${A && A.pj ? A.pj.t.toFixed(2) : '-'} · Ob ${A && A.Ob ? A.Ob.toArray().map(f2).join(',') : '-'}`); }
+  const A = K.act; if (E.HTR) { const [a, b2] = E.HTR.split(',').map(Number), t = sim.tick / 120; if (t >= a && t <= b2) console.log(`    t ${t.toFixed(3)} ${mode()} 골반 ${cur[0].toArray().map(f2).join(',')} · sit ${A && A.sit != null ? A.sit.toFixed(3) : '-'} · pj ${A && A.pj ? A.pj.t.toFixed(2) : '-'} · Ob ${A && A.Ob ? A.Ob.toArray().map(f2).join(',') : '-'} · O ${A && A.O ? A.O.toArray().map(f2).join(',') : '-'} · f ${A && A.f != null ? A.f.toFixed(1) : '-'} · w ${A && A.w != null ? A.w.toFixed(2) : '-'} · hop ${A && A.hop ? A.hop.off.toArray().map(f2).join(',') : '-'} · O0 ${A && A.plan && A.plan.O0 ? A.plan.O0.toArray().map(f2).join(',') : '-'} · bu ${A && A.bu ? JSON.stringify(A.bu) : '-'}`); }
   if (A && A.kind === 'cc' && A.mode === 'idle' && !(A.cat && A.t < 0.15)) for (const e of [0, 1]) if (A.hw && A.hw[e]) { const d = cur[1 + e].distanceTo(A.hw[e]); if (d > gripOff) gripOff = d; } };
 const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { const cmd = inp.cmd && i === 0 ? inp.cmd : [], x = { mx: 0, mz: 0, cx: 0, cy: 0, ...inp, cmd }; sim.step(x); drain(); tick(); } };
 const settle = (max = 720) => { let w = 0; while (!['idle', 'ground', 'air'].includes(mode()) && w < max) { run(1); w++; } run(6); };
@@ -53,6 +53,10 @@ if (on('click')) {
   if (g) { const hw = ccInfo(K).hw[0]; ok('② 잡은 왼손 = 누른 자리 25cm 안', hw && V(...hw).distanceTo(g.c.p) < 0.25, hw ? `${(V(...hw).distanceTo(g.c.p) * 100).toFixed(1)}cm` : ''); ok('② 붙는 동안 골반·손 빠르기 < 7m/s(걸어 붙기(옛)도 붙는 동작의 왼손 6.0)', Object.values(vMax).every(o => o.v < 7), vtxt()); }
   // 못 닿는 높이
   reset(); walkTo(0.6); run(60); const H = edgePts(3.4, 5.0); if (H.length) { const n0 = seen.length; run(1, { cmd: [{ type: 'hand', i: 0, p: H[0].p.toArray(), hold: true }] }); run(120); ok('② 높은 모서리 클릭 → 붙지 않고 까닭', !K.on && /붙지 못함|높아요|닿/.test(tail(n0)), `${H[0].p.y.toFixed(2)}m · ${tail(n0).slice(0, 160)}`); }
+  // p3d-0.18.7: 뛰어야 닿는 높이(2.3~3.0m) — 알아서 뛰어 붙지 않고 "Space로 뛰면서 누르세요"(OLDCCGJUMP = 전처럼 뛰어 붙음)
+  { let tried = 0, res = null; for (const c of edgePts(2.3, 3.0).slice(0, 6)) { reset(); walkTo(0.6); run(60); const n0 = seen.length; run(1, { cmd: [{ type: 'hand', i: 0, p: c.p.toArray(), hold: true }] }); run(120); settle(); tried++; const t = tail(n0);
+      if (globalThis.OLDCCGJUMP ? K.on : /Space로/.test(t)) { res = `${c.p.toArray().map(f2).join(',')} · ${mode()} · ${t.slice(0, 160)}`; break; } if (E.VERB) console.log('   뛰어야 닿는 높이', c.p.y.toFixed(2), mode(), t.slice(0, 120)); }
+    ok(`② 뛰어야 닿는 모서리 클릭 → ${globalThis.OLDCCGJUMP ? '알아서 뛰어 붙음(옛)' : '붙지 않고 "Space로 뛰면서 누르세요"'}`, !!res && (globalThis.OLDCCGJUMP || !K.on), res || `후보 ${tried}개 모두 다름`); }
   // 멀리서 클릭
   reset(); { const C2 = edgePts(1.2, 2.2); if (C2.length) { const n0 = seen.length; { const d = V(sim.body.pos.x - C2[0].p.x, 0, sim.body.pos.z - C2[0].p.z).normalize(); sim.body.pos.addScaledVector(d, 0.8); } run(2); run(1, { cmd: [{ type: 'hand', i: 1, p: C2[0].p.toArray(), hold: true }] }); run(120); ok('② 멀리서 클릭 → 붙지 않고 까닭', !K.on, tail(n0).slice(0, 160)); } }
   // X+클릭 = 발: 벽면의 무릎 높이
@@ -75,8 +79,11 @@ if (on('jump')) {
     const y0 = wp('hips').y, n0 = seen.length; let minY = y0; for (let i = 0; i < 60; i++) { run(1, { jump: true }); minY = Math.min(minY, wp('hips').y); }
     ok('④ Space 누른 채 0.5초 = 벽에 남아 앉음(가동 범위만큼 — 기록)', !!K.act, `골반 ${f2(y0)} → ${f2(minY)} · 앉은 깊이 ${K.act ? ((K.act.sit || 0) * 100).toFixed(1) : '-'}cm`);
     let maxY = wp('hips').y; run(1, { jump: false }); const left = !K.on; for (let i = 0; i < 60; i++) { run(1); maxY = Math.max(maxY, wp('hips').y); }
-    ok('④ 떼면 뜸', left && maxY > y0 + 0.1, `골반 최고 ${f2(maxY)}(시작 ${f2(y0)}) · ${tail(n0).slice(0, 160)}`);
-    settle(); run(120); ok('④ 뜬 뒤 땅에 내림(잡지 않음)', !K.on, mode());
+    if (E.OLDCCHOP) { ok('④ 떼면 뜸', left && maxY > y0 + 0.1, `골반 최고 ${f2(maxY)}(시작 ${f2(y0)}) · ${tail(n0).slice(0, 160)}`);
+      settle(); run(120); ok('④ 뜬 뒤 땅에 내림(잡지 않음)', !K.on, mode()); }
+    else { // p3d-0.18.7: 옛 물리 방식 — 손을 쥔 채 오르고, 약하게 뛰면 벽에 남는다
+      ok('④ 떼면 손을 쥔 채 몸이 오름', !left && maxY > y0 + 0.1, `골반 최고 ${f2(maxY)}(시작 ${f2(y0)}) · ${tail(n0).slice(0, 200)}`);
+      settle(); run(120); const c = ccInfo(K); ok('④ 약하게 뛰면 벽에 남음(두 손 · 시작 자리)', !!(c && c.hw[0] && c.hw[1]) && /벽에 남음/.test(tail(n0)) && Math.abs(wp('hips').y - y0) < 0.05, `${mode()} · 골반 ${f2(wp('hips').y)}(시작 ${f2(y0)})`); }
     // 뜬 뒤 잡기: 낮은 잡을 곳(1.3~1.7m) 앞에 서서 눌러 붙고 → 파워 점프 → 위 0.2~0.5m(옆 0.35m 안)의 잡을 곳을 누름
     const saved = [world, sim]; if (E.JWALL !== 'alley') { const { makeGymData } = await imp('world.js'); world = makeGymData(JSON.parse(fs.readFileSync(E.JWALL || path.join(HERE, '../docs/벽_설계_p3d-0.17.1_GPT_수직수정.json'), 'utf8'))); sim = makeSim(rig, world, CLIPS, ACTS); console.log('   벽에서 뛰어 잡기: 벽 = ' + (E.JWALL || 'GPT 수직 수정벽')); }
     const lowS = spots(+(E.JLO || 1.45), +(E.JHI || 2.0)); let wdone = 0, wtry = 0, wwhy = [];
@@ -84,10 +91,24 @@ if (on('jump')) {
       if (!up.length) continue; if (!sim.body.onGround) continue; wtry++; if (E.WALKIN) { globalThis.OLDCCWENTER = 1; for (let i = 0; i < 240 && !K.on; i++) run(1, { mz: -1 }); globalThis.OLDCCWENTER = 0; } else run(1, { cmd: [{ type: 'hand', i: 0, p: sp.p.toArray(), hold: true }] }); run(24); settle(); if (!(K.act && K.act.kind === 'cc' && K.act.mode === 'idle')) { wwhy.push('붙지 못함 ' + tail(0).slice(-50)); continue; }
       const top = Math.max(...ccInfo(K).hw.filter(Boolean).map(a => a[1])), tg = up.filter(c => c.p.y > top + 0.12).sort((a, c) => a.p.y - c.p.y)[0]; if (!tg) { wwhy.push('위 홀드가 손보다 낮음'); continue; }
       const n1 = seen.length; vMax = {}; for (let i = 0; i < Math.round(120 * +(E.JHOLD || 1.1)); i++) run(1, { jump: true }); run(1, { jump: false }); let caught = false, shMin = 9;
-      for (let i = 0; i < 100 && !caught; i++) { if (!K.act) shMin = Math.min(shMin, wp('upperArm.R').distanceTo(tg.p)); run(1, i === 6 ? { cmd: [{ type: 'hand', i: 1, p: tg.p.toArray(), hold: true }] } : {}); caught = !!(K.act && K.act.kind === 'cc'); }
-      settle(); wdone++; ok(`④ 벽에서 뛰고 클릭한 모서리 잡기 → 다시 동작 중심 등반 #${wdone}`, !!(K.act && K.act.kind === 'cc') && /공중/.test(tail(n1)), `목표 손 위 ${f2(tg.p.y - top)}m · 오른 어깨–목표 최소 ${f2(shMin)} · ${info()} · ${tail(n1).slice(0, 200)}`);
+      for (let i = 0; i < 100 && !caught; i++) { if (!K.act) shMin = Math.min(shMin, wp('upperArm.R').distanceTo(tg.p)); run(1, i === 6 ? { cmd: [{ type: 'hand', i: 1, p: tg.p.toArray(), hold: true }] } : {}); caught = !!(K.act && K.act.kind === 'cc' && !K.act.hop && i > 6); }
+      settle(); wdone++; ok(`④ 벽에서 뛰고 클릭한 모서리 잡기 → 다시 동작 중심 등반 #${wdone}`, !!(K.act && K.act.kind === 'cc' && K.act.hw && K.act.hw[1]) && /공중|뛰어\)/.test(tail(n1)), `목표 손 위 ${f2(tg.p.y - top)}m · 오른 어깨–목표 최소 ${f2(shMin)} · ${info()} · ${tail(n1).slice(0, 700)}`);
       ok(`④ 뛰어 잡는 동안 손·골반 빠르기 < 6m/s #${wdone}`, Object.values(vMax).every(o => o.v < 6), vtxt()); }
-    if (!wdone) ok('④ 벽에서 뛰어 잡기 — 맞는 자리 없음 · 시도 ' + wtry, false, wwhy.slice(0, 3).join(' / ')); [world, sim] = saved; K = sim.climb; }
+    if (!wdone) ok('④ 벽에서 뛰어 잡기 — 맞는 자리 없음 · 시도 ' + wtry, false, wwhy.slice(0, 3).join(' / '));
+    // p3d-0.18.7: 쉬는 동안 닿지 않는 홀드를 누르면 예약 → 2초 안에 Space로 뛰면 그 손이 잡으러 감 · 누르지 않고 세게 뛰면 두 손을 놓고 날아감
+    if (!E.OLDCCHOP) { let rdone = 0, fdone = 0;
+      for (const sp of lowS) { if (rdone && fdone) break; const r = sp.n.clone().negate().cross(V(0, 1, 0)); const up = (standAt(sp), edgePts(0, 9)).filter(c => c.n.dot(sp.n) > 0.7 && c.p.y > sp.p.y + 0.25 && c.p.y < sp.p.y + 0.6 && Math.abs(c.p.clone().sub(sp.p).dot(r)) < 0.35 && Math.abs(c.p.clone().sub(sp.p).dot(sp.n)) < 0.2);
+        if (!up.length || !sim.body.onGround) continue; run(1, { cmd: [{ type: 'hand', i: 0, p: sp.p.toArray(), hold: true }] }); run(24); settle(); if (!(K.act && K.act.kind === 'cc' && K.act.mode === 'idle')) continue; run(60);
+        const top = Math.max(...ccInfo(K).hw.filter(Boolean).map(a => a[1]));
+        if (!rdone) { const tg = up.filter(c => c.p.y > top + 0.25).sort((a, c) => a.p.y - c.p.y)[0]; if (!tg) continue; const n1 = seen.length; run(1, { cmd: [{ type: 'hand', i: 1, p: tg.p.toArray(), hold: true }] }); run(12); const resv = !!K.act.resv;
+          if (!resv) { const c0 = ccInfo(K); if (c0 && c0.hw[1] && Math.abs(c0.hw[1][1] - tg.p.y) < 0.05) continue; }
+          for (let i = 0; i < Math.round(120 * +(E.JHOLD || 1.1)); i++) run(1, { jump: true }); run(1, { jump: false }); let caught = false; for (let i = 0; i < 100 && !caught; i++) { run(1); caught = !!(K.act && K.act.kind === 'cc' && !K.act.hop && i > 4); } settle(); rdone++;
+          const c = ccInfo(K); ok('④ 닿지 않는 홀드 예약 → Space로 뛰면 잡음', resv && !!(c && c.hw[1]) && /뛰어\)/.test(tail(n1)), `목표 손 위 ${f2(tg.p.y - top)}m · 예약 ${resv} · ${info()} · ${tail(n1).slice(0, 400)}`); continue; }
+        if (!fdone) { const n1 = seen.length; for (let i = 0; i < Math.round(120 * 1.1); i++) run(1, { jump: true }); run(1, { jump: false }); let maxY = -9; for (let i = 0; i < 90; i++) { run(1); maxY = Math.max(maxY, wp('hips').y); } settle(); run(120); fdone++;
+          const c = ccInfo(K), held = !!(c && c.hw[0] && c.hw[1]), flew = !K.on && /뛰어오르며 놓음/.test(tail(n1));
+          ok(`④ 누르지 않고 세게 뛰기(게이지 100%) → ${held ? '어깨가 손 위로 못 가 두 손을 쥔 채 벽에 남음' : flew ? '두 손을 놓고 날아감 → 땅' : '?'}`, held || flew, `${mode()} · 골반 최고 ${f2(maxY)} · ${tail(n1).slice(0, 300)}`); } }
+      if (!rdone) ok('④ 예약 — 맞는 자리 없음', false, ''); if (!fdone) ok('④ 세게 뛰기 — 맞는 자리 없음', false, ''); }
+    [world, sim] = saved; K = sim.climb; }
 }
 if (on('jump')) { const SP = spots(2.0, 2.35); let done = 0, tried = 0, why = [];
   for (const sp of SP) { if (done >= 2 || tried >= 8) break; standAt(sp); if (Math.abs(sim.body.pos.y) > 0.05 || !sim.body.onGround) continue; tried++; const tgt = sp, n0 = seen.length; run(48, { jump: true }); run(1, { jump: false }); let caught = false, maxY = 0, up = -1;
