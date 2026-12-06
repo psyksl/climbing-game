@@ -215,7 +215,7 @@ function tryExit(S, api, A) { const ff = A.fb.filter(Boolean); if (!ff.length) r
 //   LEAN_IN = 손발이 닿게 하려고 몸을 쉬는 자리보다 벽 쪽으로 붙이는 한계(낮게 잡은 손 위로 몸을 올릴 때 — 쉬는 동작의 어깨는 손목보다 벽에서 20~30cm 뒤라 몸을 올리면 낮은 손이 먼저 닿지 않았다)
 //   LEAN_V = WASD로 옮기는 동안 벽 쪽으로 붙이는 양이 바뀌는 빠르기(m/s — 한 걸음에 15cm 바뀌어 골반이 6m/s로 튀었다)
 //   CHEST_UP = 가슴이 가장 높은 손보다 이만큼 위로는 안 감 · FOOT_HIP = 발이 골반보다 높아지지 않게(골반 − 발볼 최소) · TOP_T = 위로 더 못 가는데 W를 누르고 있으면 꼭대기 올라서기를 보는 시간 · CMD_T = 옮기는 중에 누른 것을 기다려 주는 시간 · SEG_T/SEG_V = 옮기는 구간의 최소 시간(초) · 손발 평균 빠르기 한계 · SEG_VPEAK = 가장 빠른 토막의 한계(m/s)
-export const PK = { V_BODY: 0.45, MOVE_MAX: 0.20, SHAPE: 0.5, R_HAND: 0.15, R_FOOT: 0.20, CHEST_UP: 0.12, FOOT_HIP: 0.05, TOP_T: 0.25, SEG_T: 0.3, SEG_V: 1.5, SEG_VPEAK: 2.5, CMD_T: 0.8, SEP_PICK: 0.10, REACH: 0.995, LEAN_IN: 0.15, LEAN_V: 0.4, JX_TOL: 3 * Math.PI / 180, JX_N: 16, JX_STEP: 0.03, JX_IT: 8 };
+export const PK = { V_BODY: 0.45, MOVE_MAX: 0.20, SHAPE: 0.5, R_HAND: 0.15, R_FOOT: 0.20, CHEST_UP: 0.12, FOOT_HIP: 0.05, TOP_T: 0.25, SEG_T: 0.3, SEG_V: 1.5, SEG_VPEAK: 2.5, CMD_T: 0.8, SEP_PICK: 0.10, MATCH_D: 0.09, MATCH_SEP: 0.06, REACH: 0.995, LEAN_IN: 0.15, LEAN_V: 0.4, JX_TOL: 3 * Math.PI / 180, JX_N: 16, JX_STEP: 0.03, JX_IT: 8 };
 export const ccPickOn = S => ccOn(S) && !!S.opt.ccPick;
 const LIMB = ['왼손', '오른손', '왼발', '오른발'];
 const MOVES = [...new Set(Object.values(MV).flat())].flatMap(m => [clipName(m, false), clipName(m, true)]);
@@ -281,10 +281,20 @@ function pickIdle(S, api, A, tb) { const R = idleRef(S); let Op = A.Ob; if (!Op)
 // 발이 디딜 자리(누른 자리에서 벽 쪽으로 가장 가까운 면) + 그 상자
 function footAt(S, p, n, floorY) { const W = S.worldAll || S.world, q = p.clone(); q.y = Math.max(q.y, floorY + 0.05); const h = rayBoxes(W, q.clone().addScaledVector(n, 0.45), n.clone().negate(), 0.45 + CC.WALL_D);
   if (!h || h.n.dot(n) < 0.5) return null; return { p: q.addScaledVector(n, 0.45 - h.t + CC.FOOT_OFF), box: h.box }; }
+// 같은 홀드 맞잡기(p3d-0.18.4 — 사용자 플레이 0.18.3: 아치 받침(폭 21.6cm)에 오른손을 둔 채 왼손을 누르면 두 손목 자리가 10cm 안이라 58번 "다른 손과 너무 붙음"이었다):
+//   다른 손이 잡은 모서리와 같은 모서리를 눌러 두 손목이 SEP_PICK 안이 되면(누른 자리가 떨어져 있으면 전처럼 누른 자리) 그 손 옆에 MATCH_D 떨어뜨려 나란히 둔다 — 왼손은 왼쪽 · 오른손은 오른쪽(벽을 보고). 그쪽에 자리가 없으면 누른 쪽 · 둘 다 없으면 "두 손이 들어갈 자리가 없음".
+//   MATCH_D = 두 손 잡는 자리의 사이(손바닥 폭쯤 · 실험값) · MATCH_SEP = 그때 두 손목의 최소 사이. OLDCCMATCH = 전처럼(10cm 안이면 거부)
+const sameEdge = (a, b) => !!(a && b && (a === b || (a.box === b.box && a.a.distanceTo(b.a) < 1e-4 && a.b.distanceTo(b.b) < 1e-4)));
+const matchOn = (A, g, e) => !globalThis.OLDCCMATCH && A.g[1 - e] && sameEdge(g.edge, A.g[1 - e].edge);
+function matchGrip(S, api, A, g, e, T) { const E = g.edge, ab = E.b.clone().sub(E.a), len = ab.length(), u = ab.clone().divideScalar(len), o = A.g[1 - e].p, to0 = o.clone().sub(E.a).dot(u), mg = Math.min(0.06, len / 2);
+  const r = A.n.clone().negate().cross(UP), want = (e ? 1 : -1) * Math.sign(u.dot(r) || 1), tc = T.clone().sub(E.a).dot(u) >= to0 ? 1 : -1;
+  for (const sd of want === tc ? [want] : [want, tc]) { const t = to0 + sd * PK.MATCH_D; if (t < mg - 1e-6 || t > len - mg + 1e-6) continue; const p = E.a.clone().addScaledVector(u, t), g2 = { ...g, p }; return { to: api.anchorAt(S, e, g2), g: g2 }; }
+  return { why: '두 손이 들어갈 자리가 없음' }; }
 // 고른 손발 하나를 옮기는 계획. 돌려주는 값 { seg, P, ... } 또는 { why }
 function pickPlan(S, api, A, k, T) { const n = A.n, hw1 = A.hw.map(p => p.clone()), g1 = A.g.slice(), fb1 = A.fb.map(p => p && p.clone()), e = k % 2; let to;
   if (k < 2) { const g = gripNear(S, api, T, n, PK.R_HAND); if (!g) return { why: '잡을 곳 없음' }; to = api.anchorAt(S, e, g);
-    if (to.distanceTo(A.hw[e]) < 0.03) return { why: '이미 잡고 있음' }; if (to.distanceTo(A.hw[1 - e]) < PK.SEP_PICK) return { why: '다른 손과 너무 붙음' }; hw1[e] = to; g1[e] = g; }
+    const m = matchOn(A, g, e) && to.distanceTo(A.hw[1 - e]) < PK.SEP_PICK ? matchGrip(S, api, A, g, e, T) : null; if (m && m.why) return m; let sep = PK.SEP_PICK; if (m) { to = m.to; g1[e] = m.g; sep = PK.MATCH_SEP; } else g1[e] = g;
+    if (to.distanceTo(A.hw[e]) < 0.03) return { why: '이미 잡고 있음' }; if (to.distanceTo(A.hw[1 - e]) < sep) return { why: '다른 손과 너무 붙음' }; hw1[e] = to; }
   else { const f = footAt(S, T, n, A.floorY); if (!f) return { why: '디딜 곳 없음' }; to = f.p;
     // 발볼 공이 지형에 들면(튀어나온 판 바로 밑 · 턱 윗면에 걸침) 6cm 안에서 가까운 쪽부터 위·아래로 틈을 찾는다 — 그 자리에 두면 끝 걸음에 빼던 발이 10cm 튀었다. OLDCCFOOTGAP = 전처럼
     if (!globalThis.OLDCCFOOTGAP && solid(S.worldAll || S.world, to, CC.CLEAR_RF)) { let ok = false; for (let i = 1; i <= 12 && !ok; i++) { const dy = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.01, f2 = footAt(S, T.clone().setY(to.y + dy), n, A.floorY); if (f2 && !solid(S.worldAll || S.world, f2.p, CC.CLEAR_RF)) { to = f2.p; ok = true; } } if (!ok) return { why: '발 넣을 틈이 없음' }; }

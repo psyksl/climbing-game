@@ -17,7 +17,7 @@ import { groundAt } from './world.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0), DOWN = V(0, -1, 0), ZERO = V();
 const sm = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); }, PALM = V(0, -0.08, 0);
-export const ACT = { TB: 0.30, RATE: 1.0, BACK: 1.5, HOLD_T: 0.15, HOLD_FV: 0.4, HOLD_IN: 0.05, OUT_MAX: 0.32, ATT_D: 0.14, ATT_FADE: 6, PRESS_H: 0.26, PRESS_V: 1.4, PALM_T: 0.022, PALM_IN: 0.07, HAND_L: 0.17, TENT_MAX: 0.14, WRIST: 90 * Math.PI / 180, TILT_MAX: 30 * Math.PI / 180, TILT_V: 4.0, PLANT_W: 0.5, REL_HW: 0.5, AP_W0: 0.1, AP_T: 0.12, HOVER: 0.03, PL_T_AIR: 0.14, HAND_LM: 0.19, SOON_T: 0.45, REPLANT_D: 0.20, LIFT: 0.07, LIFT_MAX: 0.19, AIR_PITCH: 80 * Math.PI / 180, PL_T: 0.14, TILT_SOFT: 20 * Math.PI / 180, SHIFT_MAX: 0.12, SHIFT_V: 0.9, TOE_MAX: 25 * Math.PI / 180, TOE_T: 0.025, LOW_H: 1.80, R_HIP: 0.11, R_CHEST: 0.12, R_HEAD: 0.115, R_ANK: 0.05, R_TOE: 0.03, R_KNEE: 0.055,
+export const ACT = { LAND_ANK: 0.106, LAND_MIN: 0.03, LAND_IN: 0.08, LAND_T: 0.15, LAND_MAX: 0.25, TB: 0.30, RATE: 1.0, BACK: 1.5, HOLD_T: 0.15, HOLD_FV: 0.4, HOLD_IN: 0.05, OUT_MAX: 0.32, ATT_D: 0.14, ATT_FADE: 6, PRESS_H: 0.26, PRESS_V: 1.4, PALM_T: 0.022, PALM_IN: 0.07, HAND_L: 0.17, TENT_MAX: 0.14, WRIST: 90 * Math.PI / 180, TILT_MAX: 30 * Math.PI / 180, TILT_V: 4.0, PLANT_W: 0.5, REL_HW: 0.5, AP_W0: 0.1, AP_T: 0.12, HOVER: 0.03, PL_T_AIR: 0.14, HAND_LM: 0.19, SOON_T: 0.45, REPLANT_D: 0.20, LIFT: 0.07, LIFT_MAX: 0.19, AIR_PITCH: 80 * Math.PI / 180, PL_T: 0.14, TILT_SOFT: 20 * Math.PI / 180, SHIFT_MAX: 0.12, SHIFT_V: 0.9, TOE_MAX: 25 * Math.PI / 180, TOE_T: 0.025, LOW_H: 1.80, R_HIP: 0.11, R_CHEST: 0.12, R_HEAD: 0.115, R_ANK: 0.05, R_TOE: 0.03, R_KNEE: 0.055,
   TOP: { hang: ['Climbing (10)', 'Climbing (11)'], low: ['Braced Hang To Crouch', 'Braced Hang To Crouch (1)'] },
   // 산 동작(UTA — 2026-12-04 사용자 구매 · "1번부터 적용할 수 있는거 다 적용해"): 자료에 있고 옵션 topUta(UTATOP · NOUTATOP)가 켜져 있으면 매달린 자세의 올라서기를 이것으로(1.07초 — 끝이 선 자세라 일어서기를 잇지 않는다).
   //   낮은 턱(발이 바닥에 닿는 높이)에 맞는 UTA 동작은 없다(잰 것 — 문서 UTA_적용) → 낮은 턱은 Mixamo 그대로. 자료 이름은 tools/uta_acts.mjs가 'UTA '를 앞에 붙인다
@@ -156,6 +156,15 @@ function actSupport(S, A) { if ((A.footN || 0) > 0) return (A.footN >= 2 ? '윗�
 // 손 e가 붙을 자리(손바닥): 실제로 잡은 자리 + 동작에서 그 손바닥이 처음 자리에서 옮겨 간 만큼(잡는 모양 → 손바닥으로 누르는 모양으로 바뀌는 몇 cm를 그대로 둔다)
 function palmGoal(A, e, f) { const F = A.P.F, i = clamp(Math.floor(f), 0, F.length - 1), j = Math.min(i + 1, F.length - 1), p = F[i].palm[e].clone().lerp(F[j].palm[e], clamp(f - i, 0, 1)).sub(F[0].palm[e]); return rotY(p, A.yaw).add(A.grip[e]); }
 // 걸음마다(stepClimb의 처음): 시각을 옮기고, 몸의 자리(b.pos)와 그리기가 읽을 값(A.O · A.hw · A.w)을 정한다. 접촉의 상태도 여기서만 바꾼다
+// p3d-0.18.4 올라선 발 내려놓기(사용자 플레이 0.18.3 — "올라가고 나서 어디에 살짝 떠 있다가 한 칸 내려온 다음 움직여져"): 받은 동작(UTA Climb_End_toCliffTop)의 끝 장면은 손을 모서리에 맞추면
+//   두 발목이 윗면 위 27.7cm(선 자세 10.6cm)에 떠 있었다 → 윗면의 발 판정(발볼이 윗면 −6 ~ +8cm)이 안 걸려 '유효 지지'가 없음 → W를 먼저 뗐으면 멈춤도 조작권도 오지 않아 S·A가 먹히지 않음(2.1초 · 183초 장면은 400초) → W로 끝나면 바닥 조작이 17cm를 0.5초에 내림.
+//   그래서 끝 장면의 두 발목이 선 높이(LAND_ANK)보다 LAND_MIN 넘게 떠 있으면, 두 발볼이 윗면 안쪽(LAND_IN)에 처음 들어온 장면부터 LAND_T초에 걸쳐 동작 전체를 그만큼 내린다(그 전은 그대로 — 모서리를 넘는 발끝이 걸리지 않게).
+//   값: LAND_ANK = 바닥에 선 몸의 그려진 발목 높이(사용자 기록 다시 틀기 155초에서 잰 것) · 나머지는 실험값. OLDACTLAND = 전처럼
+function landPlan(S, A, P) { if (globalThis.OLDACTLAND) return null; const fps = P.c.fps, nF = Math.floor(P.dur * fps + 1e-6), face = A.mid.dot(A.n);
+  const at = j => sample(scratch, S.acts, P.c, j / fps, A.O0.clone().addScaledVector(A.n, lerpArr(A.out, j)), A.yaw); let f0 = -1;
+  for (let j = 0; j <= nF && f0 < 0; j++) { const s = at(j); if ([0, 1].every(i => face - s.ball[i].dot(A.n) > ACT.LAND_IN && s.ball[i].y > A.lipY - 0.06)) f0 = j; }
+  const e = at(nF), dy = A.lipY + ACT.LAND_ANK - (e.ank[0].y + e.ank[1].y) / 2; if (dy > -ACT.LAND_MIN) return null; const nf = Math.max(1, ACT.LAND_T * fps);
+  return { dy: Math.max(dy, -ACT.LAND_MAX), f0: f0 < 0 ? Math.max(0, nF - nf) : Math.min(f0, Math.max(0, nF - nf)), nf }; }
 export function stepAct(S, inp, dt, api) { if (S.climb.act.kind === 'stand') return stepStand(S, inp, dt, api); if (S.climb.act.kind === 'down') return stepDown(S, inp, dt, api);
   const K = S.climb, b = S.body, A = K.act, P = A.P, fps = P.c.fps, up = (inp.cy || 0) > 0 && !inp.auto;
   if (!A.commit && A.t * fps >= P.commit - 1e-6 && up) { A.commit = true; for (const F of K.feet) if (F.st === 'plant') api.liftFoot(S, F.i, '올라서며 뗌'); }
@@ -168,10 +177,12 @@ export function stepAct(S, inp, dt, api) { if (S.climb.act.kind === 'stand') ret
     if (!up && !A.req) { A.req = { t: A.t, tick: K.tick, sup0: K.tick }; A.req.sup0 = sup ? K.tick : -1; api.note(S, 'mantle', null, 0, sup ? `W를 뗌 → 멈춤(지지: ${sup})` : 'W를 뗌 → 유효 지지가 생길 때까지 이어 감', { at: +(A.t - A.t0).toFixed(2) }); }
     if (A.req && A.req.sup0 < 0 && sup) { A.req.sup0 = K.tick; api.note(S, 'mantle', null, 0, `유효 지지가 생김(${sup})`, { at: +(A.t - A.t0).toFixed(2), wait: +((K.tick - A.req.tick) / 120).toFixed(2) }); }
     if (A.req && !A.held && A.rate <= 1e-6) { A.held = true; api.note(S, 'mantle', null, 0, `멈춤 — 조작권 돌아옴(지지: ${sup || '-'})`, { at: +(A.t - A.t0).toFixed(2), wait: +((K.tick - A.req.tick) / 120).toFixed(2), feet: A.footN || 0 }); }
-    if (up && A.req) { if (A.held) api.note(S, 'mantle', null, 0, '다시 올라감', { at: +(A.t - A.t0).toFixed(2) }); A.req = null; A.held = false; }
+    // p3d-0.18.4: 끝이 선 자세인 받은 동작(UTA — 일어서기를 잇지 않음)은 멈춘 뒤 W도 옆·아래 키처럼 바로 지상 조작으로 넘긴다(전에는 W = "다시 올라감" — 남은 몇 장면을 비율을 올리며 이어 가 짧게 누르면 다시 멈췄다). OLDACTLAND = 전처럼
+    const fwdWalk = up && !globalThis.OLDACTLAND && ACT.TOP_UTA.hang.includes(A.name) && !!A.held && (A.footN || 0) >= 2 && A.footIn >= ACT.HOLD_IN && !!A.ankMid;
+    if (up && A.req && !fwdWalk) { if (A.held) api.note(S, 'mantle', null, 0, '다시 올라감', { at: +(A.t - A.t0).toFixed(2) }); A.req = null; A.held = false; }
     // 두 발볼이 윗면 안쪽(모서리에서 HOLD_IN 넘게)에 멈춰 있으면 이동 입력을 받는다: 옆·아래 이동 키나 점프 → 그 자리(두 발목의 가운데)에서 지상 조작으로(웅크린 자세에서 0.3초 섞임 — 일어서다 넘길 때와 같은 길)
     A.walk = !!A.held && (A.footN || 0) >= 2 && A.footIn >= ACT.HOLD_IN && !!A.ankMid;
-    if (A.walk && (inp.jump || (inp.cx || 0) || (inp.cy || 0) < 0) && !inp.auto) { for (const e of [0, 1]) if (K.hands[e].st === 'hold') api.releaseHand(S, e, '올라서며 손을 뗌'); for (const F of K.feet) if (F.st === 'plant') api.liftFoot(S, F.i, '올라서며 뗌');
+    if (A.walk && (inp.jump || (inp.cx || 0) || (inp.cy || 0) < 0 || fwdWalk) && !inp.auto) { for (const e of [0, 1]) if (K.hands[e].st === 'hold') api.releaseHand(S, e, '올라서며 손을 뗌'); for (const F of K.feet) if (F.st === 'plant') api.liftFoot(S, F.i, '올라서며 뗌');
       // 설 자리 = 두 발목의 가운데. 발목이 모서리에서 EDGE(14cm)보다 가까우면 그만큼 안쪽으로(일어서기와 같은 값 — 받은 동작의 뒤따르는 발은 발볼이 모서리 6~9cm 안에 놓인다. 섞는 0.3초 동안 옮겨진다)
       { const face = A.mid.dot(A.n), lack = Math.max(...A.ankW.map(a => a.dot(A.n))) - (face - ACT.STAND.EDGE); if (lack > 0) A.ankMid.addScaledVector(A.n, -Math.min(lack, ACT.STAND.EDGE_MAX)); }
       b.pos.set(A.ankMid.x, A.lipY, A.ankMid.z); b.vel.set(0, 0, 0); b.yaw = A.hipYaw ?? b.yaw; K.ref.copy(b.pos); K.mtEnd = K.tick; K.act = null; api.note(S, 'mantle', null, 0, '윗면에서 조작으로 넘김(받은 동작)', { clip: A.name }); api.exit(S, true, { y: A.lipY, box: A.box }); return; } }
@@ -182,7 +193,8 @@ export function stepAct(S, inp, dt, api) { if (S.climb.act.kind === 'stand') ret
   A.w = clamp((A.t - A.t0) / ACT.TB, 0, 1);
   for (const e of [0, 1]) { A.hw[e] = f <= P.att[e] ? 1 : Math.max(0, 1 - (f - P.att[e]) / ACT.ATT_FADE); if (f > P.att[e] && A.commit && K.hands[e].st === 'hold') api.releaseHand(S, e, '올라서며 손을 뗌'); }
   // 동작 원점의 자리 = 맞춘 자리 + 벽에서 뺀 양. 붙어 있는 손에 팔이 닿지 않으면(손 사이 간격이 동작과 다르거나 몸을 뺀 만큼) 모자란 만큼 몸을 그 손 쪽으로 옮긴다(세 번 되풀이)
-  const O = A.O0.clone().addScaledVector(A.n, lerpArr(A.out, f)); if (A.plShift) O.add(A.plShift); scratch = scratch || buildCharacter(); let s = sample(scratch, S.acts, P.c, A.t, O, A.yaw); const fix = V(), REACH = 0.995 * (DIM.upperArm + DIM.foreArm);
+  scratch = scratch || buildCharacter(); if (A.land === undefined) A.land = landPlan(S, A, P);
+  const O = A.O0.clone().addScaledVector(A.n, lerpArr(A.out, f)); if (A.plShift) O.add(A.plShift); if (A.land) O.y += A.land.dy * sm((f - A.land.f0) / A.land.nf); let s = sample(scratch, S.acts, P.c, A.t, O, A.yaw); const fix = V(), REACH = 0.995 * (DIM.upperArm + DIM.foreArm);
   for (let it = 0; it < 3; it++) { const add = V(); let k = 0; for (const e of [0, 1]) { if (A.hw[e] < 1) continue; const wt = palmGoal(A, e, f).sub(s.palm[e].clone().sub(s.wrist[e])), d = wt.clone().sub(s.sh[e].clone().add(fix)), L = d.length(); if (L > REACH) { add.addScaledVector(d, (L - REACH) / L); k++; } } if (!k) break; fix.addScaledVector(add, 1 / k); }
   A.fix.copy(fix); A.O.copy(O).add(fix); A.f = f; plantStep(S, A, s, fix, f, dt);
   A.ankW = s.ank.map(a => a.clone().add(fix)); A.ankMid = A.ankW[0].clone().add(A.ankW[1]).multiplyScalar(0.5); A.hipYaw = s.yaw;

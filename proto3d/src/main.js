@@ -23,7 +23,7 @@ import { isAlleyData, makeAlleyWorld, alleyLanded, addAlleyArt, addAlleyDebug } 
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.18.3';
+export const VERSION = 'p3d-0.18.4';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -451,7 +451,12 @@ function drawTags() {
   const foot = wantsFoot(), a = foot ? aimPoint() : handPoint(); if (!a) return;
   const sa = screenOf(a), P = [0, 1].map(i => { if (!foot) return probeHand(sim, i, a); const fs = footSnapAt(i); if (!fs || !fs.amb) return probeFoot(sim, i, fs ? fs.p : a); const raw = probeFoot(sim, i, a); return raw.ok ? raw : { ok: false, why: '가까운 발판이 여럿이에요 — 조금 더 정확히 겨눠 주세요', sure: true }; }), g = P.find(x => x.grip);
   if (!g && !foot) return; // 턱이 아닌 곳을 겨눌 때는 손 미리보기를 띄우지 않는다(눌렀을 때의 거부 까닭은 기록에 남는다)
-  if (g) { mark.position.set(...g.grip); mark.visible = true; mark.material.color.set(P.some(x => x.ok) ? (foot ? '#7be08a' : '#e4ebf1') : '#ffb35c'); }
+  // p3d-0.18.4 손발 고르기(ccPick)에서는 닿음 색을 내지 않는다(사용자 플레이 0.18.3 — "주황색인데 막상 클릭하면 손이 닿아. 색이 없으면 문제가 아닌데 색이 있어서 문제인 느낌"): 이 미리보기는 물리 등반의 판정이라
+  //   받은 동작으로 옮기는 손발 고르기의 규칙(몸 20cm까지 따라감 · 관절 범위)과 다르다 — 주황 34 가운데 7이 옮겨졌고 흰색 83 가운데 58이 거부됐다(대부분 "다른 손과 너무 붙음"). 겨눈 자리 표식 하나(밝은 회색)와 홀드 이름만 보이고, 안 되는 까닭은 누른 뒤에 알린다.
+  //   모양·문구는 임시(GPT — 잡을 수 있는 곳을 건물에서 어떻게 보일지 함께 요청). OLDCCMARK = 전처럼
+  const ccMark = sim.opt.clipClimb && sim.opt.ccPick && !globalThis.OLDCCMARK;
+  if (g) { mark.position.set(...g.grip); mark.visible = true; mark.material.color.set(ccMark ? '#e4ebf1' : P.some(x => x.ok) ? (foot ? '#7be08a' : '#e4ebf1') : '#ffb35c'); }
+  if (ccMark) { if (g) tip(`<b>${g.name}</b>`, sa.front ? sa.x : input.st.mx, sa.front ? sa.y : input.st.my); return; }
   // 단추 이름표(임시 모양, GPT 답): 발 선택을 누르고 있으면 같은 단추의 이름이 왼손·오른손 → 왼발·오른발로 바뀐다. 키 설정에서 읽는다(이름을 코드에 고정해 쓰지 않는다)
   const cap = id => { const bd = BIND.find(x => x.id === id); return bd && bd.keys[0] ? `<span style="display:inline-block;padding:0 5px;margin-right:4px;border:1px solid ${foot ? '#e0a94f' : '#8fa3b5'};border-radius:4px;font-size:11px;color:${foot ? '#ffd58a' : '#cfd9e2'}">${keyName(bd.keys[0])}</span>` : ''; };
   // 손 미리보기의 문구(p3d-0.15.2, GPT의 0.15.1 재검토의 표 — 임시): 미리보기는 지금 자세의 한 장면으로 본 것이라 "닿음"이라 해도 뻗는 동안 막히거나 버티던 손이 풀릴 수 있다(잰 것: 67 가운데 16).
