@@ -365,9 +365,10 @@ function pickTick(S, inp, dt, api, A) { const K = S.climb;
   if (A.cmd && K.tick - A.cmd.t > PK.CMD_T * 120) A.cmd = null;
   // p3d-0.18.5: 뛰기 · 앉기 · 몸 쓰기 키 · 놓기 · 발 없는 매달림
   buTick(S, inp, A, dt); if (jumpTick(S, inp, dt, api, A)) return true; sitTick(S, api, A, dt); if (A.rjWait) return true;
-  if (A.relQ && K.tick - A.relQ.t > PK.CMD_T * 120) A.relQ = null;
+  if (A.relQ) { A.relQ = A.relQ.filter(q => K.tick - q.t <= PK.CMD_T * 120); if (!A.relQ.length) A.relQ = null; }
   if (A.mode !== 'idle') return false;
-  if (A.relQ) { const q = A.relQ; A.relQ = null; if (releaseLimb(S, api, A, q)) return true; if (A.rjWait) return true; }
+  // 같은 걸음에 들어온 놓기(Q·E 함께)는 차례로 모두 — 앞 것이 한 손만 놓으면 쉬는 자세로, 뒤 것이 남은 손을 놓으면 뛰기 기다림·땅
+  if (A.relQ) { const qs = A.relQ; A.relQ = null; for (const q of qs) { if (releaseLimb(S, api, A, q)) return true; if (A.rjWait) return true; } }
   hangTick(S, A, inp, dt);
   if (A.cmd && !inp.auto) { const c = A.cmd; A.cmd = null; const pl = pickPlan(S, api, A, c.k, c.p);
     if (pl.why) { K.ccWhy = pl.why; api.note(S, 'cc', null, 0, `${LIMB[c.k]} 못 옮김: ${pl.why}`, pl.hint ? { hint: pl.hint.toArray().map(v => +v.toFixed(3)) } : undefined); }
@@ -393,7 +394,8 @@ export function ccCommand(S, c) { const K = S.climb, A = K.act;
   if (!K.on && ccPickOn(S) && !globalThis.OLDCCCLICK && c.p && c.p[1] > -50 && (c.type === 'hand' || c.type === 'foot')) { K.ccClick = { type: c.type, i: c.i, p: V(...c.p), t: K.tick }; K.ccWhy = null; return true; }
   if (!A || A.kind !== 'cc' || !A.pick) return false;
   // p3d-0.18.5: 놓기(Q·E = 손 · Shift + Q·E = 발) — 쉬는 동안 바로, 옮기는 중이면 끝난 뒤(CMD_T 안). OLDCCREL = 전처럼(무시)
-  if (c.type === 'release') { if (!globalThis.OLDCCREL) A.relQ = { limb: c.limb, i: c.i, t: K.tick }; return true; }
+  // p3d-0.18.6: 한 걸음에 Q·E가 함께 오면(main.js가 둘을 같은 명령 목록에 넣는다) 둘 다 줄에 둔다 — 전에는 한 칸이라 뒤 것(E)만 남아 왼손이 안 놓였다(사용자 기록 2026-12-06). OLDCCRELQ = 전처럼(한 칸)
+  if (c.type === 'release') { if (!globalThis.OLDCCREL) { const q = { limb: c.limb, i: c.i, t: K.tick }; A.relQ = globalThis.OLDCCRELQ ? [q] : (A.relQ || []).filter(r => r.limb !== q.limb || r.i !== q.i).concat([q]); } return true; }
   if (!c.p || (c.type !== 'hand' && c.type !== 'foot')) return false; if (c.p[1] < -50) return true;
   A.cmd = { k: (c.type === 'foot' ? 2 : 0) + c.i, p: V(...c.p), t: K.tick }; return true; }
 

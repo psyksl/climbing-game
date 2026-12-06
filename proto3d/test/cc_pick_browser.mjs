@@ -11,7 +11,7 @@ const build = path.resolve(E.BUILD || ''), N = +(E.N || 1), EVERY = +(E.EVERY ||
 const STEPS = [['key', 'D', +(E.DT || 0.8)], ['hand', 1, [-0.83, 1.43, 0.34]], ['foot', 0, [-1.73, 0.23, 0.11]], ['foot', 1, [-1.46, 0.23, 0.11]], ['hand', 0, [-1.18, 1.43, 0.34]],
   ['foot', 1, [-1.38, 0.41, 0.08]], ['foot', 0, [-1.64, 0.41, 0.08]], ['key', 'W', 0.5], ['key', 'A', 0.4],
   // p3d-0.18.5: 몸 쓰기 키(X·C·1·2 — 누르는 동안 · 손발은 그대로) · Q = 왼손 놓기 → 좌클릭으로 다시 잡기 · E = 오른손 놓기 → 우클릭으로 다시 잡기 (S는 바닥으로 내려서므로 그 앞에)
-  ['key', 'X', 0.8], ['key', 'C', 0.8], ['key', '1', 0.8], ['key', '2', 0.8], ['rel', 0], ['regrab', 0], ['rel', 1], ['regrab', 1], ['key', 'S', 0.4],
+  ['key', 'X', 0.8], ['key', 'C', 0.8], ['key', '1', 0.8], ['key', '2', 0.8], ['rel', 0], ['regrab', 0], ['rel', 1], ['regrab', 1], ['relboth', 0], ['enter', 0], ['key', 'S', 0.4],
 ];
 const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }); let okAll = 0;
 for (let run = 0; run < N; run++) {
@@ -47,6 +47,13 @@ for (let run = 0; run < N; run++) {
     else if (kind === 'rel') { tag = `${a ? 'E(오른손 놓기)' : 'Q(왼손 놓기)'}`; held[a] = limbs(s0)[a]; await pg.keyboard.down(a ? 'KeyE' : 'KeyQ'); await pg.waitForTimeout(90); await pg.keyboard.up(a ? 'KeyE' : 'KeyQ');
       let L = []; for (let t = Date.now(); Date.now() - t < 4000; await wait(60)) { L = (await P(() => __p3.climbLog())).slice(n0).filter(e => e.type === 'cc').map(e => e.why); if (L.some(l => /놓음/.test(l))) break; }
       const s1 = await idle(); await wait(200); const free = s1.cc && !s1.cc.hw[a], other = s1.cc && s1.cc.hw[1 - a]; if (free && other) ok++; res = `${free ? '놓음' : '안 놓음'} · 다른 손 ${other ? '잡은 채' : '없음'} · ${L.join(' / ') || '기록 없음'} · ${s1.act || (s1.g ? 'ground' : 'wall')}`; }
+    // p3d-0.18.6: Q·E를 함께(같은 때 누르고 같은 때 뗌) — 화면이 느리면 한 장에 둘이 같이 읽힌다. 두 손이 다 놓여 땅에 서야 뜻대로
+    else if (kind === 'relboth') { tag = 'Q·E 함께(두 손 놓기)'; await pg.keyboard.down('KeyQ'); await pg.keyboard.down('KeyE'); await pg.waitForTimeout(90); await pg.keyboard.up('KeyQ'); await pg.keyboard.up('KeyE');
+      const s1 = await until(s => !s.on, 4000); await wait(300); const L = (await P(() => __p3.climbLog())).slice(n0).filter(e => e.type === 'cc' || e.type === 'exit').map(e => e.why), both = L.some(l => /왼손 놓음/.test(l)) && L.some(l => /오른손 놓음/.test(l));
+      if (both && !s1.on) ok++; res = `${both ? '두 손 놓음' : '한 손만'} · ${s1.on ? '벽에 남음' : '땅'} · ${L.join(' / ') || '기록 없음'}`; }
+    // 땅에서 창턱(G0)을 다시 좌클릭해 붙기(Q·E 함께로 땅에 선 뒤 — S 내려서기 단계를 벽에서 재려고)
+    else if (kind === 'enter') { tag = '창턱 다시 좌클릭(붙기)'; await aimAt(G0); await pg.mouse.down({ button: 'left' }); await pg.waitForTimeout(70); await pg.mouse.up({ button: 'left' });
+      const s1 = await until(s => s.on && s.cc && s.cc.mode === 'idle', 8000); await wait(400); if (s1.on) ok++; const L = (await P(() => __p3.climbLog())).slice(n0).filter(e => e.type === 'cc').map(e => e.why); res = `${s1.on ? '붙음' : '못 붙음'} · ${L.join(' / ') || '기록 없음'}`; }
     else if (kind === 'regrab') { const c = held[a]; c[1] += 0.06; tag = `다시 잡기(${a ? '우' : '좌'}클릭) → ${c.map(f2).join(',')}`; await aimAt(c);
       await pg.mouse.down({ button: a ? 'right' : 'left' }); await pg.waitForTimeout(70); await pg.mouse.up({ button: a ? 'right' : 'left' });
       let L = []; for (let t = Date.now(); Date.now() - t < 6000; await wait(60)) { L = (await P(() => __p3.climbLog())).slice(n0).filter(e => e.type === 'cc').map(e => e.why); if (L.some(l => /못 옮김|옮김 끝/.test(l))) break; }

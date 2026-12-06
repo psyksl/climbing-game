@@ -65,6 +65,9 @@ if (on('rel')) {
     const n0 = seen.length; run(1, { cmd: [{ type: 'release', limb: 'hand', i: 0 }] }); settle(); const c1 = ccInfo(K); ok('③ Q = 왼손 놓기 → 오른손으로 매달림', !!(K.act && c1 && !c1.hw[0] && c1.hw[1]), `${info()} · ${tail(n0).slice(0, 160)}`);
     run(120); ok('③ 한 손으로 1초 — 벽에 남음', !!(K.act && K.act.kind === 'cc'), `${mode()} · 오른손 떨어짐 ${(gripOff * 100).toFixed(1)}cm`);
     const n1 = seen.length; run(1, { cmd: [{ type: 'release', limb: 'hand', i: 1 }] }); run(4); const wait = !!(K.act && K.act.rjWait); run(120); settle(); ok(`③ E = 남은 손 놓기 → ${wait ? '발로 뛰기 기다림 → ' : ''}땅`, !K.on && !K.act, `${mode()} · ${tail(n1).slice(0, 200)}`); }
+  // p3d-0.18.6: 실제 키는 Q·E를 함께 누르면 한 걸음의 명령 목록에 둘이 같이 온다(main.js) — 두 손 다 잡은 채 / 한 손을 먼저 놓은 뒤
+  g = toWall(); if (g) { const n0 = seen.length; run(1, { cmd: [{ type: 'release', limb: 'hand', i: 0 }, { type: 'release', limb: 'hand', i: 1 }] }); run(4); const wait = !!(K.act && K.act.rjWait); run(120); settle(); ok(`③ Q·E 같은 걸음(두 손 잡음) → 두 손 놓음 → ${wait ? '발로 뛰기 기다림 → ' : ''}땅`, !K.on && !K.act, `${mode()} · ${tail(n0).slice(0, 200)}`); }
+  g = toWall(); if (g) { run(1, { cmd: [{ type: 'release', limb: 'hand', i: 1 }] }); settle(); run(60); const n0 = seen.length; run(1, { cmd: [{ type: 'release', limb: 'hand', i: 0 }, { type: 'release', limb: 'hand', i: 1 }] }); run(4); run(120); settle(); ok('③ 오른손 놓은 뒤 Q·E 같은 걸음 → 남은 왼손 놓음 → 땅', !K.on && !K.act, `${mode()} · ${tail(n0).slice(0, 200)}`); }
   g = toWall(); if (g) { const c = ccInfo(K), fi = c.fb[0] ? 0 : 1, n0 = seen.length; run(1, { cmd: [{ type: 'release', limb: 'foot', i: fi }] }); settle(); const c2 = ccInfo(K); ok('③ Shift+Q = 발 놓기', !!(c2 && !c2.fb[fi]), `${info()} · ${tail(n0).slice(0, 160)}`); run(240); ok('③ 발 하나 놓고 2초 — 벽에 남음', !!(K.act && K.act.kind === 'cc'), `${mode()} · 손 떨어짐 ${(gripOff * 100).toFixed(1)}cm`); }
 }
 if (on('jump')) {
@@ -97,8 +100,9 @@ if (on('jump')) { const SP = spots(2.0, 2.35); let done = 0, tried = 0, why = []
   if (!done) ok('④ 땅에서 뛰며 공중에서 잡기 — 자리 ' + SP.length + ' · 시도 ' + tried, false, why.slice(0, 4).join(' / ')); }
 if (on('rj')) {
   // 짧게 = Q·E 뒤 Space를 톡 · 길게 = Space를 0.8초 누른 채(벽에서 앉음) Q·E 두 손을 놓고 Space를 뗌(놓기와 떼기가 0.15초 안 — 물리 방식 relJump와 같은 규칙)
-  const rise = {}; for (const [nm, hold] of [['짧게', 0], ['길게 0.8초', 96]]) { const g = toWall(); if (!g) { ok('⑤ 붙기 실패', false); continue; } const nF = ccInfo(K).fb.filter(Boolean).length, n0 = seen.length;
-    const y0 = wp('hips').y; if (hold) run(hold, { jump: true }); run(1, { jump: !!hold, cmd: [{ type: 'release', limb: 'hand', i: 0 }] }); run(1, { jump: !!hold, cmd: [{ type: 'release', limb: 'hand', i: 1 }] }); run(1, { jump: !!hold }); const wait = !!(K.act && K.act.rjWait);
+  // p3d-0.18.6: 실제 키는 Q·E가 한 걸음에 같이 오는 일이 많다 — '같은 걸음' 줄
+  const rise = {}; for (const [nm, hold, same] of [['짧게', 0], ['길게 0.8초', 96], ['짧게 · Q·E 같은 걸음', 0, 1], ['길게 0.8초 · Q·E 같은 걸음', 96, 1]]) { const g = toWall(); if (!g) { ok('⑤ 붙기 실패', false); continue; } const nF = ccInfo(K).fb.filter(Boolean).length, n0 = seen.length;
+    const y0 = wp('hips').y; if (hold) run(hold, { jump: true }); if (same) { run(1, { jump: !!hold, cmd: [{ type: 'release', limb: 'hand', i: 0 }, { type: 'release', limb: 'hand', i: 1 }] }); run(1, { jump: !!hold }); } else { run(1, { jump: !!hold, cmd: [{ type: 'release', limb: 'hand', i: 0 }] }); run(1, { jump: !!hold, cmd: [{ type: 'release', limb: 'hand', i: 1 }] }); } run(1, { jump: !!hold }); const wait = !!(K.act && K.act.rjWait);
     if (!hold) run(3, { jump: true }); run(1, { jump: false }); let maxY = y0; for (let i = 0; i < 80; i++) { run(1); maxY = Math.max(maxY, wp('hips').y); } rise[nm] = maxY - y0;
     ok(`⑤ ${hold ? 'Space 누른 채 Q·E → 뗌' : 'Q·E → Space'} ${nm} = 발로 뛰기(디딘 발 ${nF})`, wait && /발로 뛰기/.test(tail(n0)), `기다림 ${wait} · 골반 ${f2(y0)} → ${f2(maxY)} · ${tail(n0).slice(0, 200)}`); }
   if (rise['짧게'] != null && rise['길게 0.8초'] != null) ok('⑤ 길게 누르면 더 높이', rise['길게 0.8초'] > rise['짧게'], `짧게 ${f2(rise['짧게'])} · 길게 ${f2(rise['길게 0.8초'])}m`);
