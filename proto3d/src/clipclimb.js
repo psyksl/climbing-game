@@ -20,6 +20,7 @@ import { armExcess, kneeExcess, midAt } from './anat.js';
 import { pjGauge } from './controller.js';
 import { groundWalk } from './world.js';
 import { arenaInside } from './arena.js';
+import { ladderEnter, ladderStep } from './ladder.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0);
 const sm = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
@@ -67,11 +68,11 @@ function footOn(S, p, n, floorY) { const W = S.worldAll || S.world, q = p.clone(
   if (!h || h.n.dot(n) < 0.5) return null; return q.addScaledVector(n, 0.45 - h.t + CC.FOOT_OFF); }
 
 // ── 동작 자료 ──
-const lerpF = (P, key, f, e) => { const F = P.F, i = clamp(Math.floor(f), 0, F.length - 1), j = Math.min(i + 1, F.length - 1), u = clamp(f - i, 0, 1), a = e === undefined ? F[i][key] : F[i][key][e], b = e === undefined ? F[j][key] : F[j][key][e]; return a.clone().lerp(b, u); };
+export const lerpF = (P, key, f, e) => { const F = P.F, i = clamp(Math.floor(f), 0, F.length - 1), j = Math.min(i + 1, F.length - 1), u = clamp(f - i, 0, 1), a = e === undefined ? F[i][key] : F[i][key][e], b = e === undefined ? F[j][key] : F[j][key][e]; return a.clone().lerp(b, u); };
 // 손발마다 떠 있는 구간 [fa, fb](eff의 첫 '0'부터 마지막 '0'까지 — 마지막 장면까지 '0'이면 fb = 끝 장면). 떠 있지 않으면 null
-function phases(P) { if (P.ccPh) return P.ccPh; const c = P.c, n = c.n; P.ccPh = [0, 1, 2, 3].map(k => { const s = c.eff && c.eff[k]; if (!s) return null; const a = s.indexOf('0'), b = s.lastIndexOf('0'); if (a < 0) return null; return [a, b >= n - 1 ? n - 1 : b + 1]; }); return P.ccPh; }
+export function phases(P) { if (P.ccPh) return P.ccPh; const c = P.c, n = c.n; P.ccPh = [0, 1, 2, 3].map(k => { const s = c.eff && c.eff[k]; if (!s) return null; const a = s.indexOf('0'), b = s.lastIndexOf('0'); if (a < 0) return null; return [a, b >= n - 1 ? n - 1 : b + 1]; }); return P.ccPh; }
 // 붙어 있던 자리 S0 → 새 자리 S1을 떠 있는 구간에 옮긴다(동작의 손발이 그리는 길의 모양을 더해서)
-function limbAt(P, key, e, ph, f, S0, S1, yaw) { if (!ph) return S0 ? S0.clone() : null; const [fa, fb] = ph; if (f <= fa) return S0.clone(); if (f >= fb) return S1.clone();
+export function limbAt(P, key, e, ph, f, S0, S1, yaw) { if (!ph) return S0 ? S0.clone() : null; const [fa, fb] = ph; if (f <= fa) return S0.clone(); if (f >= fb) return S1.clone();
   const C = g => rotY(lerpF(P, key, g, e), yaw), cf = C(f), u = sm((f - fa) / Math.max(1e-6, fb - fa)); return S0.clone().add(cf.clone().sub(C(fa))).lerp(S1.clone().add(cf.sub(C(fb))), u); }
 
 // ── 계획: 동작 하나를 지금 손발 자리에 놓아 본다 ──
@@ -104,7 +105,7 @@ function planMove(S, api, name, st, yaw, n, opt = {}) { const G = S.acts, P = ac
 // ── 상태 바꾸기 ──
 function setHands(S, A, st) { const K = S.climb; for (const e of [0, 1]) { const H = K.hands[e], g = A.g[e]; const pin=H.impactFrame;if(pin&&(!g||!A.hw[e]||g.edge!==pin.edge||g.p.distanceToSquared(pin.grip)>1e-6||(st?.[e]&&st[e]!=='hold')))delete H.impactFrame; if (!g) { H.st = 'free'; H.edge = null; continue; }
     H.edge = g.edge; H.grip.copy(g.p); H.n.copy(g.n); H.goal.copy(A.hw[e]); H.w.copy(A.ht && A.ht[e] ? A.ht[e] : A.hw[e]); H.st = st ? st[e] : 'hold'; } }
-function begin(S, A, mode, P, plan, tb) { const B = S.rig.bones; A.mode = mode; A.P = P; A.name = P.name; A.t = 0; A.t0 = 0; A.f = 0; A.w = 0; A.tb = tb; A.plan = plan; A.cat = null; if (mode !== 'idle') A.floorRest = null;
+export function begin(S, A, mode, P, plan, tb) { const B = S.rig.bones; A.mode = mode; A.P = P; A.name = P.name; A.t = 0; A.t0 = 0; A.f = 0; A.w = 0; A.tb = tb; A.plan = plan; A.cat = null; if (mode !== 'idle') A.floorRest = null;
   A.q0 = S.rig.list.map(x => x.quaternion.clone()); A.hipW0 = worldPos(B.hips); A.started = S.climb.tick;
   if (mode === 'enter') A.entryElbow = ['L', 'R'].map(s => worldPos(B[`foreArm.${s}`]));
   // 디딘 발을 무릎 쪽으로 돌려 그렸으면(ccPose — FOOT_YAW) 섞기 시작 자세에는 돌리기 전의 발 방향을 담는다: 담지 않으면 그 발을 옮기는 첫 걸음들에 발끝이 돌린 채라 발목이 15cm 튀었다(OLDCCFOOTYAWV = 그대로)
@@ -120,6 +121,8 @@ export function ccEnterTick(S, inp, api) { if (!ccOn(S)) return false; const K =
   if (K.ccAirClicks && airClicksTick(S, inp, api)) return true;
   // p3d-0.18.5: 누른 홀드로 붙기 · 공중에서 잡기(clickTick) — 손발 고르기(ccPick)에서만
   if (K.ccClick && clickTick(S, inp, api)) return true;
+  // p3d-0.21.0 사다리: 사다리 앞에서 사다리 쪽으로 걸으면 붙는다(손발 고르기에서도 — 홀드가 아닌 기구)
+  if (ladderEnter(S, inp, api)) return true;
   // p3d-0.18.5(사용자 결정 2026-12-06 "땅에서 w키만 눌러서 벽에 붙는건 없는게 차라리 나을거같아 … 어디서부터 시작할지 내가 직접"): 손발 고르기에서는 벽 쪽으로 걸어도 붙지 않는다 — 붙기는 홀드를 눌러서. OLDCCWENTER = 전처럼(걸어 붙음)
   if (ccPickOn(S) && !globalThis.OLDCCWENTER) return false;
   if (!b.onGround || inp.auto) return false;
@@ -162,6 +165,8 @@ function wanted(A, inp) { const cx = (inp.cx || 0) * (inp.cxSign || 1), cy = inp
 
 // ── 걸음 ──
 export function ccStep(S, inp, dt, api) { const K = S.climb, b = S.body, A = K.act, P = A.P, fps = P.c.fps, nF = P.c.n;
+  // p3d-0.21.0 사다리(ladder.js)
+  if (A.lad) return ladderStep(S, inp, dt, api);
   if (A.resume) { A.resume = false; for (const e of [0, 1]) { const H = K.hands[e], g = A.g[e]; if (g) { H.st = 'hold'; H.edge = g.edge; H.grip.copy(g.p); H.n.copy(g.n); } } toIdle(S, api, A, 0.2); return; }
   const lazy = A.mode === 'fence' ? A.plan.lazy : null;
   A.t += CC.RATE * (lazy ? LV.RATE : A.mode === 'fence' ? FN.RATE : 1) * dt; A.w = clamp((A.t - (A.t0 || 0)) / A.tb, 0, 1);
@@ -656,6 +661,8 @@ function pickTick(S, inp, dt, api, A) { const K = S.climb; if (A.mode === 'fence
   return false; }
 // 명령(climb.js command): 손·발을 누른 자리 — 쉬는 동안 바로, 옮기는 중이면 CMD_T 기다려 준다(새로 누른 것이 앞 것을 바꾼다)
 export function ccCommand(S, c) { const K = S.climb, A = K.act;
+  // 사다리 위에서는 손발 클릭을 받지 않는다(W·S·Space로만)
+  if (A?.lad) return false;
   if (A?.cmd?.impactCarry && (c.type === 'hand' || ((c.type === 'handCancel' || (c.type === 'release' && c.limb === 'hand')) && A.cmd.k === c.i))) A.cmd = null;
   if (!globalThis.OLDCCTWOCATCH && (c.type === 'handCancel' || (c.type === 'release' && c.limb === 'hand')) && A?.catchJoin?.i === c.i) A.catchJoin = null;
   if (!globalThis.OLDCCTWOCATCH && (c.type === 'handCancel' || (c.type === 'release' && c.limb === 'hand' && !K.on))) {

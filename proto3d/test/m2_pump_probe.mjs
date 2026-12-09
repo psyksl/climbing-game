@@ -17,7 +17,7 @@ const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { const cmd = inp.cmd
   landT = alleyLanded(world, sim.body, K.on) ? landT + 1 / 120 : 0; } };
 const settle = () => { let w = 0; while (mode() !== 'idle' && mode() !== 'ground' && w < 900) { run(1); w++; } run(6); };
 const where = () => { const b = sim.body.pos; return `몸 ${f2(b.x)},${f2(b.y)},${f2(b.z)} ${sim.body.onGround ? '땅' : '뜸'}`; };
-const rep = tag => { const c = ccInfo(K); console.log(`  ${tag.padEnd(24)} ${mode().padEnd(6)} ${where()} · 손 ${c ? c.hw.map(p => p.map(f2).join(',')).join(' | ') : '-'} · 발 ${c ? c.fb.map(p => (p ? p.map(f2).join(',') : '뜸')).join(' | ') : '-'}`); };
+const rep = tag => { const c = ccInfo(K); console.log(`  ${tag.padEnd(24)} ${mode().padEnd(6)} ${where()} · 손 ${c ? c.hw.map(p => (p ? p.map(f2).join(',') : '-')).join(' | ') : '-'} · 발 ${c ? c.fb.map(p => (p ? p.map(f2).join(',') : '뜸')).join(' | ') : '-'}`); };
 const cmd = (type, i, p) => { const n0 = seen.length; run(1, { look: p, cmd: [{ type, i, p, hold: true }] }); for (let w = 0; w < 240 && mode() === 'ground'; w++) run(1, { look: p }); settle(); const L = seen.slice(n0); if (E.VERB) for (const l of L) console.log('       ' + l);
   return { ok: L.some(l => /옮김 끝|붙음|잡음/.test(l)) || mode() !== 'ground', why: (L.find(l => /못 옮김|못함|닿지|없음|거부/.test(l)) || '').replace(/.*못 옮김: /, '') }; };
 const holdKey = (k, sec) => { for (let i = 0; i < Math.round(sec * 120); i++) { run(1, k); if (K.act && K.act.kind !== 'cc') { for (let j = 0; j < 900 && mode() !== 'ground'; j++) run(1, k); break; } } settle(); };
@@ -46,6 +46,14 @@ const SCENES = {
   // 난간에 붙어 서서(걸어가 멈추는 자리) 누르면: 넘지 않고 물러서라는 안내
   vaultNear() { put(2.37, 3.42, 1.75, Math.PI / 2); const a = cmd('hand', 0, [2.67, 4.34, 1.75]); rep(`붙어 서서 누름 ${a.why}`); return mode() === 'ground' && /물러서/.test(a.why); },
   vault() { put(1.9, 3.42, 1.75, Math.PI / 2); rep('화물 난간 앞'); const a = cmd('hand', 0, [2.67, 4.34, 1.75]); run(120); rep(`난간 넘기 ${a.why}`); return sim.body.pos.x > 2.8 && sim.body.pos.y > 3.3; },
+  // 사다리(M2-2): 사다리 앞(게임 z 3.6)에서 사다리 쪽으로 걸음 → 붙음 → W를 누르고 있음 → 위 발판(3.42)에 섬
+  ladder() { put(-6.15, 0, 3.6, Math.PI); rep('사다리 앞'); let on = false, t = 0;
+    for (; t < 1200; t++) { run(1, { mz: -1, cy: 1 }); if (K.act && K.act.lad) on = true; if (on && mode() === 'ground') break; } run(60); rep(`W ${(t / 120).toFixed(1)}초 뒤`); return on && Math.abs(sim.body.pos.y - 3.42) < 0.05 && sim.body.pos.z < 2.6; },
+  // 사다리 내려가기: 붙어 반복 한 번 오르고 S를 누르고 있음 → 땅에 섬
+  ladderDown() { put(-6.15, 0, 3.6, Math.PI); let top = -1; for (let t = 0; t < 190; t++) { run(1, { mz: -1, cy: 1 }); if (K.act && K.act.lad) top = Math.max(top, K.act.plan.r1); } rep(`1.6초 오름 · 발 가로대 ${top}`);
+    let t = 0; for (; t < 1200 && mode() !== 'ground'; t++) run(1, { cy: -1 }); run(60); rep(`S ${(t / 120).toFixed(1)}초 뒤`); return mode() === 'ground' && Math.abs(sim.body.pos.y) < 0.05 && top >= 3; },
+  // 사다리 손 놓기: 오르다 Space → 떨어져 땅에 섬
+  ladderDrop() { put(-6.15, 0, 3.6, Math.PI); for (let t = 0; t < 180; t++) run(1, { mz: -1, cy: 1 }); const y0 = sim.body.pos.y; run(1, { jump: true }); for (let t = 0; t < 360; t++) run(1); rep(`손 놓음(몸 높이 ${f2(y0)}에서)`); return y0 > 0.5 && mode() === 'ground' && Math.abs(sim.body.pos.y) < 0.05; },
 };
 for (const [n, f] of Object.entries(SCENES)) { if (E.SCENE && E.SCENE !== n) continue; console.log(`— ${n}`); let ok = false; try { ok = f(); } catch (e) { console.log('  오류', e.message); } res.push([n, ok]); }
 console.log('결과: ' + res.map(([n, ok]) => `${n} ${ok ? '통과' : '실패'}`).join(' · '));
