@@ -204,7 +204,10 @@ export function poseClip(C, M, body, world, groundAt, dt) {
         //   p3d-0.11.8: 미는 진행만큼 공중의 팔(흔들기 장면과 뜨는 장면의 사이, AIR_ARM_W)로 미리 옮긴다 — 밀기 끝(흔들기 장면)에서 공중의 팔로 한 걸음에 넘어가 뜨는 걸음에 위팔이 13.9° 바뀌었다(jump_transition, 기준 10°). OLDJUMPTO = 옮기지 않음
         if (!globalThis.OLDJUMPTO) { const k = (1 - (globalThis.AIR_ARM_W ?? CLIP.AIR_ARM_W)) * smooth(clamp(act.pu, 0, 1)); if (k > 1e-4) { sampleAt(W.jump, m.TO, C.Dp); for (const i of ARMS(C.set.names)) C.Bp.q[i].slerp(C.Dp.q[i], k); } } }
       if (act.xf < 1) { sampleAt(W.jump, act.tt0, C.Dp); mix(C.Dp, C.Bp, act.xf, C.Bp); } }
-    if (act.kind === 'air' || act.runW > 1e-3 || act.fallW > 1e-3) { if (act.runW > 1e-3) { const mr = W.runJump.marks; sampleAt(W.runJump, lerp(mr.TO, mr.LD, clamp((act.tt - m.G) / (m.LD - m.G), 0, 1)), C.Cp); mix(C.Bp, C.Cp, act.runW, C.Bp); }
+    if (act.kind === 'air' || act.runW > 1e-3 || act.fallW > 1e-3) { if (act.runW > 1e-3) { const mr = W.runJump.marks, pr = clamp((act.tt - m.G) / (m.LD - m.G), 0, 1); sampleAt(W.runJump, lerp(mr.TO, mr.LD, pr), C.Cp);
+        // p3d-0.19.2(사용자 2026-12-09 "달릴 때 점프 모션이 어색" — 0.1초 띠: 공중 0.2~0.4초 동안 두 팔을 옆으로 수평 가까이 벌림): 팔만 뜨는 장면(TO — 한 팔 앞·한 팔 뒤, 달리는 팔)에서 착지 장면(LD)의 팔로 옮긴다. 다리·몸통은 받은 동작 그대로
+        if (W.runJump.uta) { if (!C.Ep) C.Ep = newPose(C.Cp.q.length); sampleAt(W.runJump, mr.TO, C.Dp); sampleAt(W.runJump, mr.LD, C.Ep); const k = smooth(pr); for (const i of ARMS(C.set.names)) C.Cp.q[i].slerpQuaternions(C.Dp.q[i], C.Ep.q[i], k); }
+        mix(C.Bp, C.Cp, act.runW, C.Bp); }
       if (act.fallW > 1e-3) { sample(W.fall, C.idleT / W.fall.dur, C.Cp); C.Cp.hip.y = C.Bp.hip.y; mix(C.Bp, C.Cp, smooth(act.fallW), C.Bp); } }
     // p3d-0.19.1 두 손을 위로 뻗고 뛰기(사용자 규칙 2026-12-09 — 앞에 벽이 있는 제자리 점프 · 매달려 뛴 공중): 받은 동작 reachJump(UTA 제자리에서 턱으로 뛰어 매달리기)의 장면을 쓴다.
     //   밀기 = 팔만 흔들어 올리는 장면(REACH_PUSH) · 오르는 동안 = 다 뻗어 가는 장면(REACH_RISE) · 꼭대기·내려오는 동안 = 두 팔을 다 뻗은 장면(REACH_TOP). 골반 높이는 물리 그대로
