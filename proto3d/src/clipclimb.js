@@ -21,6 +21,7 @@ import { pjGauge } from './controller.js';
 import { groundWalk } from './world.js';
 import { arenaInside } from './arena.js';
 import { ladderEnter, ladderStep } from './ladder.js';
+import { poleEnter, poleStep } from './pole.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0);
 const sm = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
@@ -55,7 +56,7 @@ function rayBoxes(W, o, d, maxT, skipFloor = true) { let best = null;
 const floorBelow = (W, p) => { let y = -99, box = null; for (const x of W.boxes) if ((globalThis.OLDCCFLOOR || x.kind === 'floor') && p.x >= x.min.x && p.x <= x.max.x && p.z >= x.min.z && p.z <= x.max.z && x.max.y <= p.y + 0.05 && x.max.y > y) { y = x.max.y; box = x; } return { y, box }; };
 // 잡을 수 있는 모서리 위의 점(target 가까이 r 안): 지형의 위로 열린 앞 모서리(바깥 방향이 n 쪽), 손이 들어갈 자리(모서리 위·앞)가 비어 있어야 한다. 돌려주는 값 { edge, p, n, d }
 // 거리 = 벽 면 안의 거리 + 앞뒤(벽에서 튀어나온 정도)는 DEPTH_W배로 — 동작의 손은 벽 면 하나에 있고 실제 턱은 벽에서 튀어나온 정도가 저마다 다르다(앞뒤는 HAND_W로 메운다)
-function gripNear(S, api, target, n, r, skip = null) { const W = S.worldAll || S.world; let best = null;
+export function gripNear(S, api, target, n, r, skip = null) { const W = S.worldAll || S.world; let best = null;
   for (const e of api.gripEdges(W)) { if (e.n.dot(n) < 0.7 || (skip && skip(e))) continue; const ab = e.b.clone().sub(e.a), len = ab.length(); if (len < 0.08) continue;
     const m = Math.min(0.06, len / 2) / len, t = clamp(target.clone().sub(e.a).dot(ab) / (len * len), m, 1 - m), p = e.a.clone().addScaledVector(ab, t), dv = p.clone().sub(target), dn = dv.dot(n), d = Math.hypot(dv.addScaledVector(n, -dn).length(), dn * CC.DEPTH_W); if (Math.abs(dn) > CC.DEPTH_MAX) continue; if (d > r || (best && d >= best.d)) continue;
     // 손가락이 걸칠 윗면 위(3cm)와 손목이 올 앞(아래 4cm · 앞 5cm)이 다른 상자로 막혀 있지 않은가
@@ -123,6 +124,7 @@ export function ccEnterTick(S, inp, api) { if (!ccOn(S)) return false; const K =
   if (K.ccClick && clickTick(S, inp, api)) return true;
   // p3d-0.21.0 사다리: 사다리 앞에서 사다리 쪽으로 걸으면 붙는다(손발 고르기에서도 — 홀드가 아닌 기구)
   if (ladderEnter(S, inp, api)) return true;
+  if (poleEnter(S, inp, api)) return true;
   // p3d-0.18.5(사용자 결정 2026-12-06 "땅에서 w키만 눌러서 벽에 붙는건 없는게 차라리 나을거같아 … 어디서부터 시작할지 내가 직접"): 손발 고르기에서는 벽 쪽으로 걸어도 붙지 않는다 — 붙기는 홀드를 눌러서. OLDCCWENTER = 전처럼(걸어 붙음)
   if (ccPickOn(S) && !globalThis.OLDCCWENTER) return false;
   if (!b.onGround || inp.auto) return false;
@@ -167,6 +169,8 @@ function wanted(A, inp) { const cx = (inp.cx || 0) * (inp.cxSign || 1), cy = inp
 export function ccStep(S, inp, dt, api) { const K = S.climb, b = S.body, A = K.act, P = A.P, fps = P.c.fps, nF = P.c.n;
   // p3d-0.21.0 사다리(ladder.js)
   if (A.lad) return ladderStep(S, inp, dt, api);
+  // p3d-0.21.1 세로 배관(pole.js)
+  if (A.pole) return poleStep(S, inp, dt, api);
   if (A.resume) { A.resume = false; for (const e of [0, 1]) { const H = K.hands[e], g = A.g[e]; if (g) { H.st = 'hold'; H.edge = g.edge; H.grip.copy(g.p); H.n.copy(g.n); } } toIdle(S, api, A, 0.2); return; }
   const lazy = A.mode === 'fence' ? A.plan.lazy : null;
   A.t += CC.RATE * (lazy ? LV.RATE : A.mode === 'fence' ? FN.RATE : 1) * dt; A.w = clamp((A.t - (A.t0 || 0)) / A.tb, 0, 1);
@@ -662,7 +666,7 @@ function pickTick(S, inp, dt, api, A) { const K = S.climb; if (A.mode === 'fence
 // 명령(climb.js command): 손·발을 누른 자리 — 쉬는 동안 바로, 옮기는 중이면 CMD_T 기다려 준다(새로 누른 것이 앞 것을 바꾼다)
 export function ccCommand(S, c) { const K = S.climb, A = K.act;
   // 사다리 위에서는 손발 클릭을 받지 않는다(W·S·Space로만)
-  if (A?.lad) return false;
+  if (A?.lad || A?.pole) return false;
   if (A?.cmd?.impactCarry && (c.type === 'hand' || ((c.type === 'handCancel' || (c.type === 'release' && c.limb === 'hand')) && A.cmd.k === c.i))) A.cmd = null;
   if (!globalThis.OLDCCTWOCATCH && (c.type === 'handCancel' || (c.type === 'release' && c.limb === 'hand')) && A?.catchJoin?.i === c.i) A.catchJoin = null;
   if (!globalThis.OLDCCTWOCATCH && (c.type === 'handCancel' || (c.type === 'release' && c.limb === 'hand' && !K.on))) {
@@ -884,7 +888,8 @@ function airClicksTick(S, inp, api) {
   K.ccAirClicks = null; K.ccClick = null;
   return startAirCatch(S, api, ready);
 }
-function startAirCatch(S, api, grips) { const K = S.climb, b = S.body, B = S.rig.bones, n = grips[0].n;
+// p3d-0.21.1 tb = 매달림으로 섞여 드는 시간(배관 꼭대기에서 건너 잡기는 길게 — pole.js catchHang)
+function startAirCatch(S, api, grips, tb = CC.TB_IN) { const K = S.climb, b = S.body, B = S.rig.bones, n = grips[0].n;
   const W = S.worldAll || S.world, yaw = Math.atan2(-n.x, -n.z), fl = floorBelow(W, V(b.pos.x, b.pos.y + 0.3, b.pos.z)), floorY = fl.y > -50 ? fl.y : b.pos.y - 5;
   const wr = ['L', 'R'].map(s => worldPos(B[`hand.${s}`])), toe = ['L', 'R'].map(s => worldPos(B[`toe.${s}`])), hw = [null, null], g = [null, null];
   for (const grip of grips) { hw[grip.i] = grip.to; g[grip.i] = grip.g; }
@@ -896,7 +901,7 @@ function startAirCatch(S, api, grips) { const K = S.climb, b = S.body, B = S.rig
   const Ob = planeOf(center.sub(reference).divideScalar(grips.length), n);
   const A = K.act = { kind: 'cc', pick: true, yaw, n, hw, g, fb, hf: [null, null], ff: [null, null], lead: 0, out: 0, floorY, ht: [null, null], ft: [null, null], O: V(), w: 0, hw1: null, Ob };
   for (const e of [0, 1]) { if (!hw[e]) A.hf[e] = wr[e].clone(); if (!fb[e]) A.ff[e] = toe[e].clone(); }
-  pickIdle(S, api, A, CC.TB_IN); A.cat = { k: grips[0].i, hands: grips.map(grip => grip.i), started: K.tick }; A.jHeld = true; swingStart(A, vLat);
+  pickIdle(S, api, A, tb); A.cat = { k: grips[0].i, hands: grips.map(grip => grip.i), started: K.tick }; A.jHeld = true; swingStart(A, vLat);
   api.note(S, 'cc', null, 0, `${grips.map(grip => LIMB[grip.i]).join('·')}으로 잡음(공중)`, { feet: fb.filter(Boolean).length }); return true; }
 // 손발의 시작 자리(놓은 손발은 늘어진 자리)
 const limbFrom = (A, k) => (k < 2 ? A.hw[k] || (A.hf && A.hf[k]) : A.fb[k - 2] || (A.ff && A.ff[k - 2])) || null;
@@ -1313,3 +1318,4 @@ export function ccResumeImpact(S,api,grips){
  // 복귀만으로 발을 자동 부착하지 않는다. 다음 발 지지는 발 입력으로 고른다.
  const A=S.climb.act;A.fb=[null,null];A.ff=feet;A.ft=[null,null];A.floorRest=null;return true;
 }
+export const catchHang = (S, api, grips, tb) => startAirCatch(S, api, grips, tb);

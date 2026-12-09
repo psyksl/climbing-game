@@ -25,6 +25,9 @@ export function makeAlleyWorld(D, opt = {}) {
   //   gripAll = 몸 충돌 상자도 모두 잡힘(비교용 — ?alleygrip=all). 발은 어디든 디딘다(사용자 결정 2026-12-01 ⑥)
   for (const b of boxes) if (b.alleyFeature) { const f = D.map.features.find(q => q.id === b.alleyFeature), hand = (D.map.route || []).some(r => r.feature === f.id && r.limbs.includes('hand')); if (!hand && !opt.gripAll) b.noGrip = true; }
   for (const c of D.coll.boxes) boxes.push(box(c.id, c.min, c.max, c.kind, { ...(NO_FACE.test(c.id) || !info.collFace ? {} : { face: face.clone() }), ...(opt.gripAll ? {} : { noGrip: true }) }));
+  // p3d-0.21.1 세로 배관의 위 발판(traversal geometry.upper_platform)은 손으로 잡힌다 — 벽 방향 = 배관에 다가오는 쪽(배관 꼭대기에서 건너 잡기 · pole.js)
+  for (const t of (D.trav && D.trav.interactions) || []) { const up = t.geometry && t.geometry.upper_platform, x = up && boxes.find(q => q.name === up && !q.alleyFeature); if (!x) continue;
+    x.noGrip = false; x.face = blenderToGame(t.geometry.approach_normal || [0, -1, 0]).setY(0).normalize(); }
   const L = D.map.landing, a = blenderToGame(L.min), b = blenderToGame(L.max), sp = blenderToGame(D.map.spawn);
   const route = (D.map.route || []).map(r => ({ id: r.id, feature: r.feature, limbs: r.limbs, p: blenderToGame(r.point) }));
   return { boxes, custom: true, alley: { id: D.map.id, rev: D.map.revision, title: info.title, route, trav: D.trav || null, landing: { min: V(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.min(a.z, b.z)), max: V(Math.max(a.x, b.x), Math.max(a.y, b.y), Math.max(a.z, b.z)) } },
