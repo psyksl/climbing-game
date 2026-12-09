@@ -47,6 +47,13 @@ const STEPS = {
   mantle: () => { walkTo(6.7, -1.2, 0.06, '압력탑 앞'); for (const [i, id] of [[0, 'final-grip-left'], [1, 'final-grip-right']]) { const r = cmd('hand', i, P(id)); if (!r.ok) { rep(`✗ ${id} ${r.why}`); return false; } }
     holdKey({ cy: 1, mz: -1 }, 2.5); run(240); run(50, { mz: -1 }); run(120); return R.phase === 'done'; },
 };
+// FALL=bars|shaft|ladder: 그 기구 중간에서 Space로 놓아 떨어뜨린다 → 떨어짐 1 · 떨어진 자리에서 그대로(옮기지 않음 — 골목과 같은 규칙)
+const FALLS = { ladder: ['사다리 앞', -6.15, 3.6, { mz: -1, cy: 1 }, () => A().lad && sim.body.pos.y > 1.5], shaft: ['배관 앞', 4.92, 4.7, { mz: -1, cy: 1 }, () => A().pole && sim.body.pos.y > 1.8], bars: ['철봉 앞', -4.6, 1.89, { mx: 1, cy: 1 }, () => A().bars && A().i >= 1] };
+const fallAt = s => { const [tag, x, z, k, at] = FALLS[s]; walkTo(x, z, 0.1, tag); let t = 0; while (!at() && t++ < 2400) run(1, k); if (!at()) return false;
+  const p0 = sim.body.pos.clone(); run(1, { jump: true }); run(5 * 120); const p1 = sim.body.pos; rep(`놓음(${f2(p0.y)}m) → 떨어짐 ${R.falls}`);
+  return R.falls === 1 && mode() === 'ground' && Math.hypot(p1.x - p0.x, p1.z - p0.z) < 2.5; };
+if (E.FALL) { if (!FALLS[E.FALL]) { console.log('FALL = ladder|shaft|bars'); process.exit(2); } run(30); const pre = E.FALL === 'bars' ? STEPS.ladder() : true, ok = pre && fallAt(E.FALL);
+  console.log(`떨어짐 시험(${E.FALL}): ${ok ? '통과' : '실패'} · 떨어짐 ${R.falls} · 한 판 ${R.phase} · 사건 ${runEv.join(' · ')}`); process.exit(ok ? 0 : 1); }
 const ORDER = ROUTE === 'east' ? ['shaft', 'step', 'ledge', 'duct', 'mantle'] : ['ladder', 'bars', 'vault', 'step', 'ledge', 'duct', 'mantle'];
 run(30); rep(`시작(${ROUTE === 'east' ? '동쪽 배관 지름길' : '서쪽 정비 통로'})`); let stuck = null;
 for (const s of ORDER) { const n0 = seen.length, ok = STEPS[s](); if (E.VERB) for (const l of seen.slice(n0)) console.log('       ' + l); rep(`${ok ? '' : '✗ '}${s}`); if (!ok) { stuck = s; break; } }
