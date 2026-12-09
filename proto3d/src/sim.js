@@ -8,6 +8,8 @@ import { makeBody, stepBody, PHY } from './controller.js';
 import { makeMotion, stepMotion, poseProc, measure } from './motion.js';
 import { makeClipSet, makeClipState, stepClip, poseClip } from './clipmotion.js';
 import { makeClimb, command, stepClimb, poseClimb, groundHands, outBlend, afterPose, torsoClear, optEffect, relJumpTick , downTick, downGuard, ccEnter } from './climb.js';
+import {observeImpact,watchImpact,stepImpact,clearImpact} from './impact.js';
+import {impactGrabTick} from './impactgrab.js';
 import { DIM } from './rig.js';
 
 // clips = 캡처 동작 자료(없으면 null → 자작 모션만). S.useClip으로 두 모션을 바꾼다(자료가 있을 때만).
@@ -23,14 +25,20 @@ export function makeSim(rig, world, clips = null, acts = null) {
     view.boxes = world.boxes.filter(b => b.kind === 'floor' || (Math.max(b.min.x - p.x, 0, p.x - b.max.x) ** 2 + Math.max(b.min.z - p.z, 0, p.z - b.max.z) ** 2 < R2 && b.min.y < p.y + 4.6 && b.max.y > p.y - 2)); view.edges = null; view.edgesN = -1; };
   const S = { rig, world: view, worldAll: world, opt: { footAssist: false, wallRest: false, rockOver: true }, inp: null, body: null, motion: null, clip: null, climb: null, clipSet: clips ? makeClipSet(clips) : null, useClip: !!clips, tick: 0, acts: acts && acts.clips ? acts : null }; // acts = 받은 동작 전부(동작 보기용 자료) — 동작 재생 전환(clipact.js)이 쓴다. 캡처 빌드에만 있다
   const ground = () => { S.motion = makeMotion(rig, S.body); S.clip = S.clipSet ? makeClipState(S.clipSet, rig, S.body) : null; if (S.clip) S.clip.world = view; if (S.clip && S.useClip) { S.clip.w = 1; S.clip.on = true; S.clip.init = true; } };
+  // 계산 자세와 손가락 상태를 모두 확정한 뒤 시각 모델에 한 번 알린다.
+  const poseReaders = new Set();
+  S.onPose = reader => { poseReaders.add(reader); reader(S); return () => poseReaders.delete(reader); };
+  const publishPose = () => { for (const reader of poseReaders) reader(S); };
   const pose = dt => {
     const K = S.climb;
     if (K.on) { poseClimb(S); if (S.tc) S.tc.a = 0; }
     else { poseProc(S.motion, S.body); if (S.clip) { S.clip.reach = S.climb.hands.map(h => h.st === 'reach'); poseClip(S.clip, S.motion, S.body, view, groundAt, dt); } outBlend(S, dt); torsoClear(S, dt); groundHands(S, dt); measure(S.motion, S.body); }
     afterPose(S);
   };
-  S.reset = o => { S.body = o ? makeBody(new THREE.Vector3(...o.pos), o.yaw ?? 0) : makeBody(); viewAt = null; cull(); S.climb = makeClimb(); ground(); S.tick = 0; S.pjLast = null; S.pw = null; S.poleS = null; S.tc = null; S.fing = [0.3, 0.3]; S.pron = [1, 1]; S.gw = [0, 0]; pose(0); };
+  S.reset = o => { clearImpact(S); S.lastImpactGrab=null; S.body = o ? makeBody(new THREE.Vector3(...o.pos), o.yaw ?? 0) : makeBody(); viewAt = null; cull(); S.climb = makeClimb(); ground(); S.tick = 0; S.pjLast = null; S.pw = null; S.poleS = null; S.tc = null; S.fing = [0.3, 0.3]; S.pron = [1, 1]; S.gw = [0, 0]; pose(0); publishPose(); };
   S.step = inp => {
+    if(S.impact){ S.body.t+=PHY.DT; S.climb.tick=S.tick; S.inp=inp; S.body.events.length=0; S.climb.events.length=0; cull(); if(impactGrabTick(S,inp)){stepClimb(S,inp,PHY.DT);pose(PHY.DT);fingStep(PHY.DT);}else stepImpact(S,PHY.DT); S.tick++; publishPose(); return; }
+    const impactBefore=S.opt.impactPhysics?watchImpact(S):null;
     // p3d-0.17.17 파워 점프(옵션 powerJump): 지상 계산(controller.js)은 설정을 보지 않으므로 입력에 표시를 실어 넘긴다. 벽에 있는 동안에는 지상의 앉기 상태를 지운다(벽에서 돌아와 저절로 뛰지 않게)
     if (optEffect(S.opt).pjump) { inp = { ...inp, pj: true }; if (S.climb.on) { S.body.pj = null; S.body.charging = false; S.body.charge = 0; } }
     cull(); const K = S.climb; K.events.length = 0; K.tick = S.tick; K.exited = false; S.inp = inp;
@@ -48,13 +56,15 @@ export function makeSim(rig, world, clips = null, acts = null) {
     if (!K.on && !rj) downTick(S, inp);
     // p3d-0.18.0 동작 중심 등반(옵션 clipClimb — clipclimb.js): 벽 쪽으로 걸어 붙으면 이 걸음부터 벽 문맥(받은 동작의 재생)
     if (!K.on && !rj) ccEnter(S, inp);
+    let bodyStepped=false;
     if (K.on) { stepClimb(S, inp, PHY.DT); if (K.exited) toGround(); }
     // B3: 웅크린 채 점프도 0.08초에 뜬다. 자작 모션은 p3d-0.8.0, 캡처 모션은 p3d-0.8.2(엉덩이 오름을 늦추는 처리, clipmotion.js)에서 풀었다
     // p3d-0.17.31 높은 모서리에서 멈춤(옵션 topDown — climb.js downGuard): 걸음 계산 뒤에 자리를 고치고 동작 계산은 고친 자리로
-    else { const p0 = S.body.pos.clone(), on0 = S.body.onGround; stepBody(S.body, inp, view); downGuard(S, p0, on0); if (rj) S.body.events.push({ type: 'takeoff', t: S.body.t, vy: rj.vy }); stepMotion(S.motion, S.body, inp, view, groundAt, PHY.DT); if (S.clip) { S.clip.holdIdle = !globalThis.OLDGNDSH && !!S.climb && !S.climb.on && S.climb.hands.some(h => h.st === 'reach'); stepClip(S.clip, S.motion, S.body, inp, PHY.DT, S.useClip); } }
+    else { bodyStepped=true; const p0 = S.body.pos.clone(), on0 = S.body.onGround; stepBody(S.body, inp, view); downGuard(S, p0, on0); if (rj) S.body.events.push({ type: 'takeoff', t: S.body.t, vy: rj.vy }); stepMotion(S.motion, S.body, inp, view, groundAt, PHY.DT); if (S.clip) { S.clip.holdIdle = !globalThis.OLDGNDSH && !!S.climb && !S.climb.on && S.climb.hands.some(h => h.st === 'reach'); stepClip(S.clip, S.motion, S.body, inp, PHY.DT, S.useClip); } }
     // 파워 점프의 마지막 뜀(화면·시험이 읽는다 — 계산은 읽지 않는다): 지상 = 밀기 시작 사건, 벽 = 밀기가 시작된 걸음
     { const e = !K.on && S.body.events.find(x => x.type === 'push' && x.pj); if (e) S.pjLast = { ctx: 'ground', k: e.k, tap: !!e.tap, tick: S.tick }; else if (K.on && K.push && K.push.pj && !K.push.seen) { K.push.seen = true; S.pjLast = { ctx: 'wall', k: K.push.k, tap: !!K.push.tap, sit: K.push.sit, tick: S.tick }; } }
-    pose(PHY.DT); fingStep(PHY.DT); S.tick++;
+    if(bodyStepped && impactBefore && observeImpact(S,impactBefore)){ stepImpact(S,PHY.DT); S.tick++; publishPose(); return; }
+    pose(PHY.DT); fingStep(PHY.DT); S.tick++; publishPose();
   };
   // 손가락의 굽힘(0 = 편 손, 0.3 = 쉬는 손, 1 = 잡은 손). 제어 뼈대에는 손가락이 없어 그림(human.js)이 이 값을 읽는다. 계산 걸음에서만 바뀐다(그리기 빈도와 무관)
   // S.pron = 놓인 손의 아래팔 비틀기(0 = 손바닥이 팔꿈치 안쪽 쪽 = 잡을 때의 방향, 1 = 손바닥이 몸 쪽 = 늘어뜨린 손의 편한 방향). 제어 뼈대의 손은 늘 앞 방향이라 그림에서만 돌린다

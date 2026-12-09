@@ -1,0 +1,615 @@
+{
+  "start": {
+    "pos": [
+      -2.73,
+      0,
+      1.25
+    ],
+    "yaw": 3.141592653589793
+  },
+  "opts": {
+    "handMode": 2,
+    "grabAssist": true,
+    "poseAssist": true,
+    "easy": true,
+    "autoBody": true,
+    "keepHold": false,
+    "press": true,
+    "linkPose": true,
+    "planReach": true,
+    "autoGuard": true,
+    "wClear": false,
+    "handDry": false,
+    "bodyPass": true,
+    "highStep": false,
+    "softGrip": true,
+    "bodyUse": true,
+    "bodyKeys": true,
+    "sideStep": true,
+    "pickBack": true,
+    "kneeRoom": true,
+    "hipOver": true,
+    "topOut": false,
+    "topClip": true,
+    "topUta": true,
+    "topDown": false,
+    "footHolds": false,
+    "footSnap": false,
+    "relJump": true,
+    "powerJump": true,
+    "palmPress": false,
+    "clipClimb": true,
+    "ccPick": true,
+    "footAssist": false,
+    "wallRest": false,
+    "diag": false,
+    "helpAll": false,
+    "helpFold": true,
+    "dev": false,
+    "oldPose": false
+  },
+  "inputs": [
+    [
+      20,
+      {
+        "mx": 0,
+        "mz": 0,
+        "downMove": false,
+        "run": false,
+        "crouch": false,
+        "jump": false,
+        "cx": 0,
+        "cy": 0,
+        "bu": {
+          "hip": 0,
+          "lean": 0,
+          "tw": 0
+        },
+        "cxSign": 1,
+        "reach": [
+          null,
+          null
+        ],
+        "look": null,
+        "aimHand": null,
+        "pickI": null
+      }
+    ],
+    [
+      32,
+      {
+        "mx": 0.7071067811865477,
+        "mz": -0.7071067811865474,
+        "downMove": false,
+        "run": false,
+        "crouch": false,
+        "jump": false,
+        "cx": 0,
+        "cy": 0,
+        "bu": {
+          "hip": 0,
+          "lean": 0,
+          "tw": 0
+        },
+        "cxSign": 1,
+        "reach": [
+          null,
+          null
+        ],
+        "look": null,
+        "aimHand": null,
+        "pickI": null
+      }
+    ],
+    [
+      24,
+      {
+        "mx": 1.2246467991473532e-16,
+        "mz": -1,
+        "downMove": false,
+        "run": false,
+        "crouch": false,
+        "jump": false,
+        "cx": 0,
+        "cy": 0,
+        "bu": {
+          "hip": 0,
+          "lean": 0,
+          "tw": 0
+        },
+        "cxSign": 1,
+        "reach": [
+          null,
+          null
+        ],
+        "look": null,
+        "aimHand": null,
+        "pickI": null
+      }
+    ],
+    [
+      24,
+      {
+        "mx": 0,
+        "mz": 0,
+        "downMove": false,
+        "run": false,
+        "crouch": false,
+        "jump": false,
+        "cx": 0,
+        "cy": 0,
+        "bu": {
+          "hip": 0,
+          "lean": 0,
+          "tw": 0
+        },
+        "cxSign": 1,
+        "reach": [
+          null,
+          null
+        ],
+        "look": null,
+        "aimHand": null,
+        "pickI": null
+      }
+    ],
+    [
+      36,
+      {
+        "mx": 0,
+        "mz": 0,
+        "downMove": false,
+        "run": false,
+        "crouch": false,
+        "jump": false,
+        "cx": 0,
+        "cy": 0,
+        "bu": {
+          "hip": 0,
+          "lean": 0,
+          "tw": 0
+        },
+        "cxSign": 1,
+        "reach": [
+          null,
+          null
+        ],
+        "look": [
+          -2.4241278620717694,
+          1.491,
+          0.2878583069108025
+        ],
+        "aimHand": [
+          -2.4241278620717694,
+          1.491,
+          0.29
+        ],
+        "pickI": null
+      }
+    ],
+    [
+      1,
+      {
+        "mx": 0,
+        "mz": 0,
+        "downMove": false,
+        "run": false,
+        "crouch": false,
+        "jump": false,
+        "cx": 0,
+        "cy": 0,
+        "bu": {
+          "hip": 0,
+          "lean": 0,
+          "tw": 0
+        },
+        "cxSign": 1,
+        "reach": [
+          [
+            -2.4241278620717694,
+            1.491,
+            0.29
+          ],
+          null
+        ],
+        "look": [
+          -2.4241278620717694,
+          1.491,
+          0.2878583069108025
+        ],
+        "aimHand": [
+          -2.4241278620717694,
+          1.491,
+          0.29
+        ],
+        "pickI": null,
+        "cmd": [
+          {
+            "type": "hand",
+            "i": 0,
+            "p": [
+              -2.4241278620717694,
+              1.491,
+              0.29
+            ],
+            "hold": true
+          }
+        ]
+      }
+    ],
+    [
+      1,
+      {
+        "mx": 0,
+        "mz": 0,
+        "downMove": false,
+        "run": false,
+        "crouch": false,
+        "jump": false,
+        "cx": 0,
+        "cy": 0,
+        "bu": {
+          "hip": 0,
+          "lean": 0,
+          "tw": 0
+        },
+        "cxSign": 1,
+        "reach": [
+          [
+            -2.4241278620717694,
+            1.491,
+            0.29
+          ],
+          null
+        ],
+        "look": [
+          -2.4241278620717694,
+          1.491,
+          0.2878583069108025
+        ],
+        "aimHand": [
+          -2.4241278620717694,
+          1.491,
+          0.29
+        ],
+        "pickI": null
+      }
+    ],
+    [
+      1,
+      {
+        "mx": 0,
+        "mz": 0,
+        "downMove": false,
+        "run": false,
+        "crouch": false,
+        "jump": false,
+        "cx": 0,
+        "cy": 0,
+        "bu": {
+          "hip": 0,
+          "lean": 0,
+          "tw": 0
+        },
+        "cxSign": 1,
+        "reach": [
+          null,
+          null
+        ],
+        "look": [
+          -2.4241278620717694,
+          1.491,
+          0.2878583069108025
+        ],
+        "aimHand": [
+          -2.4241278620717694,
+          1.491,
+          0.29
+        ],
+        "pickI": null,
+        "cmd": [
+          {
+            "type": "handUp",
+            "i": 0
+          }
+        ]
+      }
+    ],
+    [
+      169,
+      {
+        "mx": 0,
+        "mz": 0,
+        "downMove": false,
+        "run": false,
+        "crouch": false,
+        "jump": false,
+        "cx": 0,
+        "cy": 0,
+        "bu": {
+          "hip": 0,
+          "lean": 0,
+          "tw": 0
+        },
+        "cxSign": 1,
+        "reach": [
+          null,
+          null
+        ],
+        "look": [
+          -2.4241278620717694,
+          1.491,
+          0.2878583069108025
+        ],
+        "aimHand": [
+          -2.4241278620717694,
+          1.491,
+          0.29
+        ],
+        "pickI": null
+      }
+    ],
+    [
+      18,
+      {
+        "mx": 0,
+        "mz": 0,
+        "downMove": false,
+        "run": false,
+        "crouch": false,
+        "jump": false,
+        "cx": 0,
+        "cy": 0,
+        "bu": {
+          "hip": 0,
+          "lean": 0,
+          "tw": 0
+        },
+        "cxSign": 1,
+        "reach": [
+          null,
+          null
+        ],
+        "look": [
+          -2.402360790023681,
+          0.7382572372379852,
+          0.20000000000000018
+        ],
+        "aimHand": [
+          -2.402360790023681,
+          0.751,
+          0.2
+        ],
+        "pickI": null
+      }
+    ],
+    [
+      1,
+      {
+        "mx": 0,
+        "mz": 0,
+        "downMove": false,
+        "run": false,
+        "crouch": false,
+        "jump": false,
+        "cx": 0,
+        "cy": 0,
+        "bu": {
+          "hip": 0,
+          "lean": 0,
+          "tw": 0
+        },
+        "cxSign": 1,
+        "reach": [
+          false,
+          null
+        ],
+        "look": [
+          -2.402360790023681,
+          0.7382572372379852,
+          0.20000000000000018
+        ],
+        "aimHand": [
+          -2.402360790023681,
+          0.751,
+          0.2
+        ],
+        "pickI": null,
+        "cmd": [
+          {
+            "type": "foot",
+            "i": 0,
+            "p": [
+              -2.402360790023681,
+              0.7382572372379852,
+              0.20000000000000018
+            ],
+            "hold": false
+          }
+        ]
+      }
+    ],
+    [
+      143,
+      {
+        "mx": 0,
+        "mz": 0,
+        "downMove": false,
+        "run": false,
+        "crouch": false,
+        "jump": false,
+        "cx": 0,
+        "cy": 0,
+        "bu": {
+          "hip": 0,
+          "lean": 0,
+          "tw": 0
+        },
+        "cxSign": 1,
+        "reach": [
+          false,
+          null
+        ],
+        "look": [
+          -2.402360790023681,
+          0.7382572372379852,
+          0.20000000000000018
+        ],
+        "aimHand": [
+          -2.402360790023681,
+          0.751,
+          0.2
+        ],
+        "pickI": null
+      }
+    ],
+    [
+      24,
+      {
+        "mx": 0,
+        "mz": 0,
+        "downMove": false,
+        "run": false,
+        "crouch": false,
+        "jump": false,
+        "cx": 0,
+        "cy": 0,
+        "bu": {
+          "hip": 0,
+          "lean": 0,
+          "tw": 0
+        },
+        "cxSign": 1,
+        "reach": [
+          false,
+          null
+        ],
+        "look": [
+          -1.9689256157566906,
+          1.491,
+          0.2895499868664455
+        ],
+        "aimHand": [
+          -1.9689256157566906,
+          1.491,
+          0.29
+        ],
+        "pickI": null
+      }
+    ],
+    [
+      12,
+      {
+        "mx": 0,
+        "mz": 0,
+        "downMove": false,
+        "run": false,
+        "crouch": false,
+        "jump": false,
+        "cx": 0,
+        "cy": 0,
+        "bu": {
+          "hip": 0,
+          "lean": 0,
+          "tw": 0
+        },
+        "cxSign": 1,
+        "reach": [
+          false,
+          null
+        ],
+        "look": [
+          -1.9689256157566906,
+          1.491,
+          0.2895499868664455
+        ],
+        "aimHand": [
+          -1.9689256157566906,
+          1.491,
+          0.29
+        ],
+        "pickI": 1
+      }
+    ],
+    [
+      1,
+      {
+        "mx": 0,
+        "mz": 0,
+        "downMove": false,
+        "run": false,
+        "crouch": false,
+        "jump": false,
+        "cx": 0,
+        "cy": 0,
+        "bu": {
+          "hip": 0,
+          "lean": 0,
+          "tw": 0
+        },
+        "cxSign": 1,
+        "reach": [
+          false,
+          null
+        ],
+        "look": [
+          -1.9689256157566906,
+          1.491,
+          0.2895499868664455
+        ],
+        "aimHand": [
+          -1.9689256157566906,
+          1.491,
+          0.29
+        ],
+        "pickI": null,
+        "cmd": [
+          {
+            "type": "hand",
+            "i": 1,
+            "p": [
+              -1.9689256157566906,
+              1.491,
+              0.29
+            ],
+            "pick": true
+          }
+        ]
+      }
+    ],
+    [
+      159,
+      {
+        "mx": 0,
+        "mz": 0,
+        "downMove": false,
+        "run": false,
+        "crouch": false,
+        "jump": false,
+        "cx": 0,
+        "cy": 0,
+        "bu": {
+          "hip": 0,
+          "lean": 0,
+          "tw": 0
+        },
+        "cxSign": 1,
+        "reach": [
+          false,
+          null
+        ],
+        "look": [
+          -1.9689256157566906,
+          1.491,
+          0.2895499868664455
+        ],
+        "aimHand": [
+          -1.9689256157566906,
+          1.491,
+          0.29
+        ],
+        "pickI": null
+      }
+    ]
+  ]
+}

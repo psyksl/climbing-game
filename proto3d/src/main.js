@@ -1,3 +1,4 @@
+import {impactInfo} from './impact.js';
 // 등반 게임 3D 모션 시제품(W0·W1 첫 판). 실행: climb3d.html을 브라우저로 연다.
 // 고정 간격 1/120초로 이동·상태·자세를 모두 계산하고(sim.js), 그림은 확정된 자세를 화면 빠르기대로 보여 주기만 한다.
 import * as THREE from 'three';
@@ -23,7 +24,7 @@ import { isAlleyData, makeAlleyWorld, alleyLanded, addAlleyArt, addAlleyDebug } 
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.18.7';
+export const VERSION = 'p3d-0.18.36';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -60,7 +61,7 @@ if (world.alley) { Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7
 if (ARENA_ART) addArenaArt(THREE, scene, world, ARENA_ART); // 클라이밍장은 12m 벽을 멀리서도 보게 안개를 멀리
 const rig = buildCharacter(); scene.add(rig.root);
 const skel = new THREE.SkeletonHelper(rig.mesh); skel.visible = false; scene.add(skel);
-// 사람형 몸(p3d-0.10.0, 기본): 제어 뼈대(rig)는 계산에만 쓰고 숨긴다. 그릴 때마다 제어 뼈대의 확정된 자세를 새 몸에 옮긴다(human.js — 계산 상태를 바꾸지 않는다). 옛 몸: 주소에 ?body=old
+// 사람형 몸: 제어 자세 확정 뒤 고정 틱에서 새 몸을 갱신한다. 그리기는 확정된 몸을 읽는다. 옛 몸: ?body=old
 const human = BODY === 'human' ? buildHuman() : null, retarget = human ? makeRetarget(rig, human) : null;
 if (human) { scene.add(human.root); rig.mesh.visible = false; }
 // 진단(p3d-0.17.12, GPT 0.17.9 검토 ③ "접촉점과 힘 방향을 디버그 화면에"): 개발 모드(F2)에서 진단(I)을 켜면 잡은 손마다 접촉점(손가락으로 누르는 손 = 패드들의 가운데 · 그 밖 = 잡은 자리)에 점,
@@ -70,8 +71,9 @@ const hDiag = [0, 1].map(() => { const g = new THREE.Group(), dot = new THREE.Me
 const hDiagDraw = () => { const on = (OPT.dev && OPT.diag) || globalThis.HANDDIAG, K = sim.climb, BW = 70 * 9.81; for (const i of [0, 1]) { const D = hDiag[i], h = K && K.hands ? K.hands[i] : null; D.g.visible = !!(on && K.on && h && h.st === 'hold'); if (!D.g.visible) continue;
     const hp = retarget && retarget.info && retarget.info.hp ? retarget.info.hp[i ? 'r' : 'l'] : null, pads = hp && hp.halfPads, p = pads && pads.length ? pads.reduce((a, v) => a.add(new THREE.Vector3(...v)), new THREE.Vector3()).multiplyScalar(1 / pads.length) : h.grip.clone();
     D.dot.position.copy(p); const F = h.F ? h.F.clone().negate() : new THREE.Vector3(), L = F.length(); D.arr.visible = L > 1; if (L > 1) { D.arr.position.copy(p); D.arr.setDirection(F.clone().multiplyScalar(1 / L)); D.arr.setLength(Math.max(0.06, Math.min(1, L / BW) * 0.3), 0.045, 0.028); } } };
-const draw = () => { if (human) retarget.apply(sim.fing, sim.pron, sim.climb, sim.world, sim.gw); hDiagDraw(); renderer.render(scene, camera); };
+const draw = () => { hDiagDraw(); renderer.render(scene, camera); };
 const sim = makeSim(rig, world, CLIPS, GALLERY);
+if (retarget) retarget.bind(sim);
 // 벽 자료로 연 벽은 자료의 시작 자리에서 시작한다(클라이밍장은 전처럼 방 가운데 — 벽을 등지고)
 if (world.custom && world.spawn) sim.reset(world.spawn);
 let body = sim.body;
@@ -87,7 +89,7 @@ loadKeys();
 const input = makeInput(renderer.domElement);
 const pending = []; // 다음 계산 걸음에 한 번만 들어갈 명령(손발 보내기·놓기)
 // 고를 수 있는 조작 설정(저장됨). handMode 1 = 눌러 보내기, 2 = 누르는 동안 뻗기(떼면 잡기). footAssist = 발 보조(간편 조작). diag = 진단 정보. helpAll = 조작표 모두 보기
-const OPT = { handMode: 1, grabAssist: true, poseAssist: true, easy: true, autoBody: true, keepHold: false, press: true, linkPose: true, planReach: true, autoGuard: true, wClear: false, handDry: false, bodyPass: false, highStep: false, softGrip: false, bodyUse: false, bodyKeys: false, sideStep: false, pickBack: true, kneeRoom: false, hipOver: true, topOut: false, topClip: false, topUta: false, topDown: false, footHolds: false, footSnap: false, relJump: true, powerJump: true, palmPress: false, clipClimb: false, ccPick: false, footAssist: false, wallRest: false, diag: false, helpAll: false, helpFold: true, dev: false, oldPose: false };
+const OPT = { impactPhysics: false, impactCatch: true, impactHandPin: true, impactJoin: true, impactCarry: true, handMode: 1, grabAssist: true, poseAssist: true, easy: true, autoBody: true, keepHold: false, press: true, linkPose: true, planReach: true, autoGuard: true, wClear: false, handDry: false, bodyPass: false, highStep: false, softGrip: false, bodyUse: false, bodyKeys: false, sideStep: false, pickBack: true, kneeRoom: false, hipOver: true, topOut: false, topClip: false, topUta: false, topDown: false, footHolds: false, footSnap: false, relJump: true, powerJump: true, palmPress: false, clipClimb: false, ccPick: false, footAssist: false, wallRest: false, diag: false, helpAll: false, helpFold: true, dev: false, oldPose: false };
 // 조작표 접힘(p3d-0.15.5: 새 프로필의 기본 = 접힘). 저장된 값은 사용자가 K로 직접 고른 것(helpFoldSet)일 때만 따른다 — 0.15.3·0.15.4는 고르지 않아도 기본값(펼침)을 저장했다
 // 발 보조(p3d-0.15.7, 사용자 결정 2026-11-28: **기본 끔** — 직접 디디는 것이 기본. F = 켬(초보자용 자동 발, 옵션으로 남긴다)). 저장된 값은 사용자가 F로 직접 고른 것(footAssistSet)일 때만 따른다 —
 //   0.15.6까지는 고르지 않아도 옛 기본값(켬)을 저장했으므로, 그 값이 새 기본을 덮어쓰지 않게 한다. 주소의 ?foot=1|0 이 저장된 값보다 먼저다(시험·비교 진입 파일이 켬·끔을 분명히 적는다)
@@ -116,6 +118,11 @@ urlOpt('wclear', 'wClear');
 urlOpt('dry', 'handDry');
 urlOpt('pass', 'bodyPass');
 urlOpt('high', 'highStep');
+urlOpt('impact', 'impactPhysics');
+urlOpt('catch', 'impactCatch');
+urlOpt('hpin', 'impactHandPin');
+urlOpt('ijoin', 'impactJoin');
+urlOpt('icarry', 'impactCarry');
 urlOpt('soft', 'softGrip');
 urlOpt('use', 'bodyUse');
 urlOpt('keys', 'bodyKeys');
@@ -138,7 +145,7 @@ const saveOpt = () => { if (MANUAL) return; const o = { ...OPT }; for (const k o
 const PLAY = { segs: [], cur: null, KEEP: 4, MAX: 120 * 900, TRACE_N: 120 * 90 };
 const playOpt = () => JSON.stringify(OPT);
 function syncOpt() { if (PLAY.cur) { const js = playOpt(); if (js !== PLAY.cur.optS) { PLAY.cur.optS = js; PLAY.cur.optEv.push({ k: sim.tick, opt: JSON.parse(js) }); } }
-  for (const k of ['footAssist', 'grabAssist', 'poseAssist', 'easy', 'autoBody', 'keepHold', 'press', 'linkPose', 'planReach', 'autoGuard', 'wClear', 'handDry', 'bodyPass', 'highStep', 'softGrip', 'bodyUse', 'bodyKeys', 'sideStep', 'pickBack', 'kneeRoom', 'hipOver', 'topOut', 'topClip', 'topUta', 'topDown', 'footHolds', 'footSnap', 'relJump', 'powerJump', 'palmPress', 'clipClimb', 'ccPick', 'wallRest']) sim.opt[k] = OPT[k]; sim.climb.oldPose = OPT.oldPose; DIAG = !!(OPT.dev && DIAG); input.setDev(OPT.dev); }
+  for (const k of ['impactPhysics', 'impactCatch', 'impactHandPin', 'impactJoin', 'impactCarry', 'footAssist', 'grabAssist', 'poseAssist', 'easy', 'autoBody', 'keepHold', 'press', 'linkPose', 'planReach', 'autoGuard', 'wClear', 'handDry', 'bodyPass', 'highStep', 'softGrip', 'bodyUse', 'bodyKeys', 'sideStep', 'pickBack', 'kneeRoom', 'hipOver', 'topOut', 'topClip', 'topUta', 'topDown', 'footHolds', 'footSnap', 'relJump', 'powerJump', 'palmPress', 'clipClimb', 'ccPick', 'wallRest']) sim.opt[k] = OPT[k]; sim.climb.oldPose = OPT.oldPose; DIAG = !!(OPT.dev && DIAG); input.setDev(OPT.dev); }
 syncOpt();
 // 열 때 실제로 적용된 설정을 한 번 적는다(p3d-0.15.8, GPT: 예전 저장값에 새 기본이 묻히지 않는지 확인할 수 있게). 계산이 읽는 값(sim.effect) 그대로
 try { console.info('[p3d 설정] ' + VERSION + ' ' + JSON.stringify({ ...sim.effect(), 발_보조: !!OPT.footAssist, 손_조작: OPT.handMode, 저장값을_따른_항목: Object.keys(SAVED0).filter(k => !/Set$/.test(k)), 주소로_정한_항목: [...URLK] })); } catch (e) { /* 기록만 */ }
@@ -245,7 +252,7 @@ function wallStart() { if (gal.on) galOpen(false);
 // 누르는 동안 뻗던 손을 거둔다(B2): 시점 보기 전환·손 조작 방식 바꾸기·창이 가려지거나 포커스를 잃음. 새로 잡지 않고 다른 접촉은 그대로 둔다
 // p3d-0.8.3(GPT P1-A): 아직 읽지 않은 누름도 버린다. 단추를 누른 뒤 첫 화면 프레임이 오기 전에 마우스가 화면을 벗어나면, 취소할 때는 아직 뻗기(aim.held)가 없어 아무것도 하지 않고
 // 바로 뒤의 readCommands가 그 누름으로 새 뻗기 명령을 만들었다. 손발 단추의 누름 자체를 버려(input.kill) 이번 프레임에도, 누른 채 돌아온 뒤에도 명령이 되지 않게 한다. 이미 붙은 손발은 건드리지 않는다
-function cancelHolds(why = '') { for (const i of [0, 1]) { const dead = input.kill(i ? 'limbR' : 'limbL'), g = gest.open[i]; if (aim.held[i]) { aim.held[i] = null; pending.push({ type: 'handCancel', i }); } if (aim.pick[i]) { aim.pick[i] = false; if (g) { g.cancelled = why || 'cancel'; gest.open[i] = null; } } if (g && dead) { g.cancelled = why || 'cancel'; gest.open[i] = null; } } }
+function cancelHolds(why = '') { for (const i of [0, 1]) { const dead = input.kill(i ? 'limbR' : 'limbL'), g = gest.open[i]; const airPending = !globalThis.OLDCCTWOCATCH && sim.climb.ccAirClicks?.[i], carried = sim.climb.act?.cmd?.impactCarry && sim.climb.act.cmd.k === i; if (aim.held[i] || airPending || carried) { aim.held[i] = null; pending.push({ type: 'handCancel', i }); } if (aim.pick[i]) { aim.pick[i] = false; if (g) { g.cancelled = why || 'cancel'; gest.open[i] = null; } } if (g && dead) { g.cancelled = why || 'cancel'; gest.open[i] = null; } } }
 // 누름 하나의 수명 기록(진단·시험용): 누른 순간의 문맥·땅/공중·손발 대상·보내는 방식, 명령이 나갔는지, 취소됐는지. 떼는 순간의 상태로 다시 해석하지 않는다는 것을 시험이 이 기록으로 본다
 const gest = { open: [null, null], log: [] };
 let lostFocus = false;
@@ -512,6 +519,7 @@ const LOG_KO = { cancel: '취소', grab: '잡음', reject: '거부', release: '�
 function perfLine() { const w = perfWin(); return w ? `<div class=dim>실행(최근 ${w.n}프레임) ${w.fps.toFixed(0)} fps · 가장 긴 프레임 ${w.maxMs.toFixed(0)}ms · CPU 계산 시간 ${w.stepMs.toFixed(1)}ms/프레임 · 화면 갱신 처리 시간 ${w.drawMs.toFixed(1)}ms/프레임(그리기 호출까지. 그래픽 카드의 전체 비용이 아니다) · 게임 시간 ÷ 실제 시간 ${(w.simRatio * 100).toFixed(0)}% · 버린 시간 ${w.drop.toFixed(2)}초(전체 ${PERF.drop.toFixed(2)}초)</div>` : ''; }
 function drawHud(fps) {
   drawPj();
+  if(sim.impact){ const d=impactInfo(sim); hud.innerHTML=`<div class=ver>${VERSION} · 추락 충돌 시험</div><div>${d.reason==='wall'?'벽 충돌':d.reason==='obstacle'?'돌출부 충돌':'강한 착지'} · ${d.settled?'멈춤':'충돌 계산 중'}</div><div>${d.grab?.why||'좌/우 클릭 = 재잡기 시도'}<br>R = 처음 자리로 · 자동 일어나기는 아직 없음</div>`; return; }
   if (gal.on) { const c = galClip(); hud.innerHTML = `<div class=ver>3D 모션 시제품 ${VERSION} · ${BODY === 'old' ? '옛 몸(자작)' : '사람형 몸(Quaternius 마네킹, CC0)'}</div><div><b>동작 보기</b> ${gal.i + 1} / ${gal.names.length} &nbsp; <b>${gal.names[gal.i]}</b></div><div><b>분류</b> ${c.cat} &nbsp; <b>지형</b> ${KIND_KO[c.kind] || '-'}${gal.props ? '' : '(숨김)'}${gal.built && gal.built.info.removed ? ` · 맞지 않아 뺀 조각 ${gal.built.info.removed}개` : c.kind !== 'ground' && gal.built && !gal.built.info.pieces ? ' · 조각 없음(손발 자리로는 지형을 정하지 못함)' : ''} &nbsp; <b>시각</b> ${Math.min(gal.t, c.dur).toFixed(2)} / ${c.dur.toFixed(2)}초</div><div class=slow>시연 · 물리 판정 없음</div><div class=dim>받은 동작을 이 캐릭터로 옮겨 지형에 맞춰 튼 것입니다. 잡을 수 있는지·버티는지는 따지지 않습니다(게임 계산은 멈춤).<br>지형은 이 동작에서 손발이 닿는 자리로 만든 임시 조각입니다. 점 = 닿아 있는 손발(붉은색 왼쪽, 푸른색 오른쪽)</div><div class=${slow ? 'slow' : 'real'}>${slow ? '느리게 ×0.25' : '실제 속도'}</div>`; return; }
   const v = Math.hypot(body.vel.x, body.vel.z), st = sim.motion.stats, K = sim.climb;
   const C = sim.clip, cap = C && C.w > 0.5, footName = (L, i) => cap ? (C.feet[i].step ? '고쳐 디딤' : C.feet[i].lock ? (C.feet[i].kind === 'heel' ? '디딤(뒤꿈치)' : '디딤(발끝)') : '옮기는 중') : L.mode === 'plant' ? (L.heel > 0 ? '디딤(뒤꿈치 듦)' : '디딤') : L.mode === 'swing' ? '옮기는 중' : '공중';
@@ -592,6 +600,8 @@ function frame(now) {
   // 입력 계측(p3d-0.17.4 뒤, 시험이 globalThis.P3TRACE 배열을 둘 때만 — 읽기만): 이 프레임의 문맥·키 상태·계산에 넘기는 입력
   if (!paused && DSC && DSC.busy()) { DSC.tick(); updateCamera(dtR); draw(); drawHud(fpsS); } // 카드 시험 장면을 준비하는 동안(입력은 받지 않는다)
   else if (!paused) { const inpF = readInput(); if (globalThis.P3TRACE) P3TRACE.push({ f: 'frame', now: +now.toFixed(2), raw: +raw.toFixed(4), dtR: +dtR.toFixed(4), acc: +acc.toFixed(4), mode: input.st.mode, focus: document.hasFocus(), keys: input.peek(), jump: !!inpF.jump, tick: sim.tick }); frameCore(dtR, inpF); } else draw();
+  // 복귀한 프레임 사이의 새 놓기 입력도 벽 문맥으로 받는다.
+  if (!gal.on && !viewMode && sim.climb.on && sim.climb.act?.cmd?.impactCarry) input.setMode('wall');
   // 실행 성능 기록: 게임 계산을 한 프레임만 센다(멈춤·동작 보기는 빼고). 버린 시간 = 프레임 간격이 0.1초를 넘어 계산에 넣지 않은 몫
   if (PERF.cur) { const c = PERF.cur, lost = raw - dtR; PERF.frames++; PERF.real += raw; PERF.sim += c[0]; PERF.drop += lost; PERF.maxMs = Math.max(PERF.maxMs, raw * 1000); if (raw > 0.025) PERF.long++; PERF.stepMs += c[1]; PERF.drawMs += c[2]; PERF.steps += c[3]; PERF.win.push([raw, c[0], c[1], c[2], lost]); if (PERF.win.length > 300) PERF.win.shift(); }
   drawTags(); // 시험이 걸음을 직접 진행하는 동안 화면 쪽 계산은 멈춘다
@@ -605,6 +615,7 @@ document.title = `등반 3D 모션 시제품 ${VERSION}${CLIPS ? ' · 캡처 동
 window.__p3 = {
   perf: reset => { const r = { 프레임: PERF.frames, 실제_초: +PERF.real.toFixed(3), 게임_초: +PERF.sim.toFixed(3), 게임_실제_비: +(PERF.sim / Math.max(1e-6, PERF.real)).toFixed(4), 버린_초: +PERF.drop.toFixed(3), 평균_fps: +(PERF.frames / Math.max(1e-6, PERF.real)).toFixed(1), 가장_긴_프레임_ms: +PERF.maxMs.toFixed(1), 프레임_25ms_넘음: PERF.long, 계산_ms_프레임당: +(PERF.stepMs / Math.max(1, PERF.frames)).toFixed(3), 계산_ms_걸음당: +(PERF.stepMs / Math.max(1, PERF.steps)).toFixed(4), 그리기_ms_프레임당: +(PERF.drawMs / Math.max(1, PERF.frames)).toFixed(3), 느리게: slow }; if (reset) Object.assign(PERF, { frames: 0, real: 0, sim: 0, drop: 0, maxMs: 0, long: 0, stepMs: 0, drawMs: 0, steps: 0, win: [] }); return r; },
   // posture: 시험용 자세 규칙 바꾸기(p3d-0.10.1)
+  impact: () => impactInfo(sim),
   VERSION, BIND, conflicts, PHY, rig, posture(p) { sim.opt.posture = p; sim.ref = p === 'ref' ? REFIDX : null; return !!(p !== 'ref' || (REFIDX && REFIDX.frames)); },
   effect: () => sim.effect(),
   gestures: () => gest.log.map(g => ({ ...g })), aimHeld: () => aim.held.map(v => !!v), aimPick: () => aim.pick.slice(),

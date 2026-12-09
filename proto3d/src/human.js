@@ -6,6 +6,9 @@
 //   ④ 손가락: 제어 뼈대에 없다. sim이 계산 걸음마다 정하는 굽힘 값(S.fing)을 읽어 굽힌다
 import * as THREE from 'three';
 import DATA from './human_data.json' with { type: 'json' };
+import { makeArmResolver } from './armresolve.js';
+import { makeArmTorso } from './armtorso.js';
+import { armExcess } from './anat.js';
 import { DIM } from './rig.js';
 import { makeHandFit, EDGE_D } from './handfit.js';
 import { palmHandDir, CL } from './climb.js';
@@ -97,6 +100,9 @@ const AIR_CURL = [22, 30, 20].map(x => x * Math.PI / 180);
 const ACT_REL = 0.5;
 const FING_T = 1.5, FINGERS = ['index', 'middle', 'ring', 'pinky'], WRIST_MAX = (DIM.grip && DIM.grip.wristMax ? DIM.grip.wristMax : 70) * Math.PI / 180, HAND_TILT = (DIM.grip ? DIM.grip.tilt : 14) * Math.PI / 180, FINGER_R = 0.009, FINGER_RH = 0.012, SH_R = 0.075, PRON = 80 * Math.PI / 180, PRON_MAX = 85 * Math.PI / 180, SCAP_UP = 28 * Math.PI / 180, SCAP_FWD = 10 * Math.PI / 180;
 
+// 충돌 뒤 같은 접점을 계속 잡는 동안에는 손 틀을 다시 고르지 않는다.
+function impactHandFrame(Hd,K,i){const f=Hd?.impactFrame;if(!f?.owner.active||Hd.st!=='hold'||Hd.edge!==f.edge||Hd.grip.distanceToSquared(f.grip)>1e-6||Hd.goal.distanceToSquared(f.wrist)>4e-6)return null;if(Hd.palmS>.001||(K?.act?.palm?.[i]||0)>.01||(K?.act?.over?.[i]||0)>.01||(K?.act?.pre?.[i]||0)>.01)return null;return f;}
+
 // 연결기를 만든다. ctrl = rig.js의 제어 뼈대(쉬는 자세에서 만들어야 한다 — 모든 뼈의 쉬는 회전이 단위 회전)
 export function makeRetarget(ctrl, H) {
   const dirW = (spec, name) => spec === 'up' ? UP.clone() : spec === 'fwd' ? FWD.clone() : spec === 'down' ? V(0, -1, 0) : H.bindP[spec].clone().sub(H.bindP[name]).normalize();
@@ -117,8 +123,28 @@ export function makeRetarget(ctrl, H) {
   const PRD = { l: null, r: null }; // 손바닥 겉 비키기 기록(넘어가는 손 — 시험이 handDbg의 hp.palmRot로 읽음)
   const spine2Fix = H.bindQ.spine_01.clone().slerp(H.bindQ.spine_03, 0.5).invert().multiply(H.bindQ.spine_02);
   const tmp = { maxIKGap: 0 }, armPos0 = Object.fromEntries(['upperarm_l', 'upperarm_r'].map(n => [n, H.bones[n].position.clone()])); // 팔을 곧게 펴려고 옮긴 어깨 자리는 매번 원래 자리에서 다시 시작한다
-  // 원본(T자) 자세로 돌려 둔 뒤 매번 다시 만든다 → 앞 장면의 값에 기대지 않는다(그리기 빈도와 무관)
-  function apply(fing = [0.3, 0.3], pron = [0, 0], K = null, world = null, gwv = null) {
+  // 위팔·아래팔의 표면 표본은 모델마다 한 번 고른다. 어깨 연결부는 검사에서 제외한다.
+  const armSamples = Object.fromEntries(['l', 'r'].map(side => {
+    const samples = [];
+    for (const mesh of H.meshes) {
+      const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+      for (let i = 0; i < position.count; i += 2) {
+        let slot = 0;
+        for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, slot)) slot = k;
+        const name = mesh.skeleton.bones[skinIndex.getComponent(i, slot)].name;
+        if ([`upperarm_${side}`, `lowerarm_${side}`].includes(name) && skinWeight.getComponent(i, slot) > 0.8)
+          samples.push({ mesh, index: i, upper: name.startsWith('upper') });
+      }
+    }
+    return [side, samples];
+  }));
+  const resolveArm = makeArmResolver();
+  const torsoShape = makeArmTorso(H);
+  let boundSim = null, boundStop = null, cached = null; const surfaceHistory = new Map();
+  // 원본(T자)에서 자세를 구성하고, 마지막 팔 보정은 계산 틱의 이전 방향과 제약을 함께 확인한다.
+  function apply(fing = [0.3, 0.3], pron = [0, 0], K = null, world = null, gwv = null, clock = boundSim?.tick ?? K?.tick) {
+    if (Number.isFinite(clock) && cached?.owner === K && cached.tick === clock) return tmp;
+    tmp.arms = {}; tmp.surface = {};
     ctrl.root.updateMatrixWorld(true);
     for (const b of H.list) b.quaternion.copy(H.bindL[b.name]);
     for (const n in armPos0) H.bones[n].position.copy(armPos0[n]);
@@ -148,6 +174,26 @@ export function makeRetarget(ctrl, H) {
       // ② 팔: 어깨 → 제어 뼈대의 손목 자리로 IK. 굽는 쪽 = 제어 뼈대의 팔꿈치 쪽(팔이 거의 펴지면 제어 뼈의 앞 축이 정하는 쪽)
       for (const [up, lo, end] of [[`upperarm_${h}`, `lowerarm_${h}`, `hand_${h}`], [`thigh_${h}`, `calf_${h}`, `foot_${h}`]]) {
         const mU = by[up], mL = by[lo], s = mU.side, arm = mU.limb === 'arm', oU = ctrl.bones[mU.o], oL = ctrl.bones[mL.o], oE = ctrl.bones[arm ? `hand.${s}` : `foot.${s}`];
+        // 잡기 전환에서 어깨를 옆으로 조금 열고, 손이 닿는 범위와 지형 여유를 검사한다.
+        if (arm && K?.act?.plan?.brace && !globalThis.OLDCCREACHSTART) {
+          const shoulder = H.bones[up], origin = wp(shoulder), target = wp(oE);
+          const outward = V(h === 'l' ? 1 : -1, 0, 0).applyQuaternion(qO('chest'));
+          const u = THREE.MathUtils.clamp(K.act.f / (K.act.P.c.n - 1), 0, 1);
+          const shift = 0.04 * THREE.MathUtils.smoothstep(u, 0, 0.18) * (1 - THREE.MathUtils.smoothstep(u, 0.60, 1));
+          for (const scale of [1, 0.5]) {
+            const candidate = origin.clone().addScaledVector(outward, shift * scale);
+            // 발보다 안쪽으로 뻗는 턱은 어깨도 턱 쪽으로 전진시켜 가슴 옆의 팔 여유를 만든다.
+            const feetDepth = K.act.plan.fb1.reduce((sum, point) => sum + point.dot(K.act.n), 0) * 0.5;
+            const handDepth = K.act.plan.hw1.reduce((sum, point) => sum + point.dot(K.act.n), 0) * 0.5;
+            if (!globalThis.OLDCCREACHSHOULDER && feetDepth - handDepth > 0.20) {
+              candidate.addScaledVector(K.act.n, -shift * scale);
+            }
+            if (candidate.distanceTo(target) > (mU.len[0] + mU.len[1]) * 0.995) continue;
+            if (world?.boxes.some(box => box.kind !== 'floor' && inBox(candidate, box, SH_R) > 0)) continue;
+            setWorld(shoulder, wq(shoulder), candidate);
+            break;
+          }
+        }
         const a = wp(H.bones[up]), t = wp(oE), [l1, l2] = mU.len, d0 = t.clone().sub(a), dist = d0.length(), u = d0.clone().normalize();
         const midO = wp(oL), pole = midO.clone().sub(wp(oU)); pole.addScaledVector(u, -pole.dot(u));
         const qU = mapQ(mU), fold = V().copy(mU.aHL).applyQuaternion(qU); // 회전만 옮겼을 때 위 마디가 향하는 쪽
@@ -169,8 +215,9 @@ export function makeRetarget(ctrl, H) {
         if (arm) { // 손목의 비틀림을 아래팔과 절반씩: 아래팔을 제 축으로 돌린다(손은 세계에서 그대로)
           // 잡은 손(p3d-0.10.1): 손바닥이 턱 앞면을 보게 세운다(손가락 쪽 = 위, 앞면을 따라). 손목은 아래팔에서 70°까지만 꺾는다. 0.10.0은 제어 뼈의 손(손목 → 턱 모서리 쪽)을 그대로 옮겨 두꺼운 손바닥이 턱에 3.5cm 들어갔다
           const Hd = K ? K.hands[h === 'l' ? 0 : 1] : null;
+          const pin=impactHandFrame(Hd,K,h==='l'?0:1);if(pin)setWorld(H.bones[end],pin.q.clone().multiply(alignQ(by[end].aHL,by[end].sHL,by[end].aOL,by[end].sOL)));
           // p3d-0.10.2: 놓은 손도(턱을 기억하고 세움 값이 남아 있으면) 같은 틀로 세운다 — 세움 값(S.gw)은 계산 걸음에서 턱과의 거리로 줄어든다
-          if (Hd && Hd.edge && (Hd.st === 'hold' || Hd.st === 'reach' || (DIM.grip && gwv && gwv[h === 'l' ? 0 : 1] > 0.01))) { const n = Hd.n.clone().setY(0).normalize(), up = UP.clone().addScaledVector(n, -UP.dot(n)).normalize().multiplyScalar(Math.cos(HAND_TILT)).addScaledVector(n, -Math.sin(HAND_TILT)).normalize(), fa = V().copy(mL.aHL).applyQuaternion(wq(H.bones[lo])).normalize();
+          if (!pin && Hd && Hd.edge && (Hd.st === 'hold' || Hd.st === 'reach' || (DIM.grip && gwv && gwv[h === 'l' ? 0 : 1] > 0.01))) { const n = Hd.n.clone().setY(0).normalize(), up = UP.clone().addScaledVector(n, -UP.dot(n)).normalize().multiplyScalar(Math.cos(HAND_TILT)).addScaledVector(n, -Math.sin(HAND_TILT)).normalize(), fa = V().copy(mL.aHL).applyQuaternion(wq(H.bones[lo])).normalize();
             let fd = up.clone(); const a = fd.angleTo(fa); if (a > WRIST_MAX) fd = fa.clone().lerp(fd, WRIST_MAX / a).normalize();
             // 세우는 정도는 손가락 굽힘 값(S.fing — 계산 걸음에서 0 → 1로 0.1초쯤에 오른다)을 따라간다. 한 걸음에 세우면 잡는 걸음에 아래팔이 크게 돌았다(6,674°/s — human_check로 찾음)
             const gw = gwv ? gwv[h === 'l' ? 0 : 1] : THREE.MathUtils.clamp((fing[h === 'l' ? 0 : 1] - 0.3) / 0.7, 0, 1); // p3d-0.17.12(OLDACTSEAM = 전처럼): 올라서기에서 모서리를 놓은 손은 세움 값이 남아 있는 0.4초 동안 잡던 방향(손바닥이 벽 쪽)과 동작의 손(150° 떨어진 방향) 사이에서 두 번 뒤집혔다(0.03초에 100°).
@@ -200,8 +247,16 @@ export function makeRetarget(ctrl, H) {
           let twA = tw * twK; if (twP > 0) { const un = `upperarm_${h}`, tF0 = twistAbout(H.bindQ[un].clone().invert().multiply(H.bindQ[lo]).invert().multiply(wq(H.bones[un]).invert().multiply(wq(B))), mL.aHL), half = tw * twK / (1 + twP), lim = THREE.MathUtils.clamp(tF0 + twA, -PRON_MAX, PRON_MAX) - tF0; twA = Math.abs(lim) < Math.abs(half) || lim * half < 0 ? half : lim; }
           setWorld(B, Q().setFromAxisAngle(ax, twA).multiply(wq(B))); setWorld(H.bones[end], handQ);
           // 놓인 손: 손바닥이 몸 쪽을 보게 아래팔째 돌린다(PRON). 손목 = 아래팔과 같은 만큼 → 비틀림이 손목에 몰리지 않는다
-          const pr = pron[h === 'l' ? 0 : 1] * PRON * (h === 'l' ? 1 : -1);
-          if (pr) { const tq = Q().setFromAxisAngle(ax, pr * 0.6); setWorld(B, tq.clone().multiply(wq(B))); setWorld(H.bones[end], Q().setFromAxisAngle(ax, pr).multiply(handQ)); }
+          let pr = pron[h === 'l' ? 0 : 1] * PRON * (h === 'l' ? 1 : -1);
+          // 지상 빈손은 이미 클립에서 자연스럽게 돌아 있을 수 있다. 고정 80°를 더하지 않고 현재 손바닥과 몸 안쪽 사이의 회전만 쓴다.
+          const restHand = K && !K.on && !K.act && Hd?.st === 'free' && !globalThis.OLDGROUNDHAND;
+          if (restHand) {
+            const palm = by[end].sHL.clone().applyQuaternion(handQ), inward = wp(H.bones.pelvis).sub(wp(H.bones[end]));
+            inward.y = 0; palm.addScaledVector(ax, -palm.dot(ax)); inward.addScaledVector(ax, -inward.dot(ax));
+            pr = palm.lengthSq() > 1e-6 && inward.lengthSq() > 1e-6 ? Math.atan2(ax.dot(palm.clone().cross(inward)), palm.dot(inward)) : 0;
+            pr = THREE.MathUtils.clamp(pr, -PRON, PRON) * pron[h === 'l' ? 0 : 1];
+          }
+          if (pr) { const tq = Q().setFromAxisAngle(ax, pr * (restHand ? 1 : 0.6)); setWorld(B, tq.clone().multiply(wq(B))); setWorld(H.bones[end], Q().setFromAxisAngle(ax, pr).multiply(handQ)); }
         } else setWorld(H.bones[`ball_${h}`], mapQ(by[`ball_${h}`]));
       }
       // ④ 손가락
@@ -273,12 +328,126 @@ export function makeRetarget(ctrl, H) {
       if (newHP) handPose(h, Hd, c, gwv, K, world);
     }
     H.root.updateMatrixWorld(true);
+    // 최종 손목 비틀림을 적용한 표면에서 가슴 겹침을 잰다. 손목 축 둘레로 팔 전체를 돌리므로 접점은 유지된다.
+    const legacyArms = !globalThis.POSE_ARM_EXPERIMENT || globalThis.OLDARMPIPELINE || globalThis.OLDPOSEPIPELINE;
+    const armContext = K?.act?.kind === 'cc' || (!legacyArms && (K?.on || K?.out));
+    const entryTorso = armContext && !globalThis.OLDCCENTRYARM && K?.act?.mode === 'enter' && torsoShape.refit();
+    if (armContext && !globalThis.OLDCCSKINROOM) for (const side of ['l', 'r']) {
+      const upper = H.bones[`upperarm_${side}`], lower = H.bones[`lowerarm_${side}`], hand = H.bones[`hand_${side}`];
+      const root = wp(upper), wrist = wp(hand), axis = wrist.clone().sub(root).normalize();
+      const upperQ = wq(upper), lowerQ = wq(lower), handQ = wq(hand);
+      const chest = ctrl.bones.chest, center = wp(chest), inverse = wq(chest).invert();
+      const nearby = world ? world.boxes.filter(box => box.kind !== 'floor' && root.x > box.min.x - 0.7 && root.x < box.max.x + 0.7 && root.y > box.min.y - 0.7 && root.y < box.max.y + 0.7 && root.z > box.min.z - 0.7 && root.z < box.max.z + 0.7) : [];
+      const measurements = new Map();
+      let currentAngle = 0;
+      const put = angle => {
+        currentAngle = angle;
+        const rotation = Q().setFromAxisAngle(axis, angle);
+        setWorld(upper, rotation.clone().multiply(upperQ));
+        setWorld(lower, rotation.clone().multiply(lowerQ));
+        setWorld(hand, handQ);
+      };
+      const score = () => {
+        if (measurements.has(currentAngle)) return measurements.get(currentAngle);
+        let overlap = 0, wall = 0;
+        for (const sample of armSamples[side]) {
+          const p = sample.mesh.getVertexPosition(sample.index, V()).applyMatrix4(sample.mesh.matrixWorld);
+          if (sample.upper && p.distanceTo(root) < 0.105) continue;
+          const local = p.clone().sub(center).applyQuaternion(inverse);
+          overlap = Math.max(overlap, entryTorso ? torsoShape.depth(p) : Math.min(...DIM.boxChest.h.map((half, k) => half - Math.abs(local.getComponent(k) - DIM.boxChest.c[k]))));
+          for (const box of nearby) wall = Math.max(wall,inBox(p, box, 0));
+        }
+        const result = { overlap: Math.max(0, overlap), wall: Math.max(0, wall) };
+        measurements.set(currentAngle, result); return result;
+      };
+      // 화면 표면 보정도 잡기 전환의 낮은 팔꿈치 방향을 다시 올리지 않는다.
+      const loweringRoom = !globalThis.OLDCCREACHELBOW && wrist.y >= root.y - by[`upperarm_${side}`].len[0] * 0.85;
+      const lowGrip = !globalThis.OLDCCLOWELBOW && (K.act?.mode !== 'enter' || loweringRoom) && K.act?.groundChest !== undefined && wrist.y <= Math.max(root.y + 0.20, K.act.groundChest + 0.15);
+      const initialElbowY = wp(lower).y;
+      const initialDetail = score();
+      const scoreValue = () => { const s = score(); return s.overlap + s.wall * 4; };
+      const initial = initialDetail.overlap + initialDetail.wall * 4;
+      let preferred = 0, proposed = 0, proposedScore = 0;
+      const angles = [0];
+      if (initial > 0.005) {
+        let best = initial;
+        const candidates = [{ angle: 0, cost: initial }];
+        for (let degrees = 10; degrees <= 60; degrees += 10) for (const sign of [1, -1]) {
+          const angle = sign * degrees * Math.PI / 180;
+          put(angle);
+          const high = lowGrip ? Math.max(0, wp(lower).y - wrist.y) : 0;
+          const cost = scoreValue() + degrees * 0.00002 + high * 10;
+          candidates.push({ angle, cost }); angles.push(angle);
+          best = Math.min(best, cost);
+        }
+        // 후보들의 가중 평균으로 작은 자세 변화에 따른 팔꿈치 방향 변화를 줄인다.
+        let sum = 0, weight = 0;
+        for (const candidate of candidates) {
+          const w = Math.exp(-(candidate.cost - best) / 0.012);
+          sum += candidate.angle * w;
+          weight += w;
+        }
+        const activation = THREE.MathUtils.smoothstep(initial, 0.005, 0.03);
+        // 반대 방향의 후보를 평균하면 몸통을 지나는 중간 자세가 될 수 있다.
+        const selected = candidates.reduce((a, b) => a.cost <= b.cost ? a : b);
+        const blended = (entryTorso ? selected.angle : sum / weight) * activation;
+        put(blended); proposed = blended; proposedScore = scoreValue();
+        const acceptable = () => scoreValue() <= initial + 1e-7 && !(lowGrip && initialElbowY <= wrist.y && wp(lower).y > wrist.y);
+        if (!acceptable()) put(0);
+        else preferred = blended;
+      }
+      let surfaceEscape = false;
+      if (!globalThis.OLDARMSURFACEPATH && legacyArms && Number.isFinite(clock)) {
+        const prior = surfaceHistory.get(side), same = prior?.owner === K.act && prior.tick <= clock;
+        const previous = same ? prior.angle : 0, limit = 3 * Math.PI / 180 * (same ? Math.max(1, clock - prior.tick) : 1);
+        const entering = K.act?.mode === 'enter' && !globalThis.OLDCCENTRYARM ? THREE.MathUtils.smoothstep(K.act.w, 0, 1) : 1;
+        const desired = proposed * entering;
+        const target = same ? previous + THREE.MathUtils.clamp(desired - previous, -limit, limit) : desired;
+        const acceptable = angle => { put(angle); const d = score(); return d.wall <= initialDetail.wall + .0002 && d.overlap <= initialDetail.overlap + .0015 && (!lowGrip || wp(lower).y <= Math.max(wrist.y, initialElbowY) + .001); };
+        if (acceptable(target)) preferred = target;
+        else {
+          let found = null;
+          for (let i = 1; i <= 24; i++) { const candidate = target * (1 - i / 24); if (acceptable(candidate)) { found = candidate; break; } }
+          preferred = found ?? 0; surfaceEscape = Math.abs(preferred - previous) > limit + 1e-6;
+        }
+        surfaceHistory.set(side, { owner: K.act, tick: clock, angle: preferred }); put(preferred);
+      }
+      tmp.surface[side] = { preferred, proposed, proposedScore, initial, initialElbowY, lowGrip, loweringRoom, surfaceEscape, root: root.toArray(), wrist: wrist.toArray() };
+      if (!legacyArms) {
+        put(0);
+        const initialWrist = HF ? wristAng(side) : null;
+        const initialAnatomy = armExcess(wq(chest).toArray(), root.toArray(), wp(lower).toArray(), wrist.toArray(), side === 'l' ? 1 : -1);
+        const pole = wp(lower).sub(root); pole.addScaledVector(axis, -pole.dot(axis)).normalize();
+        const evaluate = angle => {
+          put(angle);
+          const d = score(), wa = HF ? wristAng(side) : null;
+          const anatomy = armExcess(wq(chest).toArray(), root.toArray(), wp(lower).toArray(), wrist.toArray(), side === 'l' ? 1 : -1);
+          const bending = a => a ? Math.hypot(a.flex, a.dev) : 0;
+          const valid = d.wall <= Math.max(initialDetail.wall, .001) + 1e-6
+            && d.overlap <= initialDetail.overlap + .001
+            && bending(wa) <= Math.max(WRIST_MAX * 180 / Math.PI, bending(initialWrist)) + .15
+            && anatomy <= Math.max(0, initialAnatomy) + .02
+            && (!lowGrip || wp(lower).y <= Math.max(wrist.y, initialElbowY) + .001);
+          return { ...d, wrist: wa, anatomy, valid, elbow: wp(lower), cost: d.overlap + d.wall * 4 + (lowGrip ? Math.max(0, wp(lower).y - wrist.y) * 10 : 0) };
+        };
+        const result = resolveArm(side, { identity: K, tick: clock, root, axis, pole, preferred, candidates: angles, evaluate, put });
+        (tmp.arms || (tmp.arms = {}))[side] = result;
+      }
+      tmp.surface[side].final = score();
+    }
+    if (!armContext && Number.isFinite(clock)) for (const side of ['l', 'r']) {
+      resolveArm.observe(side, K, clock, wp(H.bones[`lowerarm_${side}`]));
+    }
+    // 최종 팔 보정 뒤의 손목 각도를 보고한다. 앞 단계의 값을 재사용하지 않는다.
+    if (!globalThis.OLDPOSEPIPELINE && HF && tmp.hp) for (const side of ['l', 'r']) if (tmp.hp[side]) tmp.hp[side].wa = wristAng(side);
+    if (Number.isFinite(clock)) cached = { owner: K, tick: clock };
     tmp.maxIKGap = gap; return tmp;
   }
   // 잡은 손(저그 감싸 쥐기 · 얇은 턱 걸기)과 짚는 손(손바닥)을 위의 모양 위에 섞는다.
   //   잡기 무게 = 손을 세우는 값(S.gw)과 손가락 굽힘 값(S.fing: 잡으면 0.1초쯤에 1, 놓으면 0.3초쯤에 0.3)의 작은 쪽 — 잡을 때·놓을 때 모두 부드럽게(놓은 뒤에는 기억한 턱으로 편다).
   //   짚기 무게 = 받은 동작이 정한 손바닥 짚기(K.act.palm). 둘 다면 짚기가 위
   function handPose(h, Hd, c, gwv, K, world) {
+    if(impactHandFrame(Hd,K,h==='l'?0:1)){(tmp.hp||={})[h]={contactLocked:true,wa:wristAng(h)};return;}
     const i = h === 'l' ? 0 : 1, hb = H.bones[`hand_${h}`], pw = wp(hb), qw = wq(hb), near = world.boxes.filter(bx => bx.kind !== 'floor' && inBox(pw, bx, 0.30) > 0), edge = Hd && Hd.edge;
     // 무게: 잡은 손 = 세우는 값(S.gw — 물리의 잡기와 함께 오른다. 잡는 걸음에 손가락이 턱에 닿아 있어야 한다: 손가락 굽힘 값을 기다리게 했더니 0.1초 동안 편 손이 턱에서 11.6cm — human_check reach6)
     //   뻗는 손 = 가려는 턱의 기본 쥔 모양을 세우는 값만큼 미리(턱에 맞추지 않음 — 맞추면 떠나는 턱·지나가는 홀드에 따라 한 걸음에 110° 바뀌었다), 놓은 손 = 기억한 턱에 맞춘 모양을 세우는 값과 손가락 굽힘 값의 작은 쪽만큼
@@ -338,7 +507,15 @@ export function makeRetarget(ctrl, H) {
     const sw = D.clone().multiply(Q().setFromAxisAngle(F, tw).invert()); if (sw.w < 0) sw.set(-sw.x, -sw.y, -sw.z, -sw.w); const sa = 2 * Math.acos(Math.min(1, sw.w)), sv = V(sw.x, sw.y, sw.z), sl = sv.length(), rv = sl > 1e-9 ? sv.multiplyScalar(sa / sl) : V(), dg = 180 / Math.PI;
     const RF = wq(H.bones[un]).invert().multiply(wq(H.bones[lo])), RF0 = H.bindQ[un].clone().invert().multiply(H.bindQ[lo]), DF = RF0.clone().invert().multiply(RF), fax = H.bones[hn].position.clone().normalize();
     return { flex: +(rv.dot(F.clone().cross(N).normalize()) * dg).toFixed(1), dev: +(rv.dot(F.clone().cross(A).normalize()) * dg).toFixed(1), twW: +(tw * dg).toFixed(1), twF: +(twistAbout(DF, fax) * dg).toFixed(1) }; }
-  return { apply, info: tmp };
+  return { apply, info: tmp, wristAngles: h => HF ? wristAng(h) : null,
+    bind(sim) {
+      if (boundStop) boundStop();
+      boundSim = sim; cached = null; resolveArm.reset(); surfaceHistory.clear();
+      const stop = sim.onPose(() => apply(sim.fing, sim.pron, sim.climb, sim.world, sim.gw, sim.tick));
+      boundStop = () => { stop(); if (boundSim === sim) { boundSim = null; cached = null; boundStop = null; } };
+      return boundStop;
+    },
+  };
 }
 // 점이 상자(r만큼 부풀림) 안에 든 깊이(가장 얕은 면까지). 밖이면 0
 // p3d-0.17.26: 돌린 홀드(arena.js)는 돌린 틀 안에서

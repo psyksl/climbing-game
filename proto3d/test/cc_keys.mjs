@@ -3,10 +3,10 @@
 //   ③ Q·E 한 손 놓기 · 두 손 다 놓기(발 디딘 채 = 발로 뛰기 기다림 → 시간이 지나면 내려섬) · Shift+Q·E 발 놓기
 //   ④ Space(파워 점프 — 누르면 앉고 떼면 뜀) · 뜬 뒤 클릭한 잡을 곳을 잡으면 다시 동작 중심 등반 ⑤ Q·E + Space = 두 손 놓고 발로 뛰기 ⑥ X·C·1·2 몸 쓰기
 //   장면마다 걸음당 빠르기(m/s)의 가장 큰 값(골반·손) · 잡은 손이 잡은 자리에서 떨어진 거리.
-// 사용: [SCN=all|walk|click|rel|jump|rj|bu] [VERB=1] node test/cc_keys.mjs   (받은 동작 자료 = assets_local/uta/acts_merged.json — 저장소 밖)
+// 사용: [SCN=all|walk|click|sill|step|rel|jump|rj|bu] [VERB=1] node test/cc_keys.mjs   (받은 동작 자료 = assets_local/uta/acts_merged.json — 저장소 밖)
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href);
-const THREE = await import('three'); const { buildCharacter } = await imp('rig.js'), { makeSim } = await imp('sim.js'), { makeAlleyWorld } = await imp('alley.js'), { ccInfo } = await imp('clipclimb.js'), { gripEdges, resolveGrip } = await imp('climb.js');
+const THREE = await import('three'); const { buildCharacter, DIM } = await imp('rig.js'), { makeSim } = await imp('sim.js'), { makeAlleyWorld } = await imp('alley.js'), { CC, ccInfo } = await imp('clipclimb.js'), { gripEdges, resolveGrip } = await imp('climb.js');
 for (const [k, v] of Object.entries(process.env)) if (/^(OLD|CC|NOPOWER|NOREL)[A-Z0-9_]*$/.test(k)) globalThis[k] = isNaN(+v) ? v : +v;
 const E = process.env, DIR = path.join(HERE, '../docs/골목_p3d-0.17.38'), rd = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
 const ACTSF = path.resolve(E.ACTSF || path.join(HERE, '../assets_local/uta/acts_merged.json')); if (!fs.existsSync(ACTSF)) { console.log('받은 동작 자료 없음:', ACTSF); process.exit(0); }
@@ -63,6 +63,99 @@ if (on('click')) {
   let fOk = null, fWhy = []; for (const fy of [0.15, 0.25, 0.35, 0.45, 0.6]) { reset(); walkTo(0.6); run(60); const b = sim.body.pos, e0 = edgePts(1.2, 2.2)[0], f = e0 ? e0.n.clone().negate().setY(0).normalize() : fwd(); let hit = null; const o = V(b.x, fy, b.z), ray = new THREE.Raycaster(o, f, 0, 2.0); for (const bx of world.boxes) { if (bx.kind === 'floor') continue; const r = ray.ray.intersectBox(bx, V(0, 0, 0)); if (r && (!hit || r.distanceTo(o) < hit.distanceTo(o))) hit = r; }
     if (!hit) { fWhy.push(`${fy}: 앞 벽면 없음`); continue; } const n0 = seen.length; run(1, { cmd: [{ type: 'foot', i: 1, p: hit.toArray() }] }); run(30); settle(); if (K.act && K.act.kind === 'cc') { fOk = `${fy}m · ${info()} · ${tail(n0).slice(0, 120)}`; break; } fWhy.push(`${fy}m: ${tail(n0).slice(0, 80)}`); }
   ok('② 발 클릭(X+클릭) → 붙음(벽면 높이 0.15~0.6m 가운데 처음 되는 것)', !!fOk, fOk || fWhy.join(' / '));
+}
+if (on('sill') || on('step')) {
+  const fullSim = sim;
+  if (on('step')) {
+    const clips = Object.fromEntries([CC.ENTER[0], CC.IDLE].map(name => [name, ACTS.clips[name]]));
+    sim = makeSim(rig, world, CLIPS, { ...ACTS, clips });
+  }
+  // 골목 출발점에서 받침으로 걸어간 다음 첫 창턱에 좌클릭 명령을 한 번 보낸다.
+  const sill = world.boxes.find(b => b.name === 'sill');
+  if (!sill) throw new Error('골목 첫 창턱 없음');
+  sim.reset(world.spawn);
+  K = sim.climb;
+  Object.assign(sim.opt, OPT);
+  seen.length = 0;
+  run(15);
+  run(2, { mz: -1 });
+  run(22, { mx: Math.SQRT1_2, mz: -Math.SQRT1_2 });
+  run(32, { mz: -1 });
+  run(60);
+  const startFeet = ['toe.L', 'toe.R'].map(wp);
+  const standChest = wp('chest').y;
+  const target = [-2.423, sill.max.y, sill.max.z];
+  let drift = 0;
+  run(1, { look: target, cmd: [{ type: 'hand', i: 0, p: target, hold: true }] });
+  for (let i = 0; i < 170; i++) {
+    run(1, { look: target });
+    ['toe.L', 'toe.R'].forEach((n, e) => { drift = Math.max(drift, wp(n).distanceTo(startFeet[e])); });
+  }
+  if (on('sill') && globalThis.OLDCCBRACEDENTER) {
+    ok('첫 창턱 클릭 → 이전 판정은 높이가 낮아 거부', !K.on && /너무 낮아요/.test(tail(0)), tail(0));
+  } else if (on('sill')) {
+    const holds = K.hands.every(h => h.st === 'hold' && h.edge?.box === sill);
+    ok('첫 창턱 클릭 → 같은 창턱에 두 손을 잡고 쉼', mode() === 'idle' && holds, tail(0));
+    ok('첫 창턱을 잡는 동안 발끝이 지면에서 2cm 안으로 유지', drift <= 0.02, `최대 ${(drift * 100).toFixed(2)}cm`);
+  }
+  if (on('step') && !globalThis.OLDCCBRACEDENTER) {
+    const stone = world.boxes.find(b => b.name === 'left-base-stone');
+    if (!stone) throw new Error('골목 왼쪽 기단 돌 없음');
+    const knees = Math.abs(wp('leg.L').x - wp('leg.R').x);
+    ok('두 발을 받침에 둔 상태의 좌우 무릎 간격', globalThis.OLDCCGROUNDPOS ? knees > 0.52 : knees < 0.52, `${f2(knees)}m`);
+    const chestDrop = standChest - wp('chest').y;
+    ok('두 발을 받침에 둔 채 창턱을 잡은 가슴 높이', globalThis.OLDCCBRACEHEIGHT ? chestDrop > 0.14 : chestDrop < 0.08, `내려간 높이 ${(chestDrop * 100).toFixed(1)}cm`);
+    const right = wp('toe.R'), hands = ['hand.L', 'hand.R'].map(wp);
+    const left = wp('toe.L'), stoneX = -2.40;
+    const k0 = seen.length;
+    run(1, { cmd: [{ type: 'foot', i: 0, p: [stoneX, stone.max.y - 0.02, stone.max.z] }] });
+    let drag = 0, kneeLift = -Infinity, chestDepth = 0;
+    for (let i = 0; i < 130; i++) {
+      run(1);
+      drag = Math.max(drag, wp('toe.R').distanceTo(right), ...['hand.L', 'hand.R'].map((n, e) => wp(n).distanceTo(hands[e])));
+      const [shoulder, elbow, wrist] = ['upperArm.L', 'foreArm.L', 'hand.L'].map(wp);
+      for (const [from, to, skipShoulder] of [[shoulder, elbow, 0.30], [elbow, wrist, 0]]) {
+        for (let t = skipShoulder; t <= 1.001; t += 0.10) {
+          const local = B.chest.worldToLocal(from.clone().lerp(to, t)).toArray();
+          const depth = Math.min(...DIM.boxChest.h.map((h, j) => h - Math.abs(local[j] - DIM.boxChest.c[j])));
+          chestDepth = Math.max(chestDepth, depth);
+        }
+      }
+      if (mode() === 'move' && wp('toe.L').x < (left.x + stoneX) / 2) kneeLift = Math.max(kneeLift, wp('leg.L').y - wp('upLeg.L').y);
+    }
+    const heel = wp('toe.L'), started = /왼발 옮김 끝/.test(tail(k0));
+    if (globalThis.OLDCCFIRSTSTEP) {
+      ok('기단 돌 클릭 → 이전에는 이동 클립 없음', !started && /동작 없음/.test(tail(k0)), tail(k0));
+    } else {
+      const onStone = heel.x > stone.min.x && heel.x < stone.max.x && heel.z > stone.min.z && heel.z < stone.max.z && Math.abs(heel.y - stone.max.y) < 0.04;
+      ok('기단 돌 클릭 → 왼발을 실제 윗면에 올림', started && mode() === 'idle' && onStone, tail(k0));
+      ok('왼발 이동 중 양손과 오른발 고정', started && drag < 0.02, `최대 ${(drag * 100).toFixed(2)}cm`);
+      ok('발을 돌 쪽으로 넘기기 전 무릎을 접어 올림', started && (globalThis.OLDCCKNEELEAD ? kneeLift < 0.10 : kneeLift >= 0.10), `무릎 − 고관절 ${(kneeLift * 100).toFixed(1)}cm`);
+      ok('창턱을 잡고 발을 디디는 동안 왼팔 뼈와 가슴', started && (globalThis.OLDCCARMTORSO ? chestDepth > 0.05 : chestDepth < 0.01), `최대 관통 ${(chestDepth * 100).toFixed(1)}cm`);
+      if (started) {
+        const names = ['hand.L', 'toe.L', 'toe.R'], fixed = names.map(wp), rightX = wp('hand.R').x;
+        const targetX = -1.97, first = seen.length;
+        run(1, { cmd: [{ type: 'hand', i: 1, p: [targetX, sill.max.y, sill.max.z] }] });
+        let drift = 0;
+        for (let i = 0; i < 125; i++) {
+          run(1);
+          drift = Math.max(drift, ...names.map((n, e) => wp(n).distanceTo(fixed[e])));
+        }
+        if (globalThis.OLDCCBRACEDHAND) {
+          ok('첫 디딤 다음 우클릭 → 이전에는 동작 없음', /동작 없음/.test(tail(first)) && Math.abs(wp('hand.R').x - rightX) < 0.01, tail(first));
+        } else {
+          ok('첫 디딤 다음 우클릭 → 오른손이 창턱의 새 위치를 잡음', /오른손 옮김 끝/.test(tail(first)) && K.hands.every(h => h.st === 'hold') && Math.abs(wp('hand.R').x - targetX) < 0.02, tail(first));
+          ok('오른손 이동 중 왼손과 양발의 접촉 유지', drift < 0.02, `최대 ${(drift * 100).toFixed(2)}cm`);
+          const same = wp('hand.R');
+          run(1, { cmd: [{ type: 'hand', i: 1, p: [-1.10, sill.max.y, sill.max.z] }] });
+          run(120);
+          ok('먼 곳을 누르면 닿는 곳까지만 잡음', wp('hand.R').distanceTo(same) < 0.02 && K.hands[1].st === 'hold', tail(first));
+        }
+      }
+    }
+  }
+  sim = fullSim;
+  K = sim.climb;
 }
 if (on('rel')) {
   let g = toWall(); if (!g) ok('③ 붙기 실패', false); else {

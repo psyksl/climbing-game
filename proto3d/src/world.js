@@ -242,6 +242,18 @@ export function buildWorldMeshes(world, scene, opt = {}) {
   const arenaMats = opt.arena ? new Map() : null;
   for (const b of world.boxes) { if (b.hidden) continue;
     if (opt.arena) { const h = makeArenaHold(THREE, b, opt.arena, arenaMats); if (h) { scene.add(h); continue; } }
+    // 전용 그림이 없는 돌린 홀드도 접촉에 쓰는 상자의 방향으로 그린다.
+    if (b.arenaRotation) {
+      const { origin, u, v, normal, half } = b.arenaRotation;
+      const shape = new THREE.BoxGeometry(half.x * 2, half.y * 2, half.z * 2);
+      const material = new THREE.MeshStandardMaterial({ color: b.color || col[b.kind] || '#bbb', roughness: 0.7 });
+      const mesh = new THREE.Mesh(shape, material);
+      mesh.position.copy(origin);
+      mesh.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, v, normal));
+      mesh.receiveShadow = mesh.castShadow = true;
+      scene.add(mesh);
+      continue;
+    }
     const s = new THREE.Vector3().subVectors(b.max, b.min), c = new THREE.Vector3().addVectors(b.max, b.min).multiplyScalar(0.5);
     // colorTop = 윗면만 다른 색(면 재질 여섯 가운데 +y), edgeTop = 윗면 둘레의 선 — 둘 다 그림만 한다(상자의 치수·충돌은 그대로)
     const mat = color => new THREE.MeshStandardMaterial({ color, roughness: b.course ? 0.7 : 0.95 }), side = mat(b.color || col[b.kind] || '#bbb'), m = new THREE.Mesh(new THREE.BoxGeometry(s.x, s.y, s.z), b.colorTop ? [side, side, mat(b.colorTop), side, side, side] : side);

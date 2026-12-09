@@ -10,7 +10,7 @@ import { aimBone, setWorldQuat, twoBone, worldPos } from './ik.js';
 import { featOf, lookup } from './refpose.js';
 import { fk as fbFK, makeFB, stepFB, solveStep as fbSolve, FBI, FBW, fbHeldPen, fbFollow, fbCom0 } from './fbik.js';
 import { actStart, stepAct, poseAct, downStart, DOWNA } from './clipact.js';
-import { ccOn, ccStep, ccPose, ccEnterTick, ccCommand } from './clipclimb.js';
+import { ccOn, ccStep, ccPose, ccEnterTick, ccCommand, ccImpactPlans, ccResumeImpact } from './clipclimb.js';
 import { arenaHandEdges, arenaInside, arenaLocal, arenaVector, arenaSupport } from './arena.js';
 import { legExcess, legParts, kneeExcess, clampKnee, legMin, armExcess, clampElbow, fitPole, fitPoleLow, HS } from './anat.js';
 
@@ -1527,6 +1527,7 @@ export function command(S, c) {
   if (c.type === 'jumpCancel') { const b = S.body; if (b && b.pj) { b.pj = null; b.charging = false; b.events && b.events.push({ type: 'jumpCancel', t: b.t }); } if (K.pj) { K.pj = null; K.pjBack = null; note(S, 'cancel', null, 0, '뛰려던 앉기를 거둠(메뉴·일시정지)'); } return; } // 벽에서는 앉은 높이에 그대로 둔다(앉기 전 높이로 저절로 올리면 — pjBack — 두 손 + 두 발에서 한 발이 "다리가 닿는 범위를 벗어남"으로 떨어졌다). 올라가려면 W
   // p3d-0.18.0 동작 중심 등반(옵션 clipClimb): 손·발을 하나씩 보내는 명령은 쓰지 않는다(옮기기는 방향 키 — clipclimb.js)
   // p3d-0.18.1 손발 고르기(옵션 ccPick): 누른 손·발은 동작 중심 등반이 받아 받은 동작으로 옮긴다(clipclimb.js ccCommand)
+  if (ccOn(S) && c.type === 'handCancel') ccCommand(S, c);
   if (ccOn(S) && (c.type === 'hand' || c.type === 'foot' || c.type === 'release')) { ccCommand(S, c); return; }
   // p3d-0.18.5: 놓기(Q·E)도 동작 중심 등반이 받는다(손발 고르기에서 — ccCommand). 바닥·공중의 누름은 붙기·잡기(clipclimb.js clickTick)
   if (c.type === 'assistResume') { for (const F of K.feet) { F.userOff = false; F.offBox = null; } return; }
@@ -3209,6 +3210,15 @@ export function torsoClear(S, dt) {
 // 자세가 확정된 뒤: 놓여 있는 손발의 지금 자리를 적어 두고(다음 명령의 출발점), 접촉 오차와 관통을 잰다
 export function afterPose(S) {
   const K = S.climb, B = S.rig.bones, st = K.stats;
+  // 충돌 후 잡은 접점은 등반 복귀의 혼합 구간에서도 실제 뼈대에 유지한다.
+  if(K.on&&!K.feet.some(f=>f.st==='plant')&&!K.act?.fb?.some(Boolean))for(let it=0;it<3;it++)for(const H of K.hands){const f=H.impactFrame;if(!f?.owner.active||H.st!=='hold'||H.edge!==f.edge||H.grip.distanceToSquared(f.grip)>1e-6||H.goal.distanceToSquared(f.wrist)>4e-6||H.palmS>.001||(K.act?.palm?.[H.i]||0)>.01||(K.act?.over?.[H.i]||0)>.01||(K.act?.pre?.[H.i]||0)>.01)continue;
+    const sh=worldPos(B['upperArm.'+H.s]),d=f.wrist.clone().sub(sh),reach=(DIM.upperArm+DIM.foreArm)*.995,dist=d.length();if(dist>reach){d.multiplyScalar(Math.min(.05,dist-reach)/dist);S.rig.root.position.add(d);S.rig.root.updateMatrixWorld(true);S.body.pos.add(d);K.act?.Ob?.add(d);K.act?.O?.add(d);}
+  }
+  if(K.on)for(const H of K.hands){const f=H.impactFrame;if(!f?.owner.active||H.st!=='hold'||H.edge!==f.edge||H.grip.distanceToSquared(f.grip)>1e-6||H.goal.distanceToSquared(f.wrist)>4e-6||H.palmS>.001||(K.act?.palm?.[H.i]||0)>.01||(K.act?.over?.[H.i]||0)>.01||(K.act?.pre?.[H.i]||0)>.01)continue;
+    const up=B['upperArm.'+H.s],lo=B['foreArm.'+H.s],hand=B['hand.'+H.s],sh=worldPos(up),mid=worldPos(lo),hint=V(0,0,1).applyQuaternion(up.getWorldQuaternion(Q())),fit=twoBone(sh,f.wrist,DIM.upperArm,DIM.foreArm,mid.clone().sub(sh),.99999);
+    aimBone(up,fit.mid.clone().sub(sh),hint);aimBone(lo,fit.end.clone().sub(fit.mid),hint);setWorldQuat(hand,f.q);H.w.copy(worldPos(hand));
+  }
+
   // 이 걸음의 확정된 자세를 적어 둔다(다음 걸음의 비틀림 잇기가 읽는다)
   S.pw = S.pw || {}; for (const x of S.rig.list) x.getWorldQuaternion(S.pw[x.name] || (S.pw[x.name] = Q()));
   for (const H of K.hands) { const w = worldPos(B[`hand.${H.s}`]); if (H.st === 'hold') st.palmErr = Math.max(st.palmErr, B[`hand.${H.s}`].localToWorld(V(0, -(H.edge ? (D => Math.hypot(D.down, D.out))(gripDof({ edge: H.edge, n: H.n })) : palmLen()), 0)).distanceTo(H.grip)); else if (H.st === 'free' && !K.on) H.w.copy(w); }
@@ -3229,3 +3239,7 @@ export function armScan(S, i, n = 24, at = null) { const K = S.climb, H = K.hand
   return out; }
 // p3d-0.18.0 동작 중심 등반: 바닥에서 붙기(sim.js가 지상 걸음 전에 부른다)
 export const ccEnter = (S, inp) => ccEnterTick(S, inp, ACT_API);
+
+export const impactGripPlans = (S, clicks, held = []) => ccImpactPlans(S, ACT_API, clicks, held);
+
+export const resumeImpactClimb=(S,plans)=>ccResumeImpact(S,ACT_API,plans);
