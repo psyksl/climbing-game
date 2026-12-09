@@ -22,6 +22,7 @@ import { groundWalk } from './world.js';
 import { arenaInside } from './arena.js';
 import { ladderEnter, ladderStep } from './ladder.js';
 import { poleEnter, poleStep } from './pole.js';
+import { duckEnter, duckStep } from './duck.js';
 import { barEnter, barStep } from './bar.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0);
@@ -127,6 +128,7 @@ export function ccEnterTick(S, inp, api) { if (!ccOn(S)) return false; const K =
   if (ladderEnter(S, inp, api)) return true;
   if (poleEnter(S, inp, api)) return true;
   if (barEnter(S, inp, api)) return true;
+  if (duckEnter(S, inp, api)) return true;
   // p3d-0.18.5(사용자 결정 2026-12-06 "땅에서 w키만 눌러서 벽에 붙는건 없는게 차라리 나을거같아 … 어디서부터 시작할지 내가 직접"): 손발 고르기에서는 벽 쪽으로 걸어도 붙지 않는다 — 붙기는 홀드를 눌러서. OLDCCWENTER = 전처럼(걸어 붙음)
   if (ccPickOn(S) && !globalThis.OLDCCWENTER) return false;
   if (!b.onGround || inp.auto) return false;
@@ -175,6 +177,8 @@ export function ccStep(S, inp, dt, api) { const K = S.climb, b = S.body, A = K.a
   if (A.pole) return poleStep(S, inp, dt, api);
   // p3d-0.21.2 철봉(bar.js)
   if (A.bars) return barStep(S, inp, dt, api);
+  // p3d-0.21.4 덕트 숙여 지나기(duck.js)
+  if (A.duck) return duckStep(S, inp, dt, api);
   if (A.resume) { A.resume = false; for (const e of [0, 1]) { const H = K.hands[e], g = A.g[e]; if (g) { H.st = 'hold'; H.edge = g.edge; H.grip.copy(g.p); H.n.copy(g.n); } } toIdle(S, api, A, 0.2); return; }
   const lazy = A.mode === 'fence' ? A.plan.lazy : null;
   A.t += CC.RATE * (lazy ? LV.RATE : A.mode === 'fence' ? FN.RATE : 1) * dt; A.w = clamp((A.t - (A.t0 || 0)) / A.tb, 0, 1);
@@ -670,7 +674,7 @@ function pickTick(S, inp, dt, api, A) { const K = S.climb; if (A.mode === 'fence
 // 명령(climb.js command): 손·발을 누른 자리 — 쉬는 동안 바로, 옮기는 중이면 CMD_T 기다려 준다(새로 누른 것이 앞 것을 바꾼다)
 export function ccCommand(S, c) { const K = S.climb, A = K.act;
   // 사다리 위에서는 손발 클릭을 받지 않는다(W·S·Space로만)
-  if (A?.lad || A?.pole || A?.bars) return false;
+  if (A?.lad || A?.pole || A?.bars || A?.duck) return false;
   if (A?.cmd?.impactCarry && (c.type === 'hand' || ((c.type === 'handCancel' || (c.type === 'release' && c.limb === 'hand')) && A.cmd.k === c.i))) A.cmd = null;
   if (!globalThis.OLDCCTWOCATCH && (c.type === 'handCancel' || (c.type === 'release' && c.limb === 'hand')) && A?.catchJoin?.i === c.i) A.catchJoin = null;
   if (!globalThis.OLDCCTWOCATCH && (c.type === 'handCancel' || (c.type === 'release' && c.limb === 'hand' && !K.on))) {

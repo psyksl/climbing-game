@@ -24,6 +24,10 @@ const holdKey = (k, sec) => { for (let i = 0; i < Math.round(sec * 120); i++) { 
 const P = id => { const r = world.alley.route.find(q => q.id === id); return [r.p.x, r.p.y, r.p.z]; };
 const put = (x, y, z, yaw) => { sim.reset({ pos: [x, y, z], yaw }); K = sim.climb; Object.assign(sim.opt, OPT); landT = 0; run(90); };
 const res = [];
+// 덕트(M2-4): 몸 마디가 덕트 상자 안에 든 가장 깊은 값(m) — 머리 꼭대기·목·가슴·팔
+const { worldPos } = await imp('ik.js'), DUCT = world.boxes.find(x => x.name === 'Overhead service duct');
+const ductIn = () => { const B = rig.bones, hd = worldPos(B.head); let w = 0; for (const p of [hd.clone().setY(hd.y + 0.23), ...['neck', 'chest', 'spine', 'upperArm.L', 'upperArm.R', 'foreArm.L', 'foreArm.R', 'hand.L', 'hand.R'].map(k => worldPos(B[k]))])
+  w = Math.max(w, Math.min(p.x - DUCT.min.x, DUCT.max.x - p.x, p.y - DUCT.min.y, DUCT.max.y - p.y, p.z - DUCT.min.z, DUCT.max.z - p.z)); return w; };
 const SCENES = {
   // 시작점: 야드에 서는가(바닥 높이 0)
   spawn() { put(...world.spawn.pos, world.spawn.yaw); rep('시작점'); return sim.body.onGround && Math.abs(sim.body.pos.y) < 0.05; },
@@ -71,6 +75,14 @@ const SCENES = {
   barsBack() { put(-4.4, 3.42, 1.89, Math.PI / 2); let on = false; for (let t = 0; t < 360; t++) { run(1, { mx: 1 }); if (K.act && K.act.bars) on = true; } rep('매달림');
     let t = 0; for (; t < 600 && mode() !== 'ground'; t++) run(1, { cy: -1 }); run(60); rep(`S ${(t / 120).toFixed(1)}초 뒤`); return on && mode() === 'ground' && Math.abs(sim.body.pos.y - 3.42) < 0.05 && sim.body.pos.x < -3.4; },
   // 철봉 손 놓기: 건너다 Space → 떨어짐
+  // 좁은 통로 + 덕트(M2-4): 섬 위 좁은 턱(z 1.67)에서 동쪽으로 걸어 모퉁이(x 6.98) → 덕트 쪽(-z)으로 걸어 숙여 지나감 → 덕트 너머(z < -1.2)에 섬 · 덕트에 든 몸 0
+  duct() { put(5.64, 4.72, 1.67, Math.PI / 2); rep('좁은 턱 서쪽 끝'); run(Math.round(1.34 / 1.9 * 120) + 20, { mx: 1 }); run(30); rep('좁은 턱 동쪽 모퉁이'); let on = false, deep = 0, t = 0;
+    for (; t < 1500; t++) { run(1, { mz: -1 }); if (K.act && K.act.duck) on = true; deep = Math.max(deep, ductIn()); if (on && mode() === 'ground') break; } run(60);
+    rep(`앞으로 ${(t / 120).toFixed(1)}초 · 덕트에 든 몸 ${(deep * 100).toFixed(1)}cm`); return on && mode() === 'ground' && Math.abs(sim.body.pos.y - 4.72) < 0.05 && sim.body.pos.z < -1.2 && deep < 0.01; },
+  // 덕트 물러나기: 숙여 들어가 멈춤 → 뒤로(S) → 덕트 앞에 섬
+  ductBack() { put(6.98, 4.72, 1.3, Math.PI); let deep = 0; for (let t = 0; t < 600 && !(K.act && K.act.duck && K.act.plan.kind === 'fwd'); t++) { run(1, { mz: -1 }); deep = Math.max(deep, ductIn()); } for (let t = 0; t < 120; t++) { run(1); deep = Math.max(deep, ductIn()); } rep(`숙여 들어가 멈춤 ${K.act && K.act.duck ? K.act.plan.kind : mode()}`);
+    let t = 0; for (; t < 900 && mode() !== 'ground'; t++) { run(1, { cy: -1 }); deep = Math.max(deep, ductIn()); } run(60); rep(`S ${(t / 120).toFixed(1)}초 뒤 · 덕트에 든 몸 ${(deep * 100).toFixed(1)}cm`);
+    return mode() === 'ground' && Math.abs(sim.body.pos.y - 4.72) < 0.05 && sim.body.pos.z > 0.3 && deep < 0.01; },
   barsDrop() { put(-4.4, 3.42, 1.89, Math.PI / 2); for (let t = 0; t < 1200 && !(K.act && K.act.bars && K.act.i === 1 && K.act.seg === 'swing'); t++) run(1, { mx: 1, cy: 1 }); const i = K.act && K.act.bars ? K.act.i + 1 : 0; run(1, { jump: true }); for (let t = 0; t < 480; t++) run(1); rep(`철봉 ${i}에서 손 놓음`); return i === 2 && mode() === 'ground' && sim.body.pos.y < 3; },
 };
 for (const [n, f] of Object.entries(SCENES)) { if (E.SCENE && E.SCENE !== n) continue; console.log(`— ${n}`); let ok = false; try { ok = f(); } catch (e) { console.log('  오류', e.message); } res.push([n, ok]); }
