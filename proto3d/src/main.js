@@ -676,9 +676,11 @@ window.__p3 = {
   setOverride: v => { override = v; }, setBanner: t => { banner.textContent = t; banner.style.display = t ? 'block' : 'none'; }, reset: o => { reset(o); fresh = true; }, pause: v => { paused = v; },
   // n걸음 진행하고 매 걸음 자세를 적용한다. 돌려주는 값: 뼈 회전의 한 걸음 최대 변화(도)와 엉덩이 높이 변화
   run(n, inp) {
-    if (fresh) { physStep(inp); n--; fresh = false; lastDelta = []; } // 다시 시작한 첫 걸음(쉬는 자세 → 첫 자세)은 재지 않는다
+    // 다시 시작한 첫 걸음(쉬는 자세 → 첫 자세)은 재지 않는다 · 걸음마다 gymStep도(게임 고리와 같게 — 골목 도착·한 판 진행, p3d-0.19.0)
+    if (fresh) { physStep(inp); gymStep(PHY.DT); n--; fresh = false; lastDelta = []; }
     const prev = rig.list.map(b => b.quaternion.clone()); let maxRot = 0, maxRotBone = '', maxJerk = 0, maxJerkBone = '', maxHip = 0, lastHip = rig.bones.hips.position.y;
-    for (let i = 0; i < n; i++) { physStep(inp); // 실제 실행과 같은 경로(sim.step)
+    // 실제 실행과 같은 경로(sim.step)
+    for (let i = 0; i < n; i++) { physStep(inp); gymStep(PHY.DT);
       rig.list.forEach((b, k) => { const a = prev[k].angleTo(b.quaternion) * 180 / Math.PI; if (a > maxRot) { maxRot = a; maxRotBone = b.name; }
         const j = lastDelta[k] === undefined ? 0 : Math.abs(a - lastDelta[k]); if (j > maxJerk) { maxJerk = j; maxJerkBone = b.name; } lastDelta[k] = a; prev[k].copy(b.quaternion); }); // 튐 = 한 걸음 회전량이 바로 앞 걸음과 갑자기 다름
       maxHip = Math.max(maxHip, Math.abs(rig.bones.hips.position.y - lastHip)); lastHip = rig.bones.hips.position.y; }
