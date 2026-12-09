@@ -15,7 +15,7 @@ sim.reset(E.AT ? { pos: E.AT.split(',').map(Number), yaw: Math.PI } : world.spaw
 const R = makeRun(world.alley.id, world.spawn), f2 = v => v.toFixed(2);
 let arriveT = 0; const runEv = [], inputs = [], seen = [];
 const mode = () => (K.act ? (K.act.kind === 'cc' ? K.act.mode : K.act.kind) : K.on ? 'wall' : 'ground');
-const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { const cmd = inp.cmd && i === 0 ? inp.cmd : [], x = { mx: 0, mz: 0, cx: 0, cy: 0, ...inp, cmd }; inputs.push(JSON.parse(JSON.stringify(x))); sim.step(x);
+const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { if (typeof stepWatch === 'function') stepWatch(); const cmd = inp.cmd && i === 0 ? inp.cmd : [], x = { mx: 0, mz: 0, cx: 0, cy: 0, ...inp, cmd }; inputs.push(JSON.parse(JSON.stringify(x))); sim.step(x);
   for (const e of K.events) if (e.type === 'cc' || e.type === 'mantle' || e.type === 'exit') seen.push(`${(e.k / 120).toFixed(2)} [${e.type}] ${e.why}${e.clip ? ' · ' + e.clip : ''}`);
   const b = sim.body; arriveT = alleyLanded(world, b, K.on) ? arriveT + 1 / 120 : 0;
   const ev = runStep(R, { pos: [b.pos.x, b.pos.y, b.pos.z], yaw: b.yaw, onGround: !!b.onGround, onWall: !!(K.on || K.act), arrived: arriveT >= 0.5 }, 1 / 120); if (ev) runEv.push(`${(sim.tick / 120).toFixed(2)} ${ev}`); } };
@@ -41,12 +41,20 @@ const tryHand = (i, p, tag) => { const r = cmd('hand', i, p); rep(`${r.ok ? '' :
 const tryFoot = (i, p, tag) => { const r = cmd('foot', i, p); rep(`${r.ok ? '' : '✗ '}발${i} ${tag} ${r.why}`); return r.ok; };
 // Space를 누른 채 손 클릭(예약) → 놓아 뛰어 잡기
 const jumpHand = (i, p, tag) => { const n0 = seen.length; run(40, { jump: true, look: p }); run(1, { jump: true, look: p, cmd: [{ type: 'hand', i, p, hold: true }] }); run(60, { jump: true, look: p }); run(1, { jump: false });
-  let w = 0; while (w++ < 240 && !(K.act && K.act.kind === 'cc' && mode() !== 'ground')) run(1); settle(); const L = seen.slice(n0), ok = K.hands[i].st !== 'free';
+  let w = 0, top = -9; while (w++ < 240 && !(K.act && K.act.kind === 'cc' && mode() !== 'ground')) { run(1); top = Math.max(top, worldPos(rig.bones['upperArm.L']).y); } settle(); if (E.VERB) console.log(`       어깨 최고 ${top.toFixed(2)} · 잡을 곳 ${p[1]}`); const L = seen.slice(n0), ok = K.hands[i].st !== 'free';
   rep(`${ok ? '' : '✗ '}뛰어 손${i} ${tag} ${(L.find(l => /못|없음|거부|닿지/.test(l)) || '').replace(/^\S+ /, '')}`); return ok; };
 // 벽에서: 예약된 손이 있으면 Space를 눌렀다 놓아 뛰어 잡기
 const wallJump = tag => { const n0 = seen.length; run(50, { jump: true }); run(1, { jump: false }); for (let i = 0; i < 200; i++) run(1); settle(); const L = seen.slice(n0);
   rep(`벽에서 뛰기 ${tag}: ${L.map(l => l.replace(/^\s*\S+ \[cc\] /, '')).join(' / ').slice(0, 300)}`); };
+// 단 올라서기 동안 뼈가 단 상자에 든 깊이(무릎 = leg 뼈 시작 · 발목 = foot · 발끝 = toe · 손)
+const { worldPos } = await imp('ik.js'); let stepDeep = { d: 0 };
+const boneIn = box => { let w = { d: 0 }; for (const k of ['leg.L', 'leg.R', 'foot.L', 'foot.R', 'toe.L', 'toe.R', 'hand.L', 'hand.R', 'hips']) { const p = worldPos(rig.bones[k]);
+  const d = Math.min(p.x - box.min.x, box.max.x - p.x, p.y - box.min.y, box.max.y - p.y, p.z - box.min.z, box.max.z - p.z); if (d > w.d) w = { d, k, f: K.act && K.act.f }; } return w; };
+const stepWatch = () => { if (K.act && K.act.step) { const w = boneIn(K.act.step.box); if (w.d > stepDeep.d) stepDeep = w; } };
 const STEPS = {
+  // 하역장(0.88) 위에서 캐노피 앞 끝(3.38 · z 2.72)을 뛰어 잡고 → W 올라서기
+  canopy: () => { walkTo(-10.5, 3.0, 0.06, '캐노피 앞 끝 밑'); run(10, { mz: -1 }); run(30); if (!jumpHand(0, [-10.8, 3.38, 2.72], '캐노피 앞 끝')) return false; tryHand(1, [-10.2, 3.38, 2.72], '캐노피 앞 끝');
+    holdKey({ cy: 1, mz: -1 }, 2.5); run(240); return mode() === 'ground' && Math.abs(sim.body.pos.y - 3.38) < 0.05; },
   // 창 기둥 1(x -8.7~-6.9): 저층동 옥상 → 인방 1(8.59) 손 · 창턱 1(6.8) 발 → 창턱 2(9.6) 손
   win1: () => { walkTo(-7.8, -2.35, 0.06, '창 1 앞'); run(10, { mz: -1 }); run(30);
     jumpHand(0, [-8.1, 8.591, -2.74], '인방1'); tryHand(1, [-7.5, 8.591, -2.74], '인방1');
@@ -54,9 +62,9 @@ const STEPS = {
     tryHand(0, [-8.1, 9.6, -2.67], '창턱2'); wallJump('창턱2 벽에서 뛰기'); if (K.hands[0].st !== 'free' && K.hands[0].grip.y > 9.5) tryHand(1, [-7.5, 9.6, -2.67], '창턱2');
     return K.hands.some(H => H.st !== 'free' && H.edge && H.edge.p && H.edge.p.y > 9.5); },
 
-  dock: () => { walkTo(-11.0, 3.6, 0.08, '하역장 앞'); const r = cmd('hand', 0, [-11.0, 0.88, 3.16]); if (E.VERB) console.log('       ' + r.why); holdKey({ cy: 1, mz: -1 }, 2.5); run(120); return mode() === 'ground' && Math.abs(sim.body.pos.y - 0.88) < 0.05; },
+  dock: () => { walkTo(-11.0, 4.0, 0.08, '하역장 앞'); for (let t = 0; t < 360 && !(K.act && K.act.step); t++) run(1, { mz: -1 }); if (!(K.act && K.act.step)) return false; settle(); run(30); rep(`단에 든 뼈 최대 ${(stepDeep.d * 100).toFixed(1)}cm ${stepDeep.k || ''} 장면 ${stepDeep.f != null ? stepDeep.f.toFixed(1) : '-'}`); return mode() === 'ground' && Math.abs(sim.body.pos.y - 0.88) < 0.05; },
 };
-const ORDER = (E.ONLY || 'dock').split(',');
+const ORDER = (E.ONLY || 'dock,canopy').split(',');
 run(30); rep('시작'); let stuck = null;
 for (const s of ORDER) { const n0 = seen.length, ok = STEPS[s](); if (E.VERB) for (const l of seen.slice(n0)) console.log('       ' + l); rep(`${ok ? '' : '✗ '}${s}`); if (!ok) { stuck = s; break; } }
 console.log(`끝: ${mode()} · 게임 시간 ${(sim.tick / 120).toFixed(1)}초 · 한 판 ${R.phase} · 떨어짐 ${R.falls}${stuck ? ` · 멈춘 구간: ${stuck}` : ''}`);

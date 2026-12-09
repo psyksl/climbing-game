@@ -18,7 +18,7 @@
 | | 내용 | 권장 | 상태 |
 |---|---|---|---|
 | **M1** | **골목 한 판**: 길에서 시작 → 창턱·띠·테라스 → 지붕 도착 · 떨어지면 마지막으로 디딘 곳에서 다시 · 시간·도착 화면 · 동작 중심 등반만 | Opus 5.5 · high | p3d-0.19.0 기술 반영, 사람 확인 대기(`docs/M1_골목_한판_p3d-0.19.0.md`) |
-| M2 | 판 늘리기: 제4양수장(골목과 같은 자료 형식 — 사다리·철봉·세로 배관) → 부두 사무동 R5 · 자연 지형 3종(연속 면 — 상자가 아닌 면 접촉이 필요) | Opus 5.5 · high | 양수장 M2-1(맵·턱·옥상·난간 넘기) p3d-0.20.0 · M2-2 사다리 p3d-0.21.0 · M2-3 세로 배관 p3d-0.21.1 · 철봉 p3d-0.21.2 · M2-4 좁은 턱 올라서기 p3d-0.21.3 · 덕트 숙여 지나기 p3d-0.21.4 · 전체 경로 완주 시험(`m2_pump_run`) — 양수장 기술 반영, 사람 확인 대기(`docs/M2_양수장_p3d-0.21.4.md`) · 부두 사무동 R5 자료 p3d-0.22.0 — 위쪽은 맵 치수로 막힘(GPT 수정 요청 `docs/부두사무동_p3d-0.22.0/README.md`) · 다음 낮은 단 올라서기 · 자연 지형 |
+| M2 | 판 늘리기: 제4양수장(골목과 같은 자료 형식 — 사다리·철봉·세로 배관) → 부두 사무동 R5 · 자연 지형 3종(연속 면 — 상자가 아닌 면 접촉이 필요) | Opus 5.5 · high | 양수장 M2-1(맵·턱·옥상·난간 넘기) p3d-0.20.0 · M2-2 사다리 p3d-0.21.0 · M2-3 세로 배관 p3d-0.21.1 · 철봉 p3d-0.21.2 · M2-4 좁은 턱 올라서기 p3d-0.21.3 · 덕트 숙여 지나기 p3d-0.21.4 · 전체 경로 완주 시험(`m2_pump_run`) — 양수장 기술 반영, 사람 확인 대기(`docs/M2_양수장_p3d-0.21.4.md`) · 부두 사무동 R5 자료 p3d-0.22.0 — 위쪽은 맵 치수로 막힘(GPT 수정 요청 `docs/부두사무동_p3d-0.22.0/README.md`) · 낮은 단 올라서기 p3d-0.22.1 · 다음 아래 구간(캐노피·배수관 1) · 자연 지형 |
 | M3 | 움직임 늘리기(UTA 608개): 뛰어 잡기 · 발 없이 매달려 옆으로 · 기둥·철봉·사다리 · 담 넘기 | Fable 5.2 · high | |
 | M4 | 모드 고르기 · 다듬기 · 그래픽·UI(GPT) | Opus 5.5 · medium | |
 
@@ -71,11 +71,11 @@
 
 ## 지금 상태
 
-- **p3d-0.22.0** — 부두 사무동 R5 자료(`tools/r5_map.mjs` · `MAP=quay` · 시험 `test/m2_quay_run.mjs`) · 깊은 단은 난간 넘기 안 함. 위쪽 창 기둥은 층 간격 2.8m에 발 디딜 곳이 없어 막힘 → GPT 수정 요청. p3d-0.21.4 = M2-4 덕트 숙여 지나기(`src/duck.js` · UTA DuckUnderPass). p3d-0.21.3 = 좁은 턱 올라서기(`clipact.js` `TOP_NARROW`). p3d-0.21.2 = M2-3 양수장 철봉 건너기(`src/bar.js` · UTA BarSwing 흔들기 · 앞 끝에서 놓고 다음 철봉 잡기 · 도착 발판 착지). p3d-0.21.1 = 세로 배관(`src/pole.js`). p3d-0.21.0 = M2-2 사다리(`src/ladder.js`). 그 앞 p3d-0.20.0 = M2-1 제4양수장 맵(`MAP=pump` · 땅 난간 넘기 `groundVault` · 시험 `test/m2_pump_probe.mjs`), p3d-0.19.2 = M1 골목 + 사용자 플레이 2차 반영. 기술 반영, 사람 확인 대기. 남은 것 = `proto3d/docs/알려진_문제.md`.
+- **p3d-0.22.1** — 낮은 단 올라서기(`src/stepup.js` · UTA StepUpToPlatform100cm · 부두 하역장). p3d-0.22.0 = 부두 사무동 R5 자료(`tools/r5_map.mjs` · `MAP=quay` · 시험 `test/m2_quay_run.mjs`) · 깊은 단은 난간 넘기 안 함. 위쪽 창 기둥은 층 간격 2.8m에 발 디딜 곳이 없어 막힘 → GPT 수정 요청. p3d-0.21.4 = M2-4 덕트 숙여 지나기(`src/duck.js` · UTA DuckUnderPass). p3d-0.21.3 = 좁은 턱 올라서기(`clipact.js` `TOP_NARROW`). p3d-0.21.2 = M2-3 양수장 철봉 건너기(`src/bar.js` · UTA BarSwing 흔들기 · 앞 끝에서 놓고 다음 철봉 잡기 · 도착 발판 착지). p3d-0.21.1 = 세로 배관(`src/pole.js`). p3d-0.21.0 = M2-2 사다리(`src/ladder.js`). 그 앞 p3d-0.20.0 = M2-1 제4양수장 맵(`MAP=pump` · 땅 난간 넘기 `groundVault` · 시험 `test/m2_pump_probe.mjs`), p3d-0.19.2 = M1 골목 + 사용자 플레이 2차 반영. 기술 반영, 사람 확인 대기. 남은 것 = `proto3d/docs/알려진_문제.md`.
 - 구조:
   - `src/clipclimb.js`: 동작 중심 등반.
   - `src/clipact.js`: 꼭대기 받은 동작.
-  - `src/ladder.js`: 사다리 · `src/pole.js`: 세로 배관 · `src/bar.js`: 철봉 · `src/duck.js`: 덕트 숙여 지나기.
+  - `src/ladder.js`: 사다리 · `src/pole.js`: 세로 배관 · `src/bar.js`: 철봉 · `src/duck.js`: 덕트 숙여 지나기 · `src/stepup.js`: 낮은 단 올라서기.
   - `src/climb.js`: 벽 물리·접촉 — 옛 등반.
   - `src/world.js`·`alley.js`: 지형·골목.
   - `src/controller.js`·`motion.js`·`clipmotion.js`: 지상.
