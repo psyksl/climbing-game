@@ -28,7 +28,7 @@ const rotY = (p, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); return V(
 //   SNAP = 동작이 놓는 손목 자리에서 잡을 모서리를 찾는 거리 · SNAP_IN = 바닥에서 붙을 때(높이 차를 더 받는다) · TB = 앞 자세에서 섞는 시간 · HAND_W = 동작의 벽 면을 손 쪽(1)과 발 쪽(0) 사이 어디에 둘지
 //   DEPTH_W = 잡을 곳 거리에서 앞뒤(벽에서 튀어나온 정도)의 무게 · DEPTH_MAX = 앞뒤 차의 한계(턱 너머 윗면의 것을 잡지 않게) · FOOT_OFF = 발볼 뼈가 벽면에서 떨어진 거리(동작의 손바닥·발볼이 같은 면 z 0.37에 있고 그 면이 벽에서 4cm쯤) · OUT_MAX = 몸통이 지형에 들 때 벽에서 빼는 한계 · SEP = 두 손 사이 최소
 export const CC = { FOOT_HAND_GAP: 0.30, CLEAR_MAX: 0.30, CLEAR_RH: 0.03, CLEAR_RF: 0.04, CLEAR_V: 1.5, SNAP: 0.25, DEPTH_W: 0.35, DEPTH_MAX: 0.30, SNAP_IN: 0.45, TB: 0.16, TB_IN: 0.30, HAND_W: 0.65, FOOT_OFF: 0.045, OUT_MAX: 0.25, SEP: 0.14, RATE: 1.0, R_HIP: 0.13, R_CHEST: 0.14, R_HEAD: 0.11, NEAR_FLOOR: 0.55, WALL_D: 0.75,
-  IDLE: 'UTA Wall_Climb_4Limbs_Hold_Idle', ENTER: ['UTA Wall_Climb_Start_fromStanding', 'UTA Movement_Jump_InPlace_to_Wall_Climb_4Limbs_Hold_Idle'], EXIT: 'UTA Wall_Climb_End_toStanding' };
+  IDLE: 'UTA Wall_Climb_4Limbs_Hold_Idle', HANG_LEGS: 'UTA Ledge_Climb_HangingIdle', ENTER: ['UTA Wall_Climb_Start_fromStanding', 'UTA Movement_Jump_InPlace_to_Wall_Climb_4Limbs_Hold_Idle'], EXIT: 'UTA Wall_Climb_End_toStanding' };
 // 방향(동작 틀의 x = 몸의 왼쪽, y = 위) → 동작 이름(온 거리 · 반 거리). 위·아래는 앞서는 손을 번갈아(L/R)
 const MV = { up: ['Up_LeftHand', 'Up_RightHand'], down: ['Down_LeftHand', 'Down_RightHand'], left: ['Left'], right: ['Right'], upLeft: ['UpLeft'], upRight: ['UpRight'], downLeft: ['DownLeft'], downRight: ['DownRight'] };
 const clipName = (m, half) => `UTA Wall_Climb_${m}${half ? '_HalfDistance' : ''}`;
@@ -855,12 +855,17 @@ function startAirCatch(S, api, grips) { const K = S.climb, b = S.body, B = S.rig
 // 손발의 시작 자리(놓은 손발은 늘어진 자리)
 const limbFrom = (A, k) => (k < 2 ? A.hw[k] || (A.hf && A.hf[k]) : A.fb[k - 2] || (A.ff && A.ff[k - 2])) || null;
 const stepTo = (p, tg, d) => { const v = tg.clone().sub(p), l = v.length(); if (l <= d) p.copy(tg); else p.addScaledVector(v, d / l); return p; };
+// 발 없이 매달린 다리(받은 동작 CC.HANG_LEGS 첫 장면): 골반에서 발볼까지 — 동작의 몸 방향 앞이 +z(벽 쪽)인 틀로. 없으면 null
+function hangLegRef(S) { const P = actPrep(S.acts, CC.HANG_LEGS); if (!P) return null; if (!P.ccLeg) { const F = P.F[0]; P.ccLeg = [0, 1].map(e => rotY(F.ball[e].clone().sub(F.hips), -F.yaw)); } return P.ccLeg; }
 // 놓은 손은 어깨 아래로 · 뗀 발은 고관절 아래로 늘어진다(목표 쪽으로 FREE_V까지). skip = 지금 옮기는 손발
 function freeLimbs(S, A, P, f, dt, skip = -1) { const r = rightOf(A.n);
   for (const e of [0, 1]) { if (A.hw[e] || skip === e || !A.hf || !A.hf[e]) continue; if (A.carryReach?.i === e && A.cmd?.impactCarry) { A.ht[e] = stepTo(A.hf[e], A.carryReach.to, K5.HOP_HAND_V * dt).clone(); continue; } if (A.hop && A.hop.c && A.hop.c.i === e) { A.ht[e] = stepTo(A.hf[e], A.hop.c.to, K5.HOP_HAND_V * dt).clone(); continue; } const tg = rotY(lerpF(P, 'sh', f, e), A.yaw).add(A.O).add(V(0, -K5.FREE_DOWN, 0)).addScaledVector(A.n, K5.FREE_OUT).addScaledVector(r, (e ? 1 : -1) * 0.08);
     A.ht[e] = stepTo(A.hf[e], tg, K5.FREE_V * dt).clone(); }
   const swR = swingRot(A);
-  for (const e of [0, 1]) { if (A.fb[e] || skip === 2 + e || !A.ff || !A.ff[e]) continue; const tg = rotY(lerpF(P, 'hips', f), A.yaw).add(A.O).add(V(0, -K5.FREE_LEG, 0)).addScaledVector(A.n, 0.12).addScaledVector(r, (e ? 1 : -1) * DIM.hipW); if (swR) tg.copy(swingAt(swR, tg));
+  // p3d-0.19.2(사용자 "매달려 있을 때 다리가 어딘가에 디디고 있지 않으면 자세가 이상해"): 뗀 발의 자리를 받은 동작 UTA Ledge_Climb_HangingIdle(발 없이 매달림)의 발볼 자리(골반에서 — 0.94m 아래 · 벽 쪽 4cm · 무릎은 벽 쪽으로 조금 굽음)로.
+  //   전에는 골반 아래 FREE_LEG(0.85m — 다리 길이보다 길어 다리가 곧게 펴짐) · 벽 반대쪽 12cm. 동작 자료가 없으면 전처럼.
+  const HG = hangLegRef(S);
+  for (const e of [0, 1]) { if (A.fb[e] || skip === 2 + e || !A.ff || !A.ff[e]) continue; const hp = rotY(lerpF(P, 'hips', f), A.yaw).add(A.O), tg = HG ? hp.add(rotY(HG[e], A.yaw)) : hp.add(V(0, -K5.FREE_LEG, 0)).addScaledVector(A.n, 0.12).addScaledVector(r, (e ? 1 : -1) * DIM.hipW); if (swR) tg.copy(swingAt(swR, tg));
     if (!globalThis.OLDPOSEPIPELINE) {
       const hipY = rotY(lerpF(P, 'hips', f), A.yaw).add(A.O).y;
       const floor = groundWalk(S.worldAll || S.world, tg.x, tg.z, hipY, 0, .025);
