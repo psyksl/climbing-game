@@ -381,6 +381,10 @@ export const ccPickOn = S => ccOn(S) && !!S.opt.ccPick;
 const LIMB = ['왼손', '오른손', '왼발', '오른발'];
 const MOVES = [...new Set(Object.values(MV).flat())].flatMap(m => [clipName(m, false), clipName(m, true)]);
 const FIRST_STEP = { minRise: 0.12, maxReach: 0.65, lip: 0.06, inset: 0.025, sole: 0.025, lift: 0.08, clearance: 0.10, time: 0.62 };
+// p3d-0.18.37: UTA 서서 벽 붙기에서 빌려 쓰는 구간 — 30fps 자료(0.18.12·0.18.15를 만든 자료)의 장면 번호를 시간으로 읽어 자료의 fps에 맞춘다.
+// 15fps 자료(16장면)에서는 [10,20]이 n > 20을 못 넘어 첫 디딤이 "동작 없음"이었다. 30fps 자료에서는 전과 같은 장면. OLDCCSEGFRAME = 전처럼(장면 번호 그대로)
+const ENTER_SEG = { fps: 30, foot: [[10, 20], [0, 10]], hand: [[2, 9], [8, 18]] };
+const enterSeg = (P, seg) => globalThis.OLDCCSEGFRAME || !P ? seg : seg.map(f => Math.round(f * P.c.fps / ENTER_SEG.fps));
 // 손발 k가 떠 있는 구간들([fa, fb] — 첫 '0'부터 마지막 '0' 다음 장면까지, 이어진 것마다)
 function runs(P, k) { P.ccRuns = P.ccRuns || []; if (P.ccRuns[k]) return P.ccRuns[k]; const s = P.c.eff && P.c.eff[k], n = P.c.n, R = [];
   if (s) { let a = -1; for (let f = 0; f <= n; f++) { const fr = f < n && s[f] === '0'; if (fr && a < 0) a = f; if (!fr && a >= 0) { if (f - a >= 3) R.push([a, Math.min(f, n - 1)]); a = -1; } } }
@@ -485,7 +489,7 @@ function pickPlan(S, api, A, k, T) { const n = A.n, hw1 = A.hw.map(p => p && p.c
   // 전용 벽 이동 클립이 없을 때, 바닥을 딛고 있는 짧은 한 손 이동에는 UTA 서서 붙기의 손 뻗는 구간을 쓴다.
   if (!best && !globalThis.OLDCCBRACEDHAND && k < 2 && A.hw.every(Boolean) && A.fb.every(Boolean) &&
       A.groundFeet?.some((fixed, i) => fixed && A.fb[i].y <= A.floorY + 0.14) && d.length() <= 0.45 && Math.abs(d.y) <= 0.20) {
-    const P = actPrep(S.acts, CC.ENTER[0]), [fa, fb] = e ? [8, 18] : [2, 9];
+    const P = actPrep(S.acts, CC.ENTER[0]), [fa, fb] = enterSeg(P, ENTER_SEG.hand[e]);
     if (P && P.c.n > fb) {
       const travel = rotY(P.F[fb].wrist[e].clone().sub(P.F[fa].wrist[e]), A.yaw);
       best = { P, nm: P.name, fa, fb, c: travel.distanceTo(d), bracedHand: true };
@@ -493,7 +497,7 @@ function pickPlan(S, api, A, k, T) { const n = A.n, hw1 = A.hw.map(p => p && p.c
   }
   // 지면에서 처음 발을 올릴 땐 이미 벽에 붙은 자세의 이동보다 UTA 서서 벽 붙기의 발 구간을 우선한다.
   if ((!best || !globalThis.OLDCCKNEELEAD) && !globalThis.OLDCCFIRSTSTEP && footBox && A.groundFeet?.[e] && from.y <= (globalThis.OLDCCBRACEAPPROACH ? A.floorY : A.braceFootY?.[e] ?? A.floorY) + 0.14 && A.hw.every(Boolean) && A.fb[1 - e] && Math.abs(T.y - footBox.max.y) <= FIRST_STEP.lip) {
-    const P = actPrep(S.acts, CC.ENTER[0]), [fa, fb] = e ? [0, 10] : [10, 20];
+    const P = actPrep(S.acts, CC.ENTER[0]), [fa, fb] = enterSeg(P, ENTER_SEG.foot[e]);
     const landing = to.clone().addScaledVector(n, -CC.FOOT_OFF - FIRST_STEP.inset).setY(footBox.max.y + FIRST_STEP.sole);
     const rise = landing.clone().sub(from);
     const room = !solid(W, landing, FIRST_STEP.sole - 0.001) && inBox(landing.clone().setY(footBox.max.y - 0.001), footBox);
