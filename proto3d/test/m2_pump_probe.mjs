@@ -63,6 +63,15 @@ const SCENES = {
     let t = 0; for (; t < 1200 && mode() !== 'ground'; t++) run(1, { cy: -1 }); run(60); rep(`S ${(t / 120).toFixed(1)}초 뒤`); return mode() === 'ground' && Math.abs(sim.body.pos.y) < 0.05 && top > 1; },
   // 배관 손 놓기: 오르다 Space → 떨어져 땅에 섬
   poleDrop() { put(4.92, 0, 4.7, Math.PI); for (let t = 0; t < 200; t++) run(1, { mz: -1, cy: 1 }); const y0 = sim.body.pos.y; run(1, { jump: true }); for (let t = 0; t < 360; t++) run(1); rep(`손 놓음(몸 높이 ${f2(y0)}에서)`); return y0 > 0.5 && mode() === 'ground' && Math.abs(sim.body.pos.y) < 0.2; },
+  // 철봉(M2-3): 출발 발판(3.42)에서 철봉 쪽(+x)으로 걸음 → 뛰어 매달림 → W를 누르고 있음 → 철봉 넷을 건너 도착 발판(x 0.97 넘어)에 섬
+  bars() { put(-4.4, 3.42, 1.89, Math.PI / 2); rep('철봉 앞'); let on = false, top = 0, t = 0, n0 = seen.length;
+    for (; t < 2400; t++) { run(1, { mx: 1, cy: 1 }); if (K.act && K.act.bars) { on = true; top = Math.max(top, K.act.i + 1); } if (on && mode() === 'ground') break; }
+    run(60); if (E.VERB) for (const l of seen.slice(n0)) console.log('       ' + l); rep(`W ${(t / 120).toFixed(1)}초 뒤 · 지난 철봉 ${top}`); return on && top === 4 && Math.abs(sim.body.pos.y - 3.42) < 0.05 && sim.body.pos.x > 0.97; },
+  // 철봉 내려오기: 매달린 뒤 S → 출발 발판에 섬
+  barsBack() { put(-4.4, 3.42, 1.89, Math.PI / 2); let on = false; for (let t = 0; t < 360; t++) { run(1, { mx: 1 }); if (K.act && K.act.bars) on = true; } rep('매달림');
+    let t = 0; for (; t < 600 && mode() !== 'ground'; t++) run(1, { cy: -1 }); run(60); rep(`S ${(t / 120).toFixed(1)}초 뒤`); return on && mode() === 'ground' && Math.abs(sim.body.pos.y - 3.42) < 0.05 && sim.body.pos.x < -3.4; },
+  // 철봉 손 놓기: 건너다 Space → 떨어짐
+  barsDrop() { put(-4.4, 3.42, 1.89, Math.PI / 2); for (let t = 0; t < 1200 && !(K.act && K.act.bars && K.act.i === 1 && K.act.seg === 'swing'); t++) run(1, { mx: 1, cy: 1 }); const i = K.act && K.act.bars ? K.act.i + 1 : 0; run(1, { jump: true }); for (let t = 0; t < 480; t++) run(1); rep(`철봉 ${i}에서 손 놓음`); return i === 2 && mode() === 'ground' && sim.body.pos.y < 3; },
 };
 for (const [n, f] of Object.entries(SCENES)) { if (E.SCENE && E.SCENE !== n) continue; console.log(`— ${n}`); let ok = false; try { ok = f(); } catch (e) { console.log('  오류', e.message); } res.push([n, ok]); }
 console.log('결과: ' + res.map(([n, ok]) => `${n} ${ok ? '통과' : '실패'}`).join(' · '));
