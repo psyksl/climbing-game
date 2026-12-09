@@ -13,9 +13,10 @@ const SC = { tap: [[6, { jump: true }], [200, {}]], full: [[132, { jump: true }]
   holdRelWalk: [[60, { jump: true }], [60, { jump: true, mz: 1 }], [200, { mz: 1 }]], twice: [[60, { jump: true }], [50, {}], [60, { jump: true }], [200, {}]] };
 let bad = 0;
 for (const name of (E.SCN || Object.keys(SC).join(',')).split(',')) { sim.reset({ pos: [C.startPos[0], 0, C.startPos[2] + 3], yaw: 0 }); Object.assign(sim.opt, { powerJump: E.POWERJUMP === '1' }); for (let i = 0; i < 60; i++) sim.step({ mx: 0, mz: 0, cmd: [] });
-  const B = rig.bones, hip = () => B.hips.getWorldPosition(V(0, 0, 0)), b = sim.body; let hp = hip(), hop = 0, hopAt = '', top = 0, k = 0, vmax = 0, air = 0;
+  const B = rig.bones, hip = () => B.hips.getWorldPosition(V(0, 0, 0)), b = sim.body; let hp = hip(), hop = 0, hopAt = '', top = 0, k = 0, vmax = 0, air = 0, slide = 0, hz0 = null, rel = null, dist = 0;
   for (const [n, inp] of SC[name]) for (let i = 0; i < n; i++, k++) { sim.step({ mx: 0, mz: 0, ...inp, cmd: [] }); const h = hip(), d = Math.abs(h.y - hp.y); if (d > hop) { hop = d; hopAt = `${k}걸음 ${b.onGround ? '땅' : '공중'}${b.push ? ' 밀기' : ''}${b.charging ? ' 앉기' : ''} ${sim.clip && sim.clip.act ? sim.clip.act.kind : ''}`; } hp = h; top = Math.max(top, b.pos.y); vmax = Math.max(vmax, b.vel.y); if (!b.onGround) air++;
+    if (inp.jump && b.onGround && rel === null) { if (!hz0) hz0 = [b.pos.x, b.pos.z]; slide = Math.max(slide, Math.hypot(b.pos.x - hz0[0], b.pos.z - hz0[1])); } else if (hz0 && rel === null) rel = [b.pos.x, b.pos.z]; if (rel && !b.onGround) dist = Math.max(dist, Math.hypot(b.pos.x - rel[0], b.pos.z - rel[1]));
     if (E.VERB && E.VERB === name) console.log(`   ${k} 골반 ${f2(h.y)} Δ${(d * 100).toFixed(1)} 몸 ${f2(b.pos.y)} vy ${f2(b.vel.y)} ${b.onGround ? '땅' : '공중'} 앉기 ${f2(b.charge)} ${b.push ? '밀기 ' + f2(b.push.t) : ''} land ${f2(b.landImpact)} ${sim.clip && sim.clip.act ? `act ${sim.clip.act.kind} w ${f2(sim.clip.act.w)} tt ${f2(sim.clip.act.tt)}` : ''}`); }
   const okHop = hop < 0.045; if (!okHop) bad++;
-  console.log(`${okHop ? '통과' : '실패'} · ${name}: 오른 높이 ${f2(top)}m · 위 속도 최대 ${f2(vmax)} · 뜬 걸음 ${air} · 골반이 한 걸음에 위아래로 가장 크게 ${(hop * 100).toFixed(1)}cm(${hopAt})`); }
+  console.log(`${okHop ? '통과' : '실패'} · ${name}: 오른 높이 ${f2(top)}m · 위 속도 최대 ${f2(vmax)} · 뜬 걸음 ${air} · 골반이 한 걸음에 위아래로 가장 크게 ${(hop * 100).toFixed(1)}cm(${hopAt}) · 누르는 동안 땅에서 옮겨 감 ${(slide * 100).toFixed(1)}cm · 뗀 뒤 수평 ${f2(dist)}m`); }
 console.log(`${bad ? '실패 ' + bad : '모두 통과'} · 기준: 골반 한 걸음 4.5cm 아래(초속 5.4m) · 스크립트 입력(사람 손 아님)`);

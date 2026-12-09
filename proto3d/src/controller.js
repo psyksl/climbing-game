@@ -24,7 +24,10 @@ export const PHY = {
   // p3d-0.19.1 점프 규칙(사용자 2026-12-09): 게이지는 0.1초부터(PJ_SPLIT 0.30 → 0.10) · 걷거나 달리며 뛰면 게이지 없이 누르는 순간 늘 최대 — 높이보다 멀리(MJ_*) · 제자리는 높이.
   //   MJ_V = 이 수평 빠르기(m/s)를 넘으면 움직이며 뛰기 · MJ_VY = 그때 뛰는 위 빠르기 · MJ_ADD = 앞으로 더하는 빠르기 · MJ_MIN = 앞으로의 가장 낮은 빠르기 · MJ_PUSH = 미는 시간(짧게)
   //   REACH_D = 제자리 점프 때 앞에 이 거리 안의 벽(머리보다 높은 면)이 있으면 두 손을 위로 뻗고 뛴다(body.reach — 그림이 읽는다)
-  MJ_V: 0.7, MJ_VY: 2.9, MJ_ADD: 0.6, MJ_MIN: 2.4, MJ_PUSH: 0.10, REACH_D: 0.9,
+  MJ_V: 0.7, MJ_VY: 3.3, MJ_ADD: 0.6, MJ_MIN: 2.4, MJ_PUSH: 0.10, REACH_D: 1.3,
+  // p3d-0.19.2(사용자 "게임이니 100%면 더 높이"): 제자리 게이지 100%의 뛰는 빠르기 PJ_V1 3.1 → 3.9m/s(무게중심 0.49 → 0.78m — 농구 선수의 제자리 뛰기쯤) · 움직이며 뛰기 MJ_VY 2.9 → 3.3(0.43 → 0.56m) · 벽 앞 판정 REACH_D 0.9 → 1.3m.
+  //   앉는 깊이(dep)는 옛 JUMP_V1 식 그대로(더 깊이 앉지 않는다). Space를 누르고 있는 동안(제자리)은 몸이 움직이지 않는다 — 방향키는 돌아서 그쪽으로 뛸 방향만 정한다.
+  PJ_V1: 3.9,
 };
 export const LOCO_OLD = { WALK: 1.4, ACC: 4, DEC: 6, TURN: 6 }; // p3d-0.17.36까지(옛 값 — 반 바퀴 약 0.5초)
 const loco = () => { const P = PHY; if (globalThis.OLDWALK) return LOCO_OLD; const w = +globalThis.WALKV, G = globalThis, o = v => +v > 0 ? +v : 0;
@@ -48,8 +51,8 @@ export function stepBody(b, input, world) {
   const P = PHY, dt = P.DT, LC = loco(); b.events.length = 0; b.t += dt;
   const want = new THREE.Vector2(input.mx || 0, input.mz || 0); if (want.length() > 1) want.normalize();
   const pressed = !!input.jump && !b.jumpHeld; b.jumpHeld = !!input.jump;
-  const pjG = input.pj && b.pj && b.onGround && !b.push && b.pj.g !== null; // 파워 점프: 게이지가 뜬 뒤에는 앉은 채 천천히만 움직인다(짧게 누르는 동안에는 달리던 빠르기 그대로)
-  const top = pjG ? P.PJ_MOVE : input.crouch ? P.CROUCH : input.run ? P.RUN : LC.WALK;
+  const pjG = input.pj && b.pj && b.onGround && !b.push; // 파워 점프(p3d-0.19.2): 제자리에서 누르고 있는 동안은 움직이지 않는다(방향키 = 뛸 방향 — 몸만 그쪽으로 돈다)
+  const top = pjG ? 0 : input.crouch ? P.CROUCH : input.run ? P.RUN : LC.WALK;
   const yawErr = want.lengthSq() > 0.01 ? Math.abs(Math.atan2(Math.sin(Math.atan2(want.x, want.y) - b.yaw), Math.cos(Math.atan2(want.x, want.y) - b.yaw))) : 0;
   const turnK = b.onGround ? Math.max(0.03, THREE.MathUtils.clamp((Math.cos(yawErr) + 0.2) / 1.2, 0, 1) ** 2) : 1; // 뒤로 돌 때는 먼저 돌고 나서 속도를 낸다(사람처럼 돌며 걸음을 고쳐 디딘다)
   const tv = want.clone().multiplyScalar(top * turnK), hv = new THREE.Vector2(b.vel.x, b.vel.z);
@@ -79,7 +82,7 @@ export function stepBody(b, input, world) {
     if (b.pj && !b.onGround) b.pj = null;
     if (b.pj && !b.push) {
       if (input.jump) { b.pj.t += dt; b.pj.g = pjGauge(b.pj.t); const u = Math.min(1, b.pj.t / P.PJ_SIT_T); b.charging = true; b.charge = P.CHARGE_MAX * u * u * (3 - 2 * u); }
-      else { const tap = b.pj.g === null, k = b.pj.g ?? 0, v = P.JUMP_V0 + (P.JUMP_V1 - P.JUMP_V0) * k, kd = b.charge / P.CHARGE_MAX, dep = (P.JUMP_V0 + (P.JUMP_V1 - P.JUMP_V0) * kd) * (P.PUSH_T0 + (P.PUSH_T1 - P.PUSH_T0) * kd) / 2; b.pj = null; // dep = 앉은 깊이(동작 쪽 clipmotion.js의 pushD와 같은 식)
+      else { const tap = b.pj.g === null, k = b.pj.g ?? 0, v = P.JUMP_V0 + (P.PJ_V1 - P.JUMP_V0) * k, kd = b.charge / P.CHARGE_MAX, dep = (P.JUMP_V0 + (P.JUMP_V1 - P.JUMP_V0) * kd) * (P.PUSH_T0 + (P.PUSH_T1 - P.PUSH_T0) * kd) / 2; b.pj = null; // dep = 앉은 깊이(동작 쪽 clipmotion.js의 pushD와 같은 식)
         b.reach = wallAhead(b, world, P.REACH_D); b.push = { t: 0, k, dur: THREE.MathUtils.clamp(2 * dep / v, P.PJ_PUSH0, P.PJ_PUSH1), v, pj: true, tap }; b.events.push({ type: 'push', k, t: b.t, pj: true, tap: b.push.tap }); }
     }
     if (b.push && b.onGround && !b.pj) { if ((b.push.t += dt) >= b.push.dur) { const k = b.push.k, v = b.push.v ?? P.JUMP_V1, mv = !!b.push.move; b.push = null; b.vel.y = v;

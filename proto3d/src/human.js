@@ -254,7 +254,10 @@ export function makeRetarget(ctrl, H) {
           const restHand = K && !K.on && !K.act && Hd?.st === 'free' && !globalThis.OLDGROUNDHAND;
           if (restHand) {
             const palm = by[end].sHL.clone().applyQuaternion(handQ), inward = wp(H.bones.pelvis).sub(wp(H.bones[end]));
-            inward.y = 0; palm.addScaledVector(ax, -palm.dot(ax)); inward.addScaledVector(ax, -inward.dot(ax));
+            // p3d-0.19.2(사용자: 벽 앞에서 뛸 때 손바닥이 벽 반대쪽): 두 손을 위로 뻗고 뛰는 동안(body.reach — 그림은 읽기만)은 몸 안쪽 대신 몸 앞(벽 쪽)을 보게 — 머리 위 손에서 '몸 안쪽'은 벽 반대쪽이었다
+            inward.y = 0; const rB = boundSim && boundSim.body && boundSim.body.reach ? THREE.MathUtils.clamp(boundSim.clip ? boundSim.clip.reachW || 0 : 1, 0, 1) : 0;
+            if (rB > 0 && inward.lengthSq() > 1e-8) { const yw = boundSim.body.yaw; inward.normalize().lerp(V(Math.sin(yw), 0, Math.cos(yw)), rB); }
+            palm.addScaledVector(ax, -palm.dot(ax)); inward.addScaledVector(ax, -inward.dot(ax));
             pr = palm.lengthSq() > 1e-6 && inward.lengthSq() > 1e-6 ? Math.atan2(ax.dot(palm.clone().cross(inward)), palm.dot(inward)) : 0;
             pr = THREE.MathUtils.clamp(pr, -PRON, PRON) * pron[h === 'l' ? 0 : 1];
           }
