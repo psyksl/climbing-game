@@ -21,7 +21,7 @@ export const ACT = { LAND_ANK: 0.106, LAND_MIN: 0.03, LAND_IN: 0.08, LAND_T: 0.1
   TOP: { hang: ['Climbing (10)', 'Climbing (11)'], low: ['Braced Hang To Crouch', 'Braced Hang To Crouch (1)'] },
   // 산 동작(UTA — 2026-12-04 사용자 구매 · "1번부터 적용할 수 있는거 다 적용해"): 자료에 있고 옵션 topUta(UTATOP · NOUTATOP)가 켜져 있으면 매달린 자세의 올라서기를 이것으로(1.07초 — 끝이 선 자세라 일어서기를 잇지 않는다).
   //   낮은 턱(발이 바닥에 닿는 높이)에 맞는 UTA 동작은 없다(잰 것 — 문서 UTA_적용) → 낮은 턱은 Mixamo 그대로. 자료 이름은 tools/uta_acts.mjs가 'UTA '를 앞에 붙인다
-  TOP_UTA: { hang: ['UTA Climb_End_toCliffTop'] }, STAND_HIP: 1.1, ARM_R: 0.02, KNEE_BACK: 0.0,
+  TOP_UTA: { hang: ['UTA Climb_End_toCliffTop'] }, TOP_NARROW: ['UTA Climb_End_toNarrowEdge_Squat'], NARROW_BACK: [0, 0.03, 0.06], STAND_HIP: 1.1, ARM_R: 0.02, KNEE_BACK: 0.0,
   // 일어서기: 동작 이름 · 이어 붙일 장면을 찾는 범위(f0~f1) · 끝 장면(선 자세) · 앞 동작의 끝 자세와 섞는 시간 · 동작의 발볼이 바닥에서 뜬 만큼 가운데 게임의 선 자세가 갖는 몫
   //   'Stand' = 손을 짚고 웅크린 자세 → 선 자세(두 발이 제자리, 돌지 않음). 장면 0~8은 거의 가만히 웅크린 구간이라 찾는 범위에서 뺐다(낮은 대에서 0.25초 멈춘 듯 보였다). 먼저 고른 'Standing Up (1)'은 일어서며 한 발을 20cm 뒤로 빼서 모서리 끝에서 뒤꿈치가 벽 밖으로 나갔다. EDGE = 발목이 모서리에서 안쪽으로 있어야 하는 거리
   STAND: { name: 'Stand', f0: 9, f1: 14, end: 24, TB: 0.25, GY: 0.015, EDGE: 0.14, EDGE_MAX: 0.15 } };
@@ -119,8 +119,11 @@ export function actStart(S, ctx, api) { const G = S.acts, K = S.climb, b = S.bod
   // 좌우를 뒤집은 짝까지 재서, 막히지 않고 다리가 주변 지형(옆 벽·홀드)에 덜 걸리는 쪽을 고른다
   const low = ctx.lipY - floorY < ACT.LOW_H, uta = (!!(S.opt && S.opt.topUta) || !!globalThis.UTATOP) && !globalThis.NOUTATOP && !low && ACT.TOP_UTA.hang.every(nm => G.clips[nm]);
   const names = globalThis.ACT_TOP ? [globalThis.ACT_TOP] : uta ? ACT.TOP_UTA.hang : (low ? ACT.TOP.low : ACT.TOP.hang), boxes = S.world.boxes; let pick = null, whyAll = '';
-  for (const name of names) { const P = actPrep(G, name); if (!P) { whyAll = whyAll || `동작 없음(${name})`; continue; }
-    const O0 = mid.clone().sub(rotY(P.ref, yaw)), toW = p => rotY(p, yaw).add(O0);
+  // p3d-0.21.3 좁은 턱(제4양수장 중간 턱 — 위 통로 0.64m): 보통 올라서기가 막히면 UTA 좁은 모서리 웅크려 올라서기(머리가 덜 나감 · 끝은 웅크림 → 일어서기를 잇는다)
+  const utaOn = (!!(S.opt && S.opt.topUta) || !!globalThis.UTATOP) && !globalThis.NOUTATOP, tiers = [names.map(nm => [nm, 0]), utaOn && !globalThis.ACT_TOP ? ACT.TOP_NARROW.filter(nm => G.clips[nm]).flatMap(nm => ACT.NARROW_BACK.map(bk => [nm, bk])) : []];
+  //   좁은 턱은 동작 전체를 벽 반대쪽으로 NARROW_BACK만큼 물려서도 본다(머리가 위 통로 벽에 몇 cm 닿는 것 — 손은 IK로 모서리에 남는다)
+  for (const tier of tiers) { if (pick) break; for (const [name, back] of tier) { const P = actPrep(G, name); if (!P) { whyAll = whyAll || `동작 없음(${name})`; continue; }
+    const O0 = mid.clone().sub(rotY(P.ref, yaw)).addScaledVector(n, back), toW = p => rotY(p, yaw).add(O0);
     // 시작 장면: 지금 골반 높이(모서리 기준)에 가장 가까운 장면(손이 모서리를 떠나기 2장 전까지에서). 처음 장면과 15cm 안이면 처음부터
     let f0 = 0; { const want = ctx.hipY - ctx.lipY; if (Math.abs(P.hip0 - want) > 0.15) { let best = 9; for (let f = 0; f <= Math.max(0, P.commit - 2); f++) { const d = Math.abs(P.F[f].hips.y - P.ref.y - want); if (d < best - 1e-6) { best = d; f0 = f; } } } }
     // 지나갈 자리: 몸통(골반·가슴·머리)이 지형과 겹치는가. 골반이 모서리 아래에 있는 장면에서 벽 앞의 것(벽면·홀드)과 겹치면 그만큼 몸을 벽에서 뺀다(out — 손은 IK로 붙어 있다). 그 밖의 겹침은 막힌 것
@@ -135,7 +138,7 @@ export function actStart(S, ctx, api) { const G = S.acts, K = S.climb, b = S.bod
         if (uta && !globalThis.OLDACTLEGSEG) out[f] = Math.max(out[f], Math.min(ACT.OUT_MAX, legRootOut(toW(Fr.legRoot[e]), ctx.box, n)));
       } }
     if (why) { whyAll = whyAll || why; continue; }
-    if (!pick || legHit < pick.legHit) pick = { P, name, O0, f0, out, legHit }; }
+    if (!pick || legHit < pick.legHit) pick = { P, name, O0, f0, out, legHit }; } }
   if (!pick) return whyAll || '동작 없음';
   const { P, name, O0, f0, out } = pick, fps = P.c.fps;
   // 뺀 양을 앞뒤 장면으로 넓히고(±4장의 가장 큰 값) 고르게 편다(±3장 평균)

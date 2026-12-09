@@ -35,8 +35,8 @@ const SCENES = {
   island() { put(5.62, 3.42, 2.3, Math.PI); rep('섬 턱 앞');
     const a = cmd('hand', 0, P('service-step-left')); rep(`${a.ok ? '' : '✗ '}왼손 섬 턱 ${a.why}`); const b = cmd('hand', 1, P('service-step-right')); rep(`${b.ok ? '' : '✗ '}오른손 섬 턱 ${b.why}`);
     const c = cmd('foot', 0, P('service-step-foothold')); rep(`${c.ok ? '' : '✗ '}왼발 발 턱 ${c.why}`); const ci = ccInfo(K), held = !!ci && ci.hw.every(Boolean) && !!ci.fb[0] && Math.abs(ci.fb[0][1] - 4.05) < 0.08;
-    // 턱 위 통로는 정비동 벽까지 0.64m — 지금 올라서기 동작은 머리가 막혀 W로 못 올라선다(README 4단계 · 좁은 턱 올라서기는 M2-4). 여기서는 잡기·디딤만 본다
-    holdKey({ cy: 1, mz: -1 }, 2.5); run(240); rep(`W 뒤(참고 · 올라섬 ${mode() === 'ground' && Math.abs(sim.body.pos.y - 4.72) < 0.05 ? '예' : '아니오 — ' + (K.ccWhy || '')})`); return held; },
+    // 턱 위 통로는 정비동 벽까지 0.64m — 보통 올라서기는 머리가 막혀, 좁은 모서리 웅크려 올라서기(p3d-0.21.3) → 일어서기
+    holdKey({ cy: 1, mz: -1 }, 2.5); run(240); const up = mode() === 'ground' && Math.abs(sim.body.pos.y - 4.72) < 0.05; rep(`W 뒤 · 올라섬 ${up ? '예' : '아니오 — ' + (K.ccWhy || '')}`); return held && up; },
   // 중간 턱(섬 4.72): 양손 턱 + 왼발 발 턱
   // 옥상 턱: 섬 위(4.72)에서 압력탑 옥상 턱(6.55) 두 손 → W → 옥상 → 도착 판정(0.5초)
   tower() { put(6.7, 4.72, -1.2, Math.PI); rep('압력탑 앞');
