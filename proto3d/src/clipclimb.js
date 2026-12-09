@@ -673,9 +673,9 @@ export function ccCommand(S, c) { const K = S.climb, A = K.act;
 //      두 손을 놓은 뒤 RJ_WIN 안의 Space = 발로 뛰기(옵션 relJump — 물리 방식과 같은 값 · climb.js CL.RJ_*).
 //   ④ X·C·1·2(옵션 bodyKeys) = 지금 동작 위에 엉덩이 빼기 · 상체 빼기 · 몸 틀기를 더한다(잡은 손이 닿는 데까지만).
 //   값은 모두 실험값(개발 쪽 임시): CLICK_T = 떠 있을 때 누른 홀드를 기다리는 시간 · FOOT_IN = 누른 발 자리와 동작이 놓는 발 자리의 한계 · CATCH_R = 잡는 손의 어깨–손목 거리 한계(팔 길이 배) · CATCH_V = 그보다 빠르면 못 잡음(m/s)
-//   FOOT_CATCH = 잡을 때 발끝에서 이만큼 안의 벽면이면 디딤 · CATCH_T = 공중에서 잡은 손이 잡을 곳으로 섞이는 시간 · HANG_V = 발 없이 매달린 몸이 가라앉는 빠르기 · FREE_* = 놓은 손발이 늘어지는 자리·빠르기 · NOFOOT_V = 발 없이 뛰는 빠르기의 한계(물리 방식의 매달림 0.13m)
+//   FOOT_CATCH = 잡을 때 발끝에서 이만큼 안의 벽면이면 디딤 · CATCH_FAR = 높이로는 닿을 때 앞뒤·옆으로 더 봐주는 거리(p3d-0.19.2) · CATCH_FAR_DN = 잡을 곳이 어깨보다 이만큼 아래까지만 그것을 봐줌 · CATCH_T = 공중에서 잡은 손이 잡을 곳으로 섞이는 시간 · HANG_V = 발 없이 매달린 몸이 가라앉는 빠르기 · FREE_* = 놓은 손발이 늘어지는 자리·빠르기 · NOFOOT_V = 발 없이 뛰는 빠르기의 한계(물리 방식의 매달림 0.13m)
 //   BU_HIP = X의 엉덩이 빼기(m) · BU_BACK = 그때 가슴을 벽 쪽으로 되돌리는 몫 · BU_LEAN = C의 상체 젖힘 · BU_TW = 1·2의 틀기 · BU_RATE = 따라가는 빠르기(1/s) · JUMP_V = 파워 점프 끔의 뛰는 빠르기
-export const K5 = { CLICK_T: 0.8, FOOT_IN: 0.40, CATCH_R: 1.02, CATCH_V: 5.0, FOOT_CATCH: 0.25, CATCH_T: 0.12, FREE_ROT_T: 0.25, FREE_PF: 0.5, FOOT_YAW_OK: 0.61, FOOT_YAW_MAX: 1.05, FOOT_YAW_V: 4.0, FOOT_YAW_HI: 2.3, HANG_V: 0.35, HANG_SLACK: 0.02, FREE_V: 2.5, FREE_DOWN: 0.55, FREE_OUT: 0.10, FREE_LEG: 0.85,
+export const K5 = { CLICK_T: 0.8, FOOT_IN: 0.40, CATCH_R: 1.02, CATCH_V: 5.0, FOOT_CATCH: 0.25, CATCH_T: 0.12, CATCH_FAR: 0.20, CATCH_FAR_DN: 0.30, FREE_ROT_T: 0.25, FREE_PF: 0.5, FOOT_YAW_OK: 0.61, FOOT_YAW_MAX: 1.05, FOOT_YAW_V: 4.0, FOOT_YAW_HI: 2.3, HANG_V: 0.35, HANG_SLACK: 0.02, FREE_V: 2.5, FREE_DOWN: 0.55, FREE_OUT: 0.10, FREE_LEG: 0.85,
   NOFOOT_V: 1.6, BU_HIP: 0.12, BU_BACK: 0.7, BU_LEAN: 20 * Math.PI / 180, BU_TW: 25 * Math.PI / 180, BU_RATE: 4, JUMP_V: 2.45, RESV_T: 2.0, HOP_G: 9.81, HOP_HAND_V: 4.0 };
 const pjOn = S => (!!S.opt.powerJump || !!globalThis.POWERJUMP) && !globalThis.NOPOWERJUMP, rjOn = S => (!!S.opt.relJump || !!globalThis.RELJUMP) && !globalThis.NORELJUMP;
 const rightOf = n => n.clone().negate().cross(UP);
@@ -781,7 +781,9 @@ function airGrip(S, api, c, matched = null, maxSpeed = K5.CATCH_V) { const b = S
   const ar = DIM.upperArm + DIM.foreArm, sh = worldPos(B[`upperArm.${i ? 'R' : 'L'}`]), to = api.anchorAt(S, i, gi);
   // 벽의 반대쪽인가는 그 손의 어깨로 본다(몸의 기준점 b.pos는 뛰는 동안 벽면 가까이 있어 턱의 앞 모서리보다 안쪽 — 벽에서 뛰어 위 턱을 누르면 '벽의 반대쪽'이었다). OLDCCCATCHSIDE = 전처럼
   if (globalThis.OLDCCCATCHSIDE ? V(b.pos.x - gi.p.x, 0, b.pos.z - gi.p.z).dot(n) < 0.02 : V(sh.x - gi.p.x, 0, sh.z - gi.p.z).dot(n) < -0.10) return '벽의 반대쪽';
-  if (to.distanceTo(sh) > ar * K5.CATCH_R) return '닿지 않음';
+  // p3d-0.19.2(사용자 "벽에 딱 붙지 않아도 높이가 비슷하면 조금 떨어져서도 잡게"): 높이로는 닿는데(어깨에서 잡을 곳까지 위로 팔 길이 안) 앞뒤·옆으로만 모자라면 CATCH_FAR까지는 잡는다 — 몸은 잡은 뒤 매달린 자리로 섞여 들어간다(뛰며 몸을 앞으로 내미는 것). c.miss = 가장 덜 모자랐던 거리(진단)
+  { const lim = ar * K5.CATCH_R, dy = to.y - sh.y, hz = Math.hypot(to.x - sh.x, to.z - sh.z), hzLim = dy <= lim && dy > -K5.CATCH_FAR_DN ? Math.sqrt(lim * lim - Math.max(0, dy) ** 2) + K5.CATCH_FAR : -1;
+    if (to.distanceTo(sh) > lim && hz > hzLim) { c.miss = Math.min(c.miss ?? 9, hzLim < 0 ? to.distanceTo(sh) - lim : hz - hzLim); return '닿지 않음'; } }
   if (b.vel.length() > maxSpeed) return '너무 빨라서 못 잡음';
   return { i, n, g: gi, to, click: c };
 }
@@ -809,7 +811,7 @@ function joinAirCatch(S, api, A, click, carried = false) {
 // 한 손의 빗나간 클릭이 반대 손의 유효 클릭을 덮지 않는다. 공중에서 보낸 명령은 착지하면 끝낸다.
 function airClicksTick(S, inp, api) {
   const K = S.climb, clicks = K.ccAirClicks;
-  if (S.body.onGround) { for (const c of clicks) if (c) api.note(S, 'cc', 'hand', c.i, `${LIMB[c.i]} 공중 잡기 종료: 착지`); K.ccAirClicks = null; return false; }
+  if (S.body.onGround) { for (const c of clicks) if (c) api.note(S, 'cc', 'hand', c.i, `${LIMB[c.i]} 공중 잡기 종료: 착지${c.air ? `(${c.air}${c.miss ? ` ${Math.round(c.miss * 100)}cm` : ''})` : ''}`); K.ccAirClicks = null; return false; }
   if (inp.auto) return false;
   const ready = [];
   for (const c of clicks.filter(Boolean).sort((a, b) => a.t - b.t || a.i - b.i)) {
