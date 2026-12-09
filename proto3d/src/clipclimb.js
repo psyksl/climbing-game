@@ -27,7 +27,7 @@ const rotY = (p, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); return V(
 // 값은 모두 실험값(그림을 보며 정함 — 결과 문서에 적는다)
 //   SNAP = 동작이 놓는 손목 자리에서 잡을 모서리를 찾는 거리 · SNAP_IN = 바닥에서 붙을 때(높이 차를 더 받는다) · TB = 앞 자세에서 섞는 시간 · HAND_W = 동작의 벽 면을 손 쪽(1)과 발 쪽(0) 사이 어디에 둘지
 //   DEPTH_W = 잡을 곳 거리에서 앞뒤(벽에서 튀어나온 정도)의 무게 · DEPTH_MAX = 앞뒤 차의 한계(턱 너머 윗면의 것을 잡지 않게) · FOOT_OFF = 발볼 뼈가 벽면에서 떨어진 거리(동작의 손바닥·발볼이 같은 면 z 0.37에 있고 그 면이 벽에서 4cm쯤) · OUT_MAX = 몸통이 지형에 들 때 벽에서 빼는 한계 · SEP = 두 손 사이 최소
-export const CC = { CLEAR_MAX: 0.30, CLEAR_RH: 0.03, CLEAR_RF: 0.04, CLEAR_V: 1.5, SNAP: 0.25, DEPTH_W: 0.35, DEPTH_MAX: 0.30, SNAP_IN: 0.45, TB: 0.16, TB_IN: 0.30, HAND_W: 0.65, FOOT_OFF: 0.045, OUT_MAX: 0.25, SEP: 0.14, RATE: 1.0, R_HIP: 0.13, R_CHEST: 0.14, R_HEAD: 0.11, NEAR_FLOOR: 0.55, WALL_D: 0.75,
+export const CC = { FOOT_HAND_GAP: 0.30, CLEAR_MAX: 0.30, CLEAR_RH: 0.03, CLEAR_RF: 0.04, CLEAR_V: 1.5, SNAP: 0.25, DEPTH_W: 0.35, DEPTH_MAX: 0.30, SNAP_IN: 0.45, TB: 0.16, TB_IN: 0.30, HAND_W: 0.65, FOOT_OFF: 0.045, OUT_MAX: 0.25, SEP: 0.14, RATE: 1.0, R_HIP: 0.13, R_CHEST: 0.14, R_HEAD: 0.11, NEAR_FLOOR: 0.55, WALL_D: 0.75,
   IDLE: 'UTA Wall_Climb_4Limbs_Hold_Idle', ENTER: ['UTA Wall_Climb_Start_fromStanding', 'UTA Movement_Jump_InPlace_to_Wall_Climb_4Limbs_Hold_Idle'], EXIT: 'UTA Wall_Climb_End_toStanding' };
 // 방향(동작 틀의 x = 몸의 왼쪽, y = 위) → 동작 이름(온 거리 · 반 거리). 위·아래는 앞서는 손을 번갈아(L/R)
 const MV = { up: ['Up_LeftHand', 'Up_RightHand'], down: ['Down_LeftHand', 'Down_RightHand'], left: ['Left'], right: ['Right'], upLeft: ['UpLeft'], upRight: ['UpRight'], downLeft: ['DownLeft'], downRight: ['DownRight'] };
@@ -376,7 +376,7 @@ function tryExit(S, api, A) { const ff = A.fb.filter(Boolean); if (!ff.length ||
 //   LEAN_IN = 손발이 닿게 하려고 몸을 쉬는 자리보다 벽 쪽으로 붙이는 한계(낮게 잡은 손 위로 몸을 올릴 때 — 쉬는 동작의 어깨는 손목보다 벽에서 20~30cm 뒤라 몸을 올리면 낮은 손이 먼저 닿지 않았다)
 //   LEAN_V = WASD로 옮기는 동안 벽 쪽으로 붙이는 양이 바뀌는 빠르기(m/s — 한 걸음에 15cm 바뀌어 골반이 6m/s로 튀었다)
 //   CHEST_UP = 가슴이 가장 높은 손보다 이만큼 위로는 안 감 · FOOT_HIP = 발이 골반보다 높아지지 않게(골반 − 발볼 최소) · TOP_T = 위로 더 못 가는데 W를 누르고 있으면 꼭대기 올라서기를 보는 시간 · CMD_T = 옮기는 중에 누른 것을 기다려 주는 시간 · SEG_T/SEG_V = 옮기는 구간의 최소 시간(초) · 손발 평균 빠르기 한계 · SEG_VPEAK = 가장 빠른 토막의 한계(m/s)
-export const PK = { V_BODY: 0.45, MOVE_MAX: 0.20, SHAPE: 0.5, R_HAND: 0.15, R_FOOT: 0.20, CHEST_UP: 0.12, RAIL_CHEST: 0.55, RAIL_H: 1.0, FOOT_HIP: 0.05, TOP_T: 0.25, SEG_T: 0.3, SEG_V: 1.5, SEG_VPEAK: 2.5, CMD_T: 0.8, SEP_PICK: 0.10, MATCH_D: 0.09, MATCH_SEP: 0.06, REACH: 0.995, LEAN_IN: 0.15, LEAN_V: 0.4, JX_TOL: 3 * Math.PI / 180, JX_N: 16, JX_STEP: 0.03, JX_IT: 8 };
+export const PK = { CHEST_PRESS: 0.55, PRESS_GAP: 0.60, V_BODY: 0.45, MOVE_MAX: 0.20, SHAPE: 0.5, R_HAND: 0.15, R_FOOT: 0.20, CHEST_UP: 0.12, RAIL_CHEST: 0.55, RAIL_H: 1.0, FOOT_HIP: 0.05, TOP_T: 0.25, SEG_T: 0.3, SEG_V: 1.5, SEG_VPEAK: 2.5, CMD_T: 0.8, SEP_PICK: 0.10, MATCH_D: 0.09, MATCH_SEP: 0.06, REACH: 0.995, LEAN_IN: 0.15, LEAN_V: 0.4, JX_TOL: 3 * Math.PI / 180, JX_N: 16, JX_STEP: 0.03, JX_IT: 8 };
 export const ccPickOn = S => ccOn(S) && !!S.opt.ccPick;
 const LIMB = ['왼손', '오른손', '왼발', '오른발'];
 const MOVES = [...new Set(Object.values(MV).flat())].flatMap(m => [clipName(m, false), clipName(m, true)]);
@@ -416,10 +416,13 @@ function bodyFit(S, A, Op, hw, fb, railRise = false) { const { F, hj } = idleRef
   const T = [hw[0], hw[1], ...ankles];
   const ex = T.map((t, k) => (t ? t.distanceTo(J[k]) - (k < 2 ? ar : lr) : -1));
   const chestUp = !globalThis.OLDCCRAIL && (railRise || A.railRaised) && railCase(S, A, hw, fb) ? PK.RAIL_CHEST : PK.CHEST_UP;
-  const handChest = (hk.length ? Math.max(...hk.map(k => hw[k].y)) : 99) + chestUp;
-  const groundChest = A.groundFeet?.some((fixed, e) => fixed && fb[e] && fb[e].y <= A.floorY + 0.14) ? A.groundChest ?? -Infinity : -Infinity;
+  // 디딘 발이 잡은 손 가까이(PRESS_GAP 안) 올라와 있으면 손으로 눌러 일어설 수 있다 — 가슴 한계를 CHEST_PRESS로(M1: 골목 벽 돌 1.41에 서서 받침쇠 1.91을 누르고 띠 2.71을 잡기)
+  const hTop = hk.length ? Math.max(...hk.map(k => hw[k].y)) : 99, fTop = ff.length ? Math.max(...ff.map(p => p.y)) : -99;
+  const handChest = hTop + (hTop - fTop < PK.PRESS_GAP ? Math.max(chestUp, PK.CHEST_PRESS) : chestUp);
+  const onGround = A.groundFeet?.some((fixed, e) => fixed && fb[e] && fb[e].y <= A.floorY + 0.14), groundChest = onGround ? A.groundChest ?? -Infinity : -Infinity;
   // 낮은 턱의 팔꿈치를 손 아래에 둘 수 있도록 위팔 길이에 맞춰 어깨 높이 여유를 둔다.
-  const lowArmCap = !globalThis.OLDCCLOWELBOW && A.groundChest !== undefined && hk.length
+  // 땅을 딛고 있을 때만(M1: 땅에서 잡아 시작한 뒤 벽 위에서도 남아 몸을 눌렀다)
+  const lowArmCap = !globalThis.OLDCCLOWELBOW && A.groundChest !== undefined && onGround && hk.length
     ? Math.min(...hk.map(k => hw[k].y + DIM.upperArm * 0.85 - (F.sh[k].y - F.chest.y))) : Infinity;
   const hipY = rotY(F.hips, y).add(O).y, chY = rotY(F.chest, y).add(O).y, lim = Math.max(0, chY - Math.min(Math.max(handChest, groundChest), lowArmCap)) - Math.max(0, (ff.length ? Math.max(...ff.map(p => p.y)) + PK.FOOT_HIP : -99) - hipY);
   const jx = jointOn(A) ? [0, 1].map(k => (hw[k] ? armRoom(chestQ(F, y), J[k], hw[k], k ? -1 : 1, W) : -1)) : [-1, -1];
@@ -479,8 +482,8 @@ function pickPlan(S, api, A, k, T) { const n = A.n, hw1 = A.hw.map(p => p && p.c
   else { const f = footAt(S, T, n, A.floorY); if (!f) return { why: '디딜 곳 없음' }; to = f.p;
     // 발볼 공이 지형에 들면(튀어나온 판 바로 밑 · 턱 윗면에 걸침) 6cm 안에서 가까운 쪽부터 위·아래로 틈을 찾는다 — 그 자리에 두면 끝 걸음에 빼던 발이 10cm 튀었다. OLDCCFOOTGAP = 전처럼
     if (!globalThis.OLDCCFOOTGAP && solid(S.worldAll || S.world, to, CC.CLEAR_RF)) { let ok = false; for (let i = 1; i <= 12 && !ok; i++) { const dy = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.01, f2 = footAt(S, T.clone().setY(to.y + dy), n, A.floorY); if (f2 && !solid(S.worldAll || S.world, f2.p, CC.CLEAR_RF)) { to = f2.p; ok = true; } } if (!ok) return { why: '발 넣을 틈이 없음' }; }
-    // 손이 잡고 있는 홀드의 발 면은 막는다(사용자 결정 ⑤ — 손을 놓은 뒤엔 쓸 수 있다)
-    if (A.g.some(g => g && g.edge && g.edge.box === f.box)) return { why: '손이 잡고 있는 홀드' };
+    // 손이 잡고 있는 자리의 발 면은 막는다(사용자 결정 ⑤ — 손을 놓은 뒤엔 쓸 수 있다). 긴 턱(창턱 1.8m)은 손에서 CC.FOOT_HAND_GAP 넘게 떨어진 곳이면 디딜 수 있다(M1)
+    if (A.g.some(g => g && g.edge && g.edge.box === f.box && Math.hypot(g.p.x - to.x, g.p.z - to.z) < CC.FOOT_HAND_GAP)) return { why: '손이 잡고 있는 홀드' };
     const o = A.fb[1 - e]; if (o && to.distanceTo(o) < 0.08) return { why: '다른 발과 너무 붙음' }; if (A.fb[e] && to.distanceTo(A.fb[e]) < 0.03) return { why: '이미 디디고 있음' }; fb1[e] = to; footBox = f.box; }
   const W = S.worldAll || S.world, key = k < 2 ? 'wrist' : 'ball', from = limbFrom(A, k);
   const d = from ? to.clone().sub(from) : V();

@@ -21,10 +21,11 @@ import { addArenaArt } from './arena_art.js';
 import { mountArenaMenu } from './arena_menu.js';
 import { mountPause } from './pause_menu.js';
 import { isAlleyData, makeAlleyWorld, alleyLanded, addAlleyArt, addAlleyDebug } from './alley.js';
+import { makeRun, runStep, runReset, fmtTime } from './run.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.18.37';
+export const VERSION = 'p3d-0.19.0';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -240,7 +241,7 @@ let courseI = -1;
 const syncCourseI = () => { if (!world.gym) return; const c = courseView(gym).course, k = c ? world.courses.indexOf(c) : -1; if (k >= 0) courseI = k; };
 const courseAway = () => { syncCourseI(); if (!world.gym || courseI < 0 || courseI >= world.courses.length) return false; const C = world.courses[courseI], p = sim.body.pos; return sim.climb.on || Math.hypot(p.x - C.startPos[0], p.z - C.startPos[2]) > 0.8 || Math.abs(p.y - C.startPos[1]) > 0.3; };
 function wallStart() { if (gal.on) galOpen(false);
-  if (world.alley) { reset(world.spawn); alleyArrive.t = 0; alleyArrive.done = null; cam.yaw = 0.35; cam.pitch = 0.12; cam.dist = cam.eff = 3.6; cam.follow = null; cam.dirEff = null; cam.target.set(world.spawn.pos[0], 1.3, world.spawn.pos[2]); return; } // 골목: T = 시작 자리로
+  if (world.alley) { reset(world.spawn); alleyArrive.t = 0; alleyArrive.done = null; if (RUNST) { runReset(RUNST); runUi(); } cam.yaw = 0.35; cam.pitch = 0.12; cam.dist = cam.eff = 3.6; cam.follow = null; cam.dirEff = null; cam.target.set(world.spawn.pos[0], 1.3, world.spawn.pos[2]); return; } // 골목: T = 시작 자리로
   if (DSC) { DSC.start(); return; } // p3d-0.17.13: 한 파일 빌드의 카드에서는 T = 그 카드의 시험 자리로(잡은·디딘 상태까지 준비 — drillscene.js)
   // p3d-0.15.3: 코스를 다 돈 다음 한 번은 누르기 시험 조각(혼자 선 대) 앞이다(코스 선택 없음 = 자유 등반)
   // p3d-0.15.7(임시 — 키의 뜻은 GPT·사용자 결정): 코스의 시작 자리에서 떠나 있으면(벽에 붙었거나 0.8m 넘게 떨어져 있으면) T는 **같은 코스의 시작 자리로** 돌아간다. 시작 자리에 서 있을 때만 다음 코스로 넘어간다.
@@ -336,7 +337,26 @@ if (arenaMenu) addEventListener('mousedown', e => { if (arenaMenu.isOpen() && !a
 const alleyArrive = { t: 0, done: null };
 function alleyStep(dt) { if (!world.alley || alleyArrive.done) return; if (alleyLanded(world, body, sim.climb.on)) alleyArrive.t += dt; else alleyArrive.t = 0;
   if (alleyArrive.t >= 0.5) { alleyArrive.done = { tick: sim.tick, pos: body.pos.toArray() }; { const K = sim.climb, e = { k: K.tick, t: +(K.tick / 120).toFixed(3), type: 'alley', limb: '', i: -1, name: '', why: '테라스 도착' }; K.events.push(e); K.log.push(e); } if (!override) { banner.textContent = '테라스 도착'; banner.style.display = 'block'; setTimeout(() => { if (banner.textContent === '테라스 도착') banner.style.display = 'none'; }, 3000); } } }
-function gymStep(dt) { alleyStep(dt); if (!world.gym) return; const K = sim.climb; courseStep(gym, { tick: sim.tick, on: K.on, onGround: !!body.onGround, pos: [body.pos.x, body.pos.y, body.pos.z], hands: K.hands.map(h => ({ st: h.st, box: h.st === 'hold' && h.edge ? h.edge.box : null })) }, dt); }
+// M1 한 판 진행(2026-12-09 — src/run.js): 시간 · 떨어짐(벽에서 1m 넘게 떨어져 땅에 닿음 → 1.2초 뒤 오르기 직전에 서 있던 자리로) · 도착 판 · 최고 기록(이 브라우저에만). 화면 모양·문구는 임시(GPT에 맡길 것)
+const RUNKEY = world.alley ? 'p3dBest_' + world.alley.id : '', RUNST = world.alley ? makeRun(world.alley.id, world.spawn) : null;
+if (RUNST) { try { const b = parseFloat(localStorage.getItem(RUNKEY)); if (b > 0) RUNST.best = b; } catch (e) { RUNST.best = null; } }
+const runHud = document.createElement('div'), runEnd = document.createElement('div');
+Object.assign(runHud.style, { position: 'fixed', top: '10px', left: '50%', transform: 'translateX(-50%)', padding: '6px 14px', borderRadius: '8px', background: 'rgba(20,24,30,0.72)', color: '#fff', font: '600 15px/1.3 system-ui, sans-serif', zIndex: 30, pointerEvents: 'none', display: RUNST ? 'block' : 'none', whiteSpace: 'nowrap' });
+Object.assign(runEnd.style, { position: 'fixed', top: '30%', left: '50%', transform: 'translateX(-50%)', padding: '18px 28px', borderRadius: '12px', background: 'rgba(20,24,30,0.86)', color: '#fff', font: '500 17px/1.6 system-ui, sans-serif', textAlign: 'center', zIndex: 31, pointerEvents: 'none', display: 'none' });
+document.body.appendChild(runHud); document.body.appendChild(runEnd);
+let runUiT = 0;
+function runUi() { if (!RUNST) return; const R = RUNST, goalY = world.alley.landing.min.y, h = Math.max(0, Math.min(sim.body.pos.y, goalY));
+  const st = R.phase === 'ready' ? '벽으로 가서 창턱을 클릭하면 시작' : R.phase === 'fell' ? '떨어졌어요 — 오르기 전 자리로 돌아가요' : R.phase === 'done' ? '도착!' : `높이 ${h.toFixed(1)} / ${goalY.toFixed(1)}m`;
+  runHud.textContent = `골목 · ${fmtTime(R.phase === 'done' ? R.doneT : R.t)} · 떨어짐 ${R.falls} · ${st}`;
+  if (R.phase === 'done') { runEnd.innerHTML = `<div style="font-size:26px;font-weight:700">도착!</div><div>시간 ${fmtTime(R.doneT)} · 떨어짐 ${R.falls}</div><div>최고 기록 ${fmtTime(R.best)}${R.newBest ? ' · <b style="color:#ffd34a">새 기록!</b>' : ''}</div><div style="opacity:.75;font-size:14px;margin-top:6px">R = 처음부터 다시</div>`; runEnd.style.display = 'block'; }
+  else runEnd.style.display = 'none'; }
+function runTick(dt) { if (!RUNST) return; const K = sim.climb, b = sim.body;
+  const ev = runStep(RUNST, { pos: [b.pos.x, b.pos.y, b.pos.z], yaw: b.yaw, onGround: !!b.onGround, onWall: !!(K.on || K.act), arrived: !!alleyArrive.done }, dt);
+  if (ev) { const e = { k: K.tick, t: +(K.tick / 120).toFixed(3), type: 'run', limb: '', i: -1, name: '', why: `한 판: ${ev}` }; K.events.push(e); K.log.push(e); }
+  if (ev === 'done') { try { localStorage.setItem(RUNKEY, String(RUNST.best)); } catch (e) { RUNST.newBest = RUNST.newBest && true; } }
+  if (ev === 'respawn') { reset(RUNST.stand); alleyArrive.t = 0; alleyArrive.done = null; }
+  if (ev || ++runUiT >= 6) { runUiT = 0; runUi(); } }
+function gymStep(dt) { alleyStep(dt); runTick(dt); if (!world.gym) return; const K = sim.climb; courseStep(gym, { tick: sim.tick, on: K.on, onGround: !!body.onGround, pos: [body.pos.x, body.pos.y, body.pos.z], hands: K.hands.map(h => ({ st: h.st, box: h.st === 'hold' && h.edge ? h.edge.box : null })) }, dt); }
 // 코스 줄(p3d-0.15.2, GPT의 0.15.1 재검토 — 임시): 위에는 "자유 등반 · 코스 · 시도"만 짧게. 기록은 완등한 뒤에만, 손 홀드 색 준수(손만 검사하는 실험 규칙)는 진단(I)에서만 보인다
 const gymLine = () => { if (!world.gym) return ''; const v = courseView(gym), C = v.course, T = v.try, R = v.rec, sec = x => `${x.toFixed(1)}초`;
   const K = sim.climb, tops = T && !T.done && T.course ? K.hands.filter(h => h.st === 'hold' && h.edge && h.edge.box.role === 'top' && h.edge.box.course === T.course.id).length : 0, away = courseAway(), nx = world.courses.length ? world.courses[(Math.max(courseI, -1) + 1) % world.courses.length] : null;
@@ -567,7 +587,7 @@ function frame(now) {
   if (lostFocus) { cancelHolds(lostFocus); lostFocus = false; }
   if (input.wasPressed('viewMode')) { viewMode = !viewMode; cancelHolds('viewMode'); }
   input.setMode(gal.on ? 'gallery' : viewMode ? 'view' : sim.climb.on ? 'wall' : 'ground'); drawHelp();
-  if (input.wasPressed('reset')) reset();
+  if (input.wasPressed('reset')) { if (world.alley) wallStart(); else reset(); }
   if (input.wasPressed('wallStart')) wallStart();
   // 코스 단추의 글은 게임의 지금 코스를 따른다(처음 켤 때 고른 코스 · T · 완등 뒤 — 전에는 T에서만 맞춰 처음엔 "자유 등반"으로 보였다). 화면 글만 바꾼다
   if (arenaMenu && world.gym) { const c = courseView(gym).course, id = c ? c.id : null; if (id !== menuCourse) { menuCourse = id; arenaMenu.setCurrent(id); } }
