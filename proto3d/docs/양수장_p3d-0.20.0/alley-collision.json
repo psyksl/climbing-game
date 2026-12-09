@@ -1,0 +1,692 @@
+{
+  "id": "pump-station-04-collision",
+  "coordinate_system": "Blender Z-up",
+  "boxes": [
+    {
+      "id": "Pump yard",
+      "kind": "block",
+      "min": [
+        -12.0,
+        -8.0,
+        -0.48
+      ],
+      "max": [
+        -3.8,
+        -0.84,
+        0.0
+      ]
+    },
+    {
+      "id": "East apron",
+      "kind": "block",
+      "min": [
+        3.38,
+        -6.6,
+        -0.48
+      ],
+      "max": [
+        12.0,
+        -0.84,
+        0.0
+      ]
+    },
+    {
+      "id": "Rear service apron",
+      "kind": "block",
+      "min": [
+        -10.0,
+        -0.84,
+        -0.48
+      ],
+      "max": [
+        10.0,
+        8.0,
+        0.0
+      ]
+    },
+    {
+      "id": "Spillway coping",
+      "kind": "block",
+      "min": [
+        -3.96,
+        -6.85,
+        -0.14
+      ],
+      "max": [
+        -3.76,
+        -0.86,
+        0.11
+      ]
+    },
+    {
+      "id": "Spillway coping",
+      "kind": "block",
+      "min": [
+        3.28,
+        -6.85,
+        -0.14
+      ],
+      "max": [
+        3.48,
+        -0.86,
+        0.11
+      ]
+    },
+    {
+      "id": "Pump hall",
+      "kind": "wall",
+      "min": [
+        -8.06,
+        -0.83,
+        0.0
+      ],
+      "max": [
+        8.79,
+        5.6,
+        3.42
+      ]
+    },
+    {
+      "id": "Instrument cabinet",
+      "kind": "block",
+      "min": [
+        -5.12,
+        -1.11,
+        0.21
+      ],
+      "max": [
+        -4.49,
+        -0.85,
+        1.4
+      ]
+    },
+    {
+      "id": "west-deck",
+      "kind": "block",
+      "min": [
+        -8.14,
+        -2.6,
+        3.24
+      ],
+      "max": [
+        -3.4,
+        -0.85,
+        3.42
+      ]
+    },
+    {
+      "id": "Gantry fascia leg",
+      "kind": "block",
+      "min": [
+        -7.883,
+        -2.55,
+        0.05
+      ],
+      "max": [
+        -7.757,
+        -2.4,
+        3.42
+      ]
+    },
+    {
+      "id": "Gantry fascia leg",
+      "kind": "block",
+      "min": [
+        -5.193,
+        -2.55,
+        0.05
+      ],
+      "max": [
+        -5.067,
+        -2.4,
+        3.42
+      ]
+    },
+    {
+      "id": "Gantry fascia leg",
+      "kind": "block",
+      "min": [
+        -3.713,
+        -2.55,
+        0.05
+      ],
+      "max": [
+        -3.587,
+        -2.4,
+        3.42
+      ]
+    },
+    {
+      "id": "West perimeter rail",
+      "kind": "block",
+      "min": [
+        -8.155,
+        -2.585,
+        3.375
+      ],
+      "max": [
+        -6.615,
+        -2.495,
+        4.445
+      ]
+    },
+    {
+      "id": "West short front rail",
+      "kind": "block",
+      "min": [
+        -5.675,
+        -2.585,
+        3.375
+      ],
+      "max": [
+        -4.235,
+        -2.495,
+        4.445
+      ]
+    },
+    {
+      "id": "West side rail",
+      "kind": "block",
+      "min": [
+        -8.155,
+        -2.585,
+        3.375
+      ],
+      "max": [
+        -8.065,
+        -0.885,
+        4.445
+      ]
+    },
+    {
+      "id": "east-deck",
+      "kind": "block",
+      "min": [
+        0.97,
+        -2.9,
+        3.24
+      ],
+      "max": [
+        5.95,
+        -0.85,
+        3.42
+      ]
+    },
+    {
+      "id": "Overhead I beam",
+      "kind": "block",
+      "min": [
+        -3.92,
+        -2.63,
+        5.72
+      ],
+      "max": [
+        1.2,
+        -2.51,
+        5.91
+      ]
+    },
+    {
+      "id": "Frame upright",
+      "kind": "block",
+      "min": [
+        -3.831,
+        -2.632,
+        3.42
+      ],
+      "max": [
+        -3.709,
+        -2.507,
+        5.92
+      ]
+    },
+    {
+      "id": "Frame upright",
+      "kind": "block",
+      "min": [
+        1.109,
+        -2.632,
+        3.42
+      ],
+      "max": [
+        1.231,
+        -2.507,
+        5.92
+      ]
+    },
+    {
+      "id": "Overhead I beam",
+      "kind": "block",
+      "min": [
+        -3.92,
+        -1.25,
+        5.72
+      ],
+      "max": [
+        1.2,
+        -1.13,
+        5.91
+      ]
+    },
+    {
+      "id": "Frame upright",
+      "kind": "block",
+      "min": [
+        -3.831,
+        -1.252,
+        3.42
+      ],
+      "max": [
+        -3.709,
+        -1.127,
+        5.92
+      ]
+    },
+    {
+      "id": "Frame upright",
+      "kind": "block",
+      "min": [
+        1.109,
+        -1.252,
+        3.42
+      ],
+      "max": [
+        1.231,
+        -1.127,
+        5.92
+      ]
+    },
+    {
+      "id": "East front rail",
+      "kind": "block",
+      "min": [
+        1.045,
+        -2.885,
+        3.375
+      ],
+      "max": [
+        4.355,
+        -2.795,
+        4.445
+      ]
+    },
+    {
+      "id": "Pipe base footing",
+      "kind": "block",
+      "min": [
+        4.54,
+        -3.95,
+        0.0
+      ],
+      "max": [
+        5.29,
+        -3.2,
+        0.153
+      ]
+    },
+    {
+      "id": "pipe-landing-extension",
+      "kind": "block",
+      "min": [
+        4.53,
+        -3.06,
+        3.24
+      ],
+      "max": [
+        5.83,
+        -2.8,
+        3.42
+      ]
+    },
+    {
+      "id": "Vault barrier",
+      "kind": "block",
+      "min": [
+        2.67,
+        -2.87,
+        3.42
+      ],
+      "max": [
+        2.77,
+        -0.86,
+        4.268
+      ]
+    },
+    {
+      "id": "Raised service island",
+      "kind": "wall",
+      "min": [
+        4.48,
+        -1.83,
+        3.42
+      ],
+      "max": [
+        8.7,
+        1.56,
+        4.72
+      ]
+    },
+    {
+      "id": "east-return-deck",
+      "kind": "block",
+      "min": [
+        5.78,
+        -2.9,
+        3.24
+      ],
+      "max": [
+        7.22,
+        -1.75,
+        3.42
+      ]
+    },
+    {
+      "id": "East turn guard",
+      "kind": "block",
+      "min": [
+        5.905,
+        -2.905,
+        3.375
+      ],
+      "max": [
+        7.215,
+        -2.815,
+        4.445
+      ]
+    },
+    {
+      "id": "Service housing",
+      "kind": "wall",
+      "min": [
+        4.48,
+        -1.335,
+        4.72
+      ],
+      "max": [
+        6.64,
+        0.58,
+        6.09
+      ]
+    },
+    {
+      "id": "Narrow outer coping",
+      "kind": "block",
+      "min": [
+        4.48,
+        -1.979,
+        4.615
+      ],
+      "max": [
+        8.71,
+        -1.831,
+        4.72
+      ]
+    },
+    {
+      "id": "Outer turbine cabinet",
+      "kind": "wall",
+      "min": [
+        7.32,
+        -0.67,
+        4.72
+      ],
+      "max": [
+        8.7,
+        0.66,
+        6.08
+      ]
+    },
+    {
+      "id": "Overhead service duct",
+      "kind": "block",
+      "min": [
+        6.64,
+        -0.053,
+        6.0
+      ],
+      "max": [
+        7.34,
+        0.47,
+        6.39
+      ]
+    },
+    {
+      "id": "Raised side guard",
+      "kind": "block",
+      "min": [
+        8.605,
+        -1.355,
+        4.675
+      ],
+      "max": [
+        8.695,
+        0.885,
+        5.745
+      ]
+    },
+    {
+      "id": "roof-lip-runup",
+      "kind": "block",
+      "min": [
+        6.02,
+        1.5,
+        4.54
+      ],
+      "max": [
+        7.78,
+        1.88,
+        4.72
+      ]
+    },
+    {
+      "id": "Pressure tower",
+      "kind": "wall",
+      "min": [
+        4.5,
+        1.78,
+        3.42
+      ],
+      "max": [
+        8.88,
+        4.53,
+        6.55
+      ]
+    },
+    {
+      "id": "Roof mineral cap",
+      "kind": "block",
+      "min": [
+        4.43,
+        1.74,
+        6.399
+      ],
+      "max": [
+        5.87,
+        4.62,
+        6.55
+      ]
+    },
+    {
+      "id": "Roof mineral cap east",
+      "kind": "block",
+      "min": [
+        7.79,
+        1.74,
+        6.399
+      ],
+      "max": [
+        8.96,
+        4.62,
+        6.55
+      ]
+    },
+    {
+      "id": "Roof front left rail",
+      "kind": "block",
+      "min": [
+        4.485,
+        1.775,
+        6.505
+      ],
+      "max": [
+        5.875,
+        1.865,
+        7.575
+      ]
+    },
+    {
+      "id": "Roof front right rail",
+      "kind": "block",
+      "min": [
+        7.805,
+        1.775,
+        6.505
+      ],
+      "max": [
+        8.915,
+        1.865,
+        7.575
+      ]
+    },
+    {
+      "id": "Roof east rail",
+      "kind": "block",
+      "min": [
+        8.795,
+        1.775,
+        6.505
+      ],
+      "max": [
+        8.885,
+        4.485,
+        7.575
+      ]
+    },
+    {
+      "id": "Roof rear rail",
+      "kind": "block",
+      "min": [
+        4.505,
+        4.385,
+        6.505
+      ],
+      "max": [
+        8.885,
+        4.475,
+        7.575
+      ]
+    },
+    {
+      "id": "Roof beacon pedestal",
+      "kind": "block",
+      "min": [
+        7.94,
+        3.76,
+        6.55
+      ],
+      "max": [
+        8.35,
+        4.12,
+        6.72
+      ]
+    },
+    {
+      "id": "Receiver wing",
+      "kind": "wall",
+      "min": [
+        -0.92,
+        1.73,
+        3.42
+      ],
+      "max": [
+        2.66,
+        4.55,
+        6.5
+      ]
+    },
+    {
+      "id": "Receiver front rail",
+      "kind": "block",
+      "min": [
+        -0.885,
+        1.765,
+        6.455
+      ],
+      "max": [
+        2.645,
+        1.855,
+        7.525
+      ]
+    },
+    {
+      "id": "Receiver rear rail",
+      "kind": "block",
+      "min": [
+        -0.885,
+        4.435,
+        6.455
+      ],
+      "max": [
+        2.645,
+        4.525,
+        7.525
+      ]
+    },
+    {
+      "id": "Receiver outside rail",
+      "kind": "block",
+      "min": [
+        -0.885,
+        1.765,
+        6.455
+      ],
+      "max": [
+        -0.795,
+        4.525,
+        7.525
+      ]
+    },
+    {
+      "id": "tank-1",
+      "kind": "block",
+      "min": [
+        -7.47,
+        1.16,
+        3.42
+      ],
+      "max": [
+        -5.25,
+        3.38,
+        6.53
+      ]
+    },
+    {
+      "id": "tank-2",
+      "kind": "block",
+      "min": [
+        -4.6,
+        1.33,
+        3.42
+      ],
+      "max": [
+        -2.72,
+        3.21,
+        6.22
+      ]
+    },
+    {
+      "id": "West rear electrical house",
+      "kind": "wall",
+      "min": [
+        -7.93,
+        4.69,
+        3.42
+      ],
+      "max": [
+        -2.92,
+        5.52,
+        4.9
+      ]
+    }
+  ]
+}

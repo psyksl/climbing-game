@@ -198,7 +198,7 @@ export function ccStep(S, inp, dt, api) { const K = S.climb, b = S.body, A = K.a
   // 손발의 목표(그리기가 읽는다)
   const ccw = (k, e) => (A.mode === 'idle' ? null : ph[k]);
   if (A.mode === 'fence') for (const e of [0, 1]) {
-    const held = lazy ? e === lazy.hand && f < lazy.release : f < pl.fh;
+    const held = lazy ? e === lazy.hand && f >= lazy.touch - 1 && f < lazy.release : f < pl.fh;
     A.ht[e] = held ? A.hw[e].clone() : null;
     A.ft[e] = globalThis.OLDCCFENCELEG ? null : lazy ? lazyFoot(lazy, A.yaw, A.O, f, e) : rotY(lerpF(P, 'ball', f, e), A.yaw).add(A.O);
     if (lazy && !held) { K.hands[e].st = 'free'; K.hands[e].edge = null; }
@@ -281,16 +281,28 @@ function vaultFloor(W, p, lip) {
   return best;
 }
 const namedBlocker = (x, fallback) => globalThis.OLDCCFENCEWHY || !x?.name ? fallback : `너머에 ${x.name} 있음`;
-function lazyPlan(S, A, W, yaw, lip, hand) {
-  const P = actPrep(S.acts, LV.CLIP[hand]);
-  if (!P || P.c.n <= LV.END) return { why: '낮은 난간 동작 자료 없음' };
-  const contact = P.c.eff?.[hand]?.slice(LV.START, LV.END).match(/1+/);
+function lazyPlan(S, A, W, yaw, lip, hand, cfg = LV) {
+  const P = actPrep(S.acts, Array.isArray(cfg.CLIP) ? cfg.CLIP[hand] : cfg.CLIP);
+  if (!P || P.c.n <= cfg.END) return { why: '낮은 난간 동작 자료 없음' };
+  const from = cfg.START ?? 0, contact = P.c.eff?.[hand]?.slice(from, cfg.END).match(/1+/);
   if (!contact) return { why: '낮은 난간 동작의 짚는 구간 없음' };
-  const start = LV.START, touch = start + contact.index, release = touch + contact[0].length, end = LV.END;
+  const touch = from + contact.index, release = touch + contact[0].length, end = cfg.END;
   if (release >= end) return { why: '낮은 난간 동작의 착지 구간 없음' };
-  const plant = touch + Math.floor((contact[0].length - 1) / 2), rise = Math.min(LV.RISE, Math.max(1, release - start));
-  const initial = worldPos(S.rig.bones.hips).sub(rotY(P.F[start].hips, yaw));
-  const anchor = A.hw[hand].clone().sub(rotY(P.F[plant].wrist[hand], yaw));
+  const plant = touch + Math.floor((contact[0].length - 1) / 2);
+  const anchor = A.hw[hand].clone().sub(rotY(P.F[plant].wrist[hand], yaw)), hip = worldPos(S.rig.bones.hips);
+  // 시작 장면: 정해 두거나(LV) · 땅에서 바로 넘을 때(GV)는 선 자리에서 난간까지의 앞뒤 거리가 동작과 가장 맞는 장면(짚기 전까지 — 멀면 다가가는 걸음부터, 가까우면 뛰어오르는 장면부터).
+  //   옆으로는 짚는 손을 난간을 따라 옮겨 몸과 맞춘다(동작의 골반은 짚는 왼손보다 30cm쯤 오른쪽) — 난간 끝을 넘으면 남는 만큼 몸이 미끄러져 든다
+  let start = from;
+  if (cfg.START === undefined) { const fw = rotY(V(0, 0, 1), yaw), side = rotY(V(1, 0, 0), yaw); let bd = Infinity;
+    for (let f = 0; f < touch; f++) { const d = hip.clone().sub(rotY(P.F[f].hips, yaw).add(anchor)).dot(fw); if (Math.abs(d) < bd) { bd = Math.abs(d); start = f; } }
+    const g = A.g[hand], E = g.edge, ab = E.b.clone().sub(E.a), len = ab.length(), m = Math.min(0.06, len / 2), want = hip.clone().sub(rotY(P.F[start].hips, yaw).add(anchor)).dot(side) * side.dot(ab) / len;
+    const t = clamp(g.p.clone().sub(E.a).dot(ab) / len + want, m, len - m), shift = E.a.clone().addScaledVector(ab, t / len).sub(g.p);
+    A.g[hand] = { ...g, p: g.p.clone().add(shift) }; A.hw[hand] = A.hw[hand].clone().add(shift); anchor.add(shift);
+    const left = hip.clone().sub(rotY(P.F[start].hips, yaw).add(anchor)).setY(0).length();
+    if (left > GV.SLIDE) return { why: hip.clone().sub(A.hw[hand]).dot(fw) < -1.0 ? '난간에서 너무 멀어요' : '난간에 너무 붙었어요 — 한 걸음 물러서 누르세요' }; }
+  const initial = hip.clone().sub(rotY(P.F[start].hips, yaw));
+  // 미끄러져 드는 장면 수: 정해 둔 RISE · 땅 넘기는 어긋남 0.12m마다 한 장면(난간에 붙어 서면 짚기 전에 뒤로 한 발쯤 물러나며 뛴다)
+  const rise = Math.min(Math.max(cfg.RISE, cfg.START === undefined ? Math.ceil(initial.clone().sub(anchor).setY(0).length() / 0.12) : 0), Math.max(1, release - start));
   const feet = P.F[end].ball.map(p => rotY(p, yaw).add(anchor));
   const landing = P.F[end].ank.map(p => rotY(p, yaw).add(anchor));
   const mid = landing[0].clone().lerp(landing[1], 0.5);
@@ -302,8 +314,10 @@ function lazyPlan(S, A, W, yaw, lip, hand) {
   const high = supports.find(b => b.max.y > floorY + 0.08);
   if (high) return { why: namedBlocker(high, '너머 바닥이 고르지 않음') };
   const feet0 = [worldPos(S.rig.bones['toe.L']), worldPos(S.rig.bones['toe.R'])];
-  const plan = { P, hand, start, release, end, rise, anchor, initial, floorY, box, feet0,
+  const plan = { P, hand, start, touch, release, end, rise, anchor, initial, floorY, box, feet0,
     landingY: floorY + LV.TOE - Math.min(...P.F[end].ball.map(p => p.y)) };
+  // 짚는 난간 자체는 윗면 위로 지나가면 막힘이 아니다(다리가 난간 위로 넘어간다 — 제4양수장 짐 난간에서 첫 장면의 무릎이 윗면 4cm 위·앞 1cm라 막혔다)
+  const rails = A.g.map(g => g?.edge?.box).filter(Boolean), over = [...supports, ...rails];
   for (let f = start; f <= end; f += 0.25) {
     const o = lazyOrigin(plan, f), at = (k, e) => rotY(lerpF(P, k, f, e), yaw).add(o);
     const points = [at('hips'), at('chest'), at('head')];
@@ -313,9 +327,9 @@ function lazyPlan(S, A, W, yaw, lip, hand) {
     }
     for (const p of points) {
       const hit = W.boxes.find(b => {
-        if (supports.includes(b) && p.y >= b.max.y - 0.012) return false;
+        if (over.includes(b) && p.y >= b.max.y - 0.012) return false;
         const dx = Math.max(b.min.x - p.x, 0, p.x - b.max.x), dy = Math.max(b.min.y - p.y, 0, p.y - b.max.y), dz = Math.max(b.min.z - p.z, 0, p.z - b.max.z);
-        return dx * dx + dy * dy + dz * dz < LV.CLEARANCE ** 2;
+        return dx * dx + dy * dy + dz * dz < (cfg.CLEARANCE ?? LV.CLEARANCE) ** 2;
       });
       if (hit) return { why: namedBlocker(hit, '너머가 막힘') };
     }
@@ -326,7 +340,7 @@ function startLazy(S, api, A, W, y) {
   const d = fenceForward(A), ya = Math.atan2(d.x, d.z), yaw = A.yaw + Math.atan2(Math.sin(ya - A.yaw), Math.cos(ya - A.yaw));
   const mid = A.hw[0].clone().lerp(A.hw[1], 0.5), left = rotY(V(1, 0, 0), yaw);
   const preferred = worldPos(S.rig.bones.hips).sub(mid).dot(left) >= 0 ? 0 : 1;
-  const candidates = [preferred, 1 - preferred].map(hand => lazyPlan(S, A, W, yaw, y, hand));
+  const candidates = A.groundVault ? [lazyPlan(S, A, W, yaw, y, GV.HAND, GV)] : [preferred, 1 - preferred].map(hand => lazyPlan(S, A, W, yaw, y, hand));
   const pl = candidates.find(p => !p.why);
   if (!pl) { A.fenceWhy = candidates.find(p => p.why.startsWith('너머에 ') && p.why.endsWith(' 있음'))?.why || candidates[0].why; return false; }
   const oldYaw = A.yaw;
@@ -694,6 +708,30 @@ function wallOf(S, api, c) { const W = S.worldAll || S.world, b = S.body;
     const g = gripNear(S, api, r.p, n, PK.R_HAND); return g ? { n, g } : { why: '손이 들어갈 자리가 없음' }; }
   const o = V(b.pos.x, b.pos.y + 1.0, b.pos.z), d = c.p.clone().sub(o), L = d.length(); if (L < 1e-3) return { why: '디딜 곳 없음' };
   const h = rayBoxes(W, o, d.divideScalar(L), L + 0.05); if (!h || Math.abs(h.n.y) > 0.3) return { why: '디딜 벽면이 아님' }; return { n: h.n.clone().setY(0).normalize() }; }
+// p3d-0.20.0 땅에서 허리 높이 난간(제4양수장 짐 난간 — 발판 위 0.92m)을 누르면 매달려 붙지 않고 선 채 왼손 짚고 뛰어넘는다(받은 동작 GV.CLIP = UTA 91cm 담 넘기 —
+//   LazyVault는 다리가 60~80cm 높이로 지나가 아래가 막힌 0.92m 난간을 뚫었다). 장면 0~GV.END(넘어 선 데까지) · 시작 장면은 선 거리로 고른다(lazyPlan) · 남은 어긋남은 GV.RISE 장면 동안 몸이 미끄러져 든다(GV.SLIDE까지).
+//   지형과의 틈 GV.CLEARANCE: 91cm 담에 맞춘 동작이라 무릎이 난간 앞면 6cm 앞을 스쳐 올라간다(LV의 8cm로는 막혔다).
+//   난간인가는 railCase와 같은 조건(손 너머 30cm · 위 25cm가 빔)으로 본다. 높이 GV.MIN ~ PK.RAIL_H 밖이거나 넘을 수 없으면 null(보통 붙기로) · 넘을 수 없는 까닭은 c.vaultWhy
+const GV = { CLIP: 'UTA Fence_91cm_JumpOver', HAND: 0, END: 23, RISE: 3, MIN: 0.55, SLIDE: 0.30, CLEARANCE: 0.04, WRIST: [0.07, -0.03] };
+function groundVault(S, api, c, gi, i, n, yaw, floorY) {
+  if (!ccPickOn(S) || S.opt.ccFence === false || globalThis.OLDCCFENCE) return null;
+  const h = gi.p.y - floorY; if (h < GV.MIN || h > PK.RAIL_H) return null;
+  const W = S.worldAll || S.world, outward = rightOf(n).multiplyScalar(i ? -1 : 1);
+  if (solid(W, gi.p.clone().addScaledVector(n, -0.30).addScaledVector(UP, 0.25))) return null;
+  const other = gripNear(S, api, gi.p.clone().addScaledVector(outward, CC.SEP + 0.06), n, PK.R_HAND, e => !sameEdge(e, gi.edge));
+  if (!other) return null;
+  // 짚는 손(GV.HAND)의 손목 = 앞 모서리에서 GV.WRIST(앞 · 위 m). 동작에서 오른 무릎은 손목 면을 손목보다 4cm 낮게 지나 5cm 뒤에야 담 높이에 닿는다 — 손목은 모서리보다 앞 · 담 윗면보다 조금 아래.
+  //   매달려 잡는 손목 자리(앞 5cm·아래 6cm)는 동작 전체가 3cm 낮아 무릎이 모서리를 뚫었고, 윗면 안쪽(뒤 5cm)은 더 뚫었다
+  const K = S.climb, b = S.body, g1 = i ? [other, gi] : [gi, other], hw = g1.map((g, e) => e === GV.HAND ? g.p.clone().addScaledVector(n, GV.WRIST[0]).addScaledVector(UP, GV.WRIST[1]) : api.anchorAt(S, e, g));
+  const fb0 = ['L', 'R'].map(s => worldPos(S.rig.bones[`toe.${s}`]));
+  const keep = { act: K.act, on: K.on };
+  K.on = true; K.exited = false; K.mt = null; K.pj = null; K.push = null; K.blend = null;
+  const A = K.act = { kind: 'cc', pick: true, yaw, n, hw, g: g1, fb: fb0, groundFeet: null, lead: 0, out: 0, floorY, ht: hw.map(p => p.clone()), ft: fb0.map(p => p.clone()), O: V(), w: 0, hw1: null, groundVault: true };
+  if (!startLazy(S, api, A, W, gi.p.y)) { c.vaultWhy = A.fenceWhy; K.act = keep.act; K.on = keep.on; return null; }
+  b.onGround = false; b.vel.set(0, 0, 0); b.push = null; b.charging = false; b.charge = 0;
+  for (const F of K.feet) { F.st = 'free'; F.load = 0; }
+  K.ccWhy = null; return true;
+}
 const BRACED_ENTER = { heightGap: 0.33, minHip: 0.59, maxShift: 0.38, footTolerance: 0.12, approach: 0.16, chestGap: 0.22, handArc: 0.075 };
 // 낮은 턱은 동작의 끝 손 높이 대신 현재 어깨에서 닿는지, 발을 디딘 채 자세를 만들 수 있는지 검사한다.
 function bracedGroundPlan(S, api, P, O0, gi, i, n, yaw, floorY) {
@@ -747,6 +785,7 @@ function bracedGroundPlan(S, api, P, O0, gi, i, n, yaw, floorY) {
 function groundEnter(S, api, c) { const b = S.body, w = wallOf(S, api, c); if (w.why) return w.why; const { n, g: gi } = w, i = c.i, foot = c.type === 'foot', r = rightOf(n);
   const ref = gi ? gi.p : c.p; if (V(b.pos.x - ref.x, 0, b.pos.z - ref.z).dot(n) < 0.05) return '벽의 반대쪽';
   const yaw = Math.atan2(-n.x, -n.z), floorY = b.pos.y, fi = foot ? footAt(S, c.p, n, floorY) : null; if (foot && !fi) return '디딜 곳 없음';
+  if (!foot && gi && groundVault(S, api, c, gi, i, n, yaw, floorY)) return true;
   let best = null, why = '';
   // p3d-0.18.7(사용자 결정 2026-12-06 "직접 뛰게"): 누른 홀드로 붙기는 선 채 닿는 동작(앞 것)만 — 뛰어 매달리는 동작(뒤 것)이 높은 턱을 알아서 뛰어 잡던 것. 높으면 Space로 뛰며 누르면 공중에서 잡는다(airCatch). OLDCCGJUMP = 전처럼
   for (const name of globalThis.OLDCCGJUMP ? CC.ENTER : CC.ENTER.slice(0, 1)) { if (best) break; const P = actPrep(S.acts, name); if (!P) continue; const F0 = P.F[0], Fe = P.F[P.c.n - 1], hip0 = rotY(F0.hips, yaw), O0 = V(b.pos.x - hip0.x, floorY, b.pos.z - hip0.z);
@@ -755,7 +794,7 @@ function groundEnter(S, api, c) { const b = S.body, w = wallOf(S, api, c); if (w
       if (name === CC.ENTER[0] && dv.y < -BRACED_ENTER.heightGap && !globalThis.OLDCCBRACEDENTER) {
         best = bracedGroundPlan(S, api, P, O0, gi, i, n, yaw, floorY);
         if (best) break;
-        why = '낮은 턱에 손발을 맞출 수 없어요';
+        why = c.vaultWhy ? `난간 넘기: ${c.vaultWhy}` : '낮은 턱에 손발을 맞출 수 없어요';
         continue;
       }
       if (dn < -CC.DEPTH_MAX) { why = why || '벽에 더 다가가야 닿아요'; continue; } if (dn > CC.DEPTH_MAX) { why = why || '벽에 너무 붙었어요'; continue; }

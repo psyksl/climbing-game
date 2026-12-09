@@ -1,0 +1,256 @@
+{
+  "id": "pump-station-04",
+  "revision": "0.1",
+  "unit": "meter",
+  "coordinate_system": "Blender Z-up, yard at negative Y. GLB/game = (x,z,-y).",
+  "spawn": [
+    -6.74,
+    -5.45,
+    0
+  ],
+  "landing": {
+    "min": [
+      5.95,
+      2.23,
+      6.55
+    ],
+    "max": [
+      7.73,
+      3.61,
+      6.57
+    ]
+  },
+  "features": [
+    {
+      "id": "ladder-threshold",
+      "material": "Faded safety yellow",
+      "min": [
+        -6.47,
+        -2.642,
+        3.37
+      ],
+      "max": [
+        -5.83,
+        -2.53,
+        3.42
+      ],
+      "bevel": 0.009
+    },
+    {
+      "id": "cargo-rail",
+      "material": "Industrial ochre",
+      "min": [
+        2.66,
+        -2.87,
+        4.268
+      ],
+      "max": [
+        2.788,
+        -0.86,
+        4.34
+      ],
+      "bevel": 0.016
+    },
+    {
+      "id": "step-lip",
+      "material": "Limestone coping",
+      "min": [
+        5.03,
+        -1.964,
+        4.571
+      ],
+      "max": [
+        6.3,
+        -1.71,
+        4.72
+      ],
+      "bevel": 0.016
+    },
+    {
+      "id": "step-toe",
+      "material": "Limestone coping",
+      "min": [
+        5.11,
+        -2.024,
+        3.98
+      ],
+      "max": [
+        5.9,
+        -1.79,
+        4.055
+      ],
+      "bevel": 0.014
+    },
+    {
+      "id": "roof-lip",
+      "material": "Limestone coping",
+      "min": [
+        5.87,
+        1.616,
+        6.377
+      ],
+      "max": [
+        7.79,
+        1.79,
+        6.55
+      ],
+      "bevel": 0.027
+    },
+    {
+      "id": "receiver-grab",
+      "material": "Galvanized grating",
+      "min": [
+        2.56,
+        2.32,
+        6.35
+      ],
+      "max": [
+        2.72,
+        3.93,
+        6.5
+      ],
+      "bevel": 0.016
+    }
+  ],
+  "route": [
+    {
+      "id": "ladder-foot-off",
+      "feature": "ladder-threshold",
+      "limbs": [
+        "hand",
+        "foot"
+      ],
+      "point": [
+        -6.15,
+        -2.56,
+        3.42
+      ],
+      "normal": [
+        0,
+        -1,
+        0
+      ]
+    },
+    {
+      "id": "vault-grip",
+      "feature": "cargo-rail",
+      "limbs": [
+        "hand"
+      ],
+      "point": [
+        2.725,
+        -1.75,
+        4.34
+      ],
+      "normal": [
+        -1,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "service-step-left",
+      "feature": "step-lip",
+      "limbs": [
+        "hand",
+        "foot"
+      ],
+      "point": [
+        5.37,
+        -1.87,
+        4.72
+      ],
+      "normal": [
+        0,
+        -1,
+        0
+      ]
+    },
+    {
+      "id": "service-step-right",
+      "feature": "step-lip",
+      "limbs": [
+        "hand",
+        "foot"
+      ],
+      "point": [
+        5.87,
+        -1.87,
+        4.72
+      ],
+      "normal": [
+        0,
+        -1,
+        0
+      ]
+    },
+    {
+      "id": "service-step-foothold",
+      "feature": "step-toe",
+      "limbs": [
+        "foot"
+      ],
+      "point": [
+        5.51,
+        -1.98,
+        4.055
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "final-grip-left",
+      "feature": "roof-lip",
+      "limbs": [
+        "hand"
+      ],
+      "point": [
+        6.39,
+        1.67,
+        6.55
+      ],
+      "normal": [
+        0,
+        -1,
+        0
+      ]
+    },
+    {
+      "id": "final-grip-right",
+      "feature": "roof-lip",
+      "limbs": [
+        "hand"
+      ],
+      "point": [
+        7.03,
+        1.67,
+        6.55
+      ],
+      "normal": [
+        0,
+        -1,
+        0
+      ]
+    },
+    {
+      "id": "receiver-grab-edge",
+      "feature": "receiver-grab",
+      "limbs": [
+        "hand"
+      ],
+      "point": [
+        2.7,
+        3.14,
+        6.5
+      ],
+      "normal": [
+        1,
+        0,
+        0
+      ]
+    }
+  ]
+}

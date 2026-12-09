@@ -1,0 +1,422 @@
+{
+  "map": "pump-station-04",
+  "unit": "meter",
+  "coordinate_system": "Blender Z-up, yard at negative Y. GLB/game = (x,z,-y).",
+  "routes": [
+    {
+      "id": "west-gantry",
+      "title": "서쪽 정비 통로",
+      "actions": [
+        "ladder",
+        "bars",
+        "vault",
+        "step",
+        "ledge",
+        "duct",
+        "mantle"
+      ]
+    },
+    {
+      "id": "pipe-access",
+      "title": "동쪽 배관 지름길",
+      "actions": [
+        "shaft",
+        "step",
+        "ledge",
+        "duct",
+        "mantle"
+      ]
+    },
+    {
+      "id": "roof-extension",
+      "title": "수신동 지붕",
+      "actions": [
+        "roof-jump"
+      ]
+    }
+  ],
+  "interactions": [
+    {
+      "id": "ladder",
+      "action": "ladder",
+      "entry": [
+        -6.15,
+        -3.19,
+        0
+      ],
+      "target": [
+        -6.15,
+        -2.01,
+        3.42
+      ],
+      "geometry": {
+        "center": [
+          -6.15,
+          -2.71
+        ],
+        "radius": 0.026,
+        "width": 0.58,
+        "rungs_z": [
+          0.39,
+          0.67,
+          0.9500000000000001,
+          1.23,
+          1.5100000000000002,
+          1.79,
+          2.0700000000000003,
+          2.35,
+          2.6300000000000003,
+          2.9100000000000006,
+          3.1900000000000004
+        ],
+        "normal": [
+          0,
+          -1,
+          0
+        ]
+      },
+      "uta": [
+        "Traversal_Ladder_Climb_Up_Start",
+        "Traversal_Ladder_Climb_Up_Loop",
+        "Traversal_Ladder_Climb_End_toPlatform"
+      ],
+      "anchor": [
+        -6.15,
+        -2.71,
+        2.74
+      ]
+    },
+    {
+      "id": "bars",
+      "action": "bar_swing",
+      "entry": [
+        -3.77,
+        -1.89,
+        3.42
+      ],
+      "target": [
+        1.34,
+        -1.89,
+        3.42
+      ],
+      "geometry": {
+        "bars": [
+          {
+            "a": [
+              -3.36,
+              -2.5,
+              5.64
+            ],
+            "b": [
+              -3.36,
+              -1.29,
+              5.64
+            ],
+            "radius": 0.043
+          },
+          {
+            "a": [
+              -2.12,
+              -2.5,
+              5.64
+            ],
+            "b": [
+              -2.12,
+              -1.29,
+              5.64
+            ],
+            "radius": 0.043
+          },
+          {
+            "a": [
+              -0.88,
+              -2.5,
+              5.64
+            ],
+            "b": [
+              -0.88,
+              -1.29,
+              5.64
+            ],
+            "radius": 0.043
+          },
+          {
+            "a": [
+              0.36,
+              -2.5,
+              5.64
+            ],
+            "b": [
+              0.36,
+              -1.29,
+              5.64
+            ],
+            "radius": 0.043
+          }
+        ],
+        "start_edge_x": -3.4,
+        "landing_edge_x": 0.97,
+        "clear_span_x": 4.37
+      },
+      "uta": [
+        "Traversal_BarSwing_ForwardAcross_HangingIdle",
+        "Traversal_BarSwing_ForwardAcross_SwingLoop",
+        "Traversal_BarSwing_ForwardAcross_SwingJump",
+        "Traversal_BarSwing_ForwardAcross_SwingJump_Fall_Landing"
+      ],
+      "anchor": [
+        -1.5,
+        -1.89,
+        5.64
+      ]
+    },
+    {
+      "id": "shaft",
+      "action": "pole_climb",
+      "entry": [
+        4.93,
+        -4.39,
+        0
+      ],
+      "target": [
+        5.19,
+        -2.73,
+        3.42
+      ],
+      "geometry": {
+        "a": [
+          4.92,
+          -3.53,
+          0.31
+        ],
+        "b": [
+          4.92,
+          -3.53,
+          4.16
+        ],
+        "radius": 0.09,
+        "approach_normal": [
+          0,
+          -1,
+          0
+        ],
+        "lower_platform": "east apron",
+        "upper_platform": "pipe-landing-extension",
+        "exit_requires_mantle": true
+      },
+      "uta": [
+        "Traversal_Pole_Climb_Enter",
+        "Traversal_Pole_Climb_Idle",
+        "Traversal_Pole_Climb_Up",
+        "Traversal_Pole_Climb_Down",
+        "Traversal_Pole_Climb_Exit_StepBack"
+      ],
+      "anchor": [
+        4.92,
+        -3.53,
+        2.14
+      ]
+    },
+    {
+      "id": "vault",
+      "action": "vault",
+      "entry": [
+        2.16,
+        -1.77,
+        3.42
+      ],
+      "target": [
+        3.27,
+        -1.77,
+        3.42
+      ],
+      "geometry": {
+        "rail": "cargo-rail",
+        "height": 0.92,
+        "normal": [
+          -1,
+          0,
+          0
+        ]
+      },
+      "uta": [
+        "Traversal_Fence_91cm_JumpOver"
+      ],
+      "anchor": [
+        2.72,
+        -1.79,
+        4.34
+      ]
+    },
+    {
+      "id": "step",
+      "action": "step_mantle",
+      "entry": [
+        5.52,
+        -2.43,
+        3.42
+      ],
+      "target": [
+        5.65,
+        -1.72,
+        4.72
+      ],
+      "geometry": {
+        "lip": "step-lip",
+        "foot": "step-toe",
+        "rise": 1.3,
+        "normal": [
+          0,
+          -1,
+          0
+        ]
+      },
+      "uta": [],
+      "anchor": [
+        5.51,
+        -1.88,
+        4.72
+      ]
+    },
+    {
+      "id": "ledge",
+      "action": "ledge_walk",
+      "entry": [
+        5.64,
+        -1.67,
+        4.72
+      ],
+      "target": [
+        6.98,
+        -0.34,
+        4.72
+      ],
+      "geometry": {
+        "front_y": [
+          -1.97,
+          -1.335
+        ],
+        "around_x": [
+          6.64,
+          7.32
+        ],
+        "footway_z": 4.72,
+        "waypoints": [
+          [
+            5.64,
+            -1.67,
+            4.72
+          ],
+          [
+            6.98,
+            -1.62,
+            4.72
+          ],
+          [
+            6.98,
+            -0.34,
+            4.72
+          ]
+        ]
+      },
+      "uta": [
+        "Traversal_LedgeWalk_Right_Loop"
+      ],
+      "anchor": [
+        5.8,
+        -1.61,
+        4.72
+      ]
+    },
+    {
+      "id": "duct",
+      "action": "duck_under",
+      "entry": [
+        6.98,
+        -0.34,
+        4.72
+      ],
+      "target": [
+        6.98,
+        1.28,
+        4.72
+      ],
+      "geometry": {
+        "clear_height": 1.252,
+        "clear_width": 0.68,
+        "underside": 5.972,
+        "solid": "Overhead service duct"
+      },
+      "uta": [
+        "Traversal_DuckUnderPassForwardLoop"
+      ],
+      "anchor": [
+        6.98,
+        0.22,
+        5.96
+      ]
+    },
+    {
+      "id": "mantle",
+      "action": "top_out",
+      "entry": [
+        6.98,
+        1.28,
+        4.72
+      ],
+      "target": [
+        6.68,
+        2.4,
+        6.55
+      ],
+      "geometry": {
+        "lip": "roof-lip",
+        "normal": [
+          0,
+          -1,
+          0
+        ],
+        "top_z": 6.55,
+        "landing": "main-roof"
+      },
+      "uta": [
+        "Traversal_Climb_End_toCliffTop"
+      ],
+      "anchor": [
+        6.7,
+        1.66,
+        6.55
+      ]
+    },
+    {
+      "id": "roof-jump",
+      "action": "gap_jump",
+      "entry": [
+        4.85,
+        3.08,
+        6.55
+      ],
+      "target": [
+        2.24,
+        3.12,
+        6.5
+      ],
+      "geometry": {
+        "clear_span": 1.71,
+        "takeoff_edge_x": 4.43,
+        "landing_edge_x": 2.72,
+        "landing": "receiver-roof"
+      },
+      "uta": [
+        "Traversal_Platform_JumpAcross_Jump",
+        "Traversal_Platform_JumpAcross_InTheAir_Loop",
+        "Traversal_Platform_JumpAcross_Landing"
+      ],
+      "anchor": [
+        3.55,
+        3.1,
+        6.9
+      ]
+    }
+  ]
+}

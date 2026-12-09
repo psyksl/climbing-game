@@ -3,9 +3,12 @@
 //   설정 = 능선 컵 실행용과 같음(play_build.mjs의 PROFILE · 조용한 화면). 캡처·UTA 빌드로 만든 파일은 저장소·GPT 묶음에 넣지 않는다.
 // 사용: [CC=1] node tools/alley_build.mjs <빌드.html> <출력.html>   (먼저 node tools/alley_collision.mjs)
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
-const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = path.join(HERE, '../docs/골목_p3d-0.17.38'), [src, out] = process.argv.slice(2);
+// p3d-0.20.0 MAP=pump = 제4양수장(docs/양수장_p3d-0.20.0 — 같은 자료 형식 + traversal.json)
+const MAPS = { alley: { dir: '골목_p3d-0.17.38', glb: 'Alley_Terrace.glb', title: '골목 시험 — 서원 수리점' }, pump: { dir: '양수장_p3d-0.20.0', glb: 'Pump_Station_04.glb', title: '제4양수장', trav: 'traversal.json' } };
+const M = MAPS[process.env.MAP || 'alley']; if (!M) throw new Error('MAP = ' + Object.keys(MAPS).join(' | '));
+const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = path.join(HERE, '../docs', M.dir), [src, out] = process.argv.slice(2);
 if (!src || !out) { console.error('사용: node tools/alley_build.mjs 빌드.html 출력.html'); process.exit(1); }
-const read = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')), map = read('alley-map.json'), coll = read('alley-collision.json'), glb = fs.readFileSync(path.join(DIR, 'Alley_Terrace.glb'));
+const read = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')), map = read('alley-map.json'), coll = read('alley-collision.json'), trav = M.trav ? read(M.trav) : null, glb = fs.readFileSync(path.join(DIR, M.glb));
 let PROFILE = (fs.readFileSync(path.join(HERE, 'play_build.mjs'), 'utf8').match(/const PROFILE = '([^']+)'/) || [])[1]; if (!PROFILE) throw new Error('play_build.mjs의 PROFILE을 못 읽음');
 // CC=1 = 동작 중심 등반(p3d-0.18.0 clipClimb — 받은 동작 UTA가 든 빌드에서만 뜻이 있다)
 if (process.env.CC === '1') PROFILE += '&cc=1';
@@ -13,6 +16,6 @@ if (process.env.CC === '1') PROFILE += '&cc=1';
 if (process.env.CCPICK === '1') PROFILE += '&cc=1&ccpick=1';
 let h = fs.readFileSync(src, 'utf8'); const i = h.indexOf('<script'); if (i < 0) throw new Error('script 없음');
 const js = v => JSON.stringify(v).replace(/</g, '\\u003c');
-h = h.slice(0, i) + `<script>globalThis.P3D_ALLEY=${js({ map, coll })};globalThis.P3D_ALLEY_GLB=${js(glb.toString('base64'))};globalThis.P3D_PROFILE=${js(PROFILE)};globalThis.P3D_QUIET=true;</script>\n` + h.slice(i);
-h = h.replace('<title>등반 3D 모션 시제품</title>', '<title>골목 시험 — 서원 수리점</title>');
+h = h.slice(0, i) + `<script>globalThis.P3D_ALLEY=${js({ map, coll, trav })};globalThis.P3D_ALLEY_GLB=${js(glb.toString('base64'))};globalThis.P3D_PROFILE=${js(PROFILE)};globalThis.P3D_QUIET=true;</script>\n` + h.slice(i);
+h = h.replace('<title>등반 3D 모션 시제품</title>', `<title>${M.title}</title>`);
 fs.writeFileSync(out, h); console.log(out, `${(h.length / 1e6).toFixed(1)}MB · 골목 ${map.id} ${map.revision} · 충돌 상자 ${coll.boxes.length} · 설정 ${PROFILE}`);
