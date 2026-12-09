@@ -376,7 +376,7 @@ function tryExit(S, api, A) { const ff = A.fb.filter(Boolean); if (!ff.length ||
 //   LEAN_IN = 손발이 닿게 하려고 몸을 쉬는 자리보다 벽 쪽으로 붙이는 한계(낮게 잡은 손 위로 몸을 올릴 때 — 쉬는 동작의 어깨는 손목보다 벽에서 20~30cm 뒤라 몸을 올리면 낮은 손이 먼저 닿지 않았다)
 //   LEAN_V = WASD로 옮기는 동안 벽 쪽으로 붙이는 양이 바뀌는 빠르기(m/s — 한 걸음에 15cm 바뀌어 골반이 6m/s로 튀었다)
 //   CHEST_UP = 가슴이 가장 높은 손보다 이만큼 위로는 안 감 · FOOT_HIP = 발이 골반보다 높아지지 않게(골반 − 발볼 최소) · TOP_T = 위로 더 못 가는데 W를 누르고 있으면 꼭대기 올라서기를 보는 시간 · CMD_T = 옮기는 중에 누른 것을 기다려 주는 시간 · SEG_T/SEG_V = 옮기는 구간의 최소 시간(초) · 손발 평균 빠르기 한계 · SEG_VPEAK = 가장 빠른 토막의 한계(m/s)
-export const PK = { CHEST_PRESS: 0.55, PRESS_GAP: 0.60, V_BODY: 0.45, MOVE_MAX: 0.20, SHAPE: 0.5, R_HAND: 0.15, R_FOOT: 0.20, CHEST_UP: 0.12, RAIL_CHEST: 0.55, RAIL_H: 1.0, FOOT_HIP: 0.05, TOP_T: 0.25, SEG_T: 0.3, SEG_V: 1.5, SEG_VPEAK: 2.5, CMD_T: 0.8, SEP_PICK: 0.10, MATCH_D: 0.09, MATCH_SEP: 0.06, REACH: 0.995, LEAN_IN: 0.15, LEAN_V: 0.4, JX_TOL: 3 * Math.PI / 180, JX_N: 16, JX_STEP: 0.03, JX_IT: 8 };
+export const PK = { CHEST_PRESS: 0.55, PRESS_GAP: 0.60, V_BODY: 0.45, MOVE_MAX: 0.40, SHAPE: 0.5, R_HAND: 0.15, R_FOOT: 0.20, CHEST_UP: 0.12, RAIL_CHEST: 0.55, RAIL_H: 1.0, FOOT_HIP: 0.05, TOP_T: 0.25, SEG_T: 0.3, SEG_V: 1.5, SEG_VPEAK: 2.5, CMD_T: 0.8, SEP_PICK: 0.10, MATCH_D: 0.09, MATCH_SEP: 0.06, REACH: 0.995, LEAN_IN: 0.15, LEAN_V: 0.4, JX_TOL: 3 * Math.PI / 180, JX_N: 16, JX_STEP: 0.03, JX_IT: 8 };
 export const ccPickOn = S => ccOn(S) && !!S.opt.ccPick;
 const LIMB = ['왼손', '오른손', '왼발', '오른발'];
 const MOVES = [...new Set(Object.values(MV).flat())].flatMap(m => [clipName(m, false), clipName(m, true)]);
@@ -511,7 +511,11 @@ function pickPlan(S, api, A, k, T) { const n = A.n, hw1 = A.hw.map(p => p && p.c
       stepQ = Q().setFromAxisAngle(UP, A.yaw);
     }
   }
-  const pj = project(S, A, A.Ob, hw1, fb1, false, null, { base: A.Ob, cap: PK.MOVE_MAX }); if (globalThis.CCDBG && !pj.ok) console.log(`  [못 닿음] ${LIMB[k]} ex ${pj.fit.ex.map(v => v.toFixed(3))} lim ${pj.fit.lim.toFixed(3)} ${pj.fit.why} out ${pj.fit.out.toFixed(3)} J ${pj.fit.J.map(p => p.toArray().map(v => v.toFixed(2)).join(",")).join(" ")} T ${pj.fit.T.map(p => p ? p.toArray().map(v => v.toFixed(2)).join(",") : "-").join(" ")}`); if (!pj.ok) { if (pj.fit.why) return { why: pj.fit.why };
+  let pj = project(S, A, A.Ob, hw1, fb1, false, null, { base: A.Ob, cap: PK.MOVE_MAX }), cut = null;
+  // p3d-0.19.1 발 떼고 당겨 뻗기(사용자 "닿을 수 있는데 살짝 아쉬운 부분은 보정으로"): 손이 디딘 발 때문에(다리가 다 펴져) 닿지 않으면 그 발을 떼고 다른 손으로 당겨 뻗는다 — 한 발 먼저, 안 되면 두 발. 다른 손이 잡고 있을 때만
+  if (!pj.ok && k < 2 && A.hw[1 - e] && !pj.fit.why) { const tf = [2, 3].filter(i => fb1[i - 2] && pj.fit.ex[i] > -0.02).sort((a, b) => pj.fit.ex[b] - pj.fit.ex[a]), tries = tf.map(i => [i - 2]); if (tf.length) tries.push([0, 1].filter(j => fb1[j]));
+    for (const c of tries) { const fb2 = fb1.map((p, j) => (c.includes(j) ? null : p)), p2 = project(S, A, A.Ob, hw1, fb2, false, null, { base: A.Ob, cap: PK.MOVE_MAX }); if (p2.ok) { pj = p2; cut = c; c.forEach(j => { fb1[j] = null; }); break; } } }
+  if (globalThis.CCDBG && !pj.ok) console.log(`  [못 닿음] ${LIMB[k]} ex ${pj.fit.ex.map(v => v.toFixed(3))} lim ${pj.fit.lim.toFixed(3)} ${pj.fit.why} out ${pj.fit.out.toFixed(3)} J ${pj.fit.J.map(p => p.toArray().map(v => v.toFixed(2)).join(",")).join(" ")} T ${pj.fit.T.map(p => p ? p.toArray().map(v => v.toFixed(2)).join(",") : "-").join(" ")}`); if (!pj.ok) { if (pj.fit.why) return { why: pj.fit.why };
     // 무엇이 막는지: 다 펴진(넘침 −2cm 안) 다른 손발 · 몸 높이 한계(임시 문구)
     const taut = [0, 1, 2, 3].filter(i => i !== k && pj.fit.T[i] && pj.fit.ex[i] > -0.02), ft = taut.filter(i => i >= 2).length, hd = taut.filter(i => i < 2).length;
     const by = ft ? (ft === 2 ? '두 발이 낮아요' : `${LIMB[taut.find(i => i >= 2)]}이 다 펴졌어요`) : hd ? `${LIMB[taut[0]]}이 다 펴졌어요` : Math.abs(pj.fit.lim) > 2e-3 ? '몸을 더 올릴 수 없어요' : '';
@@ -551,7 +555,7 @@ function pickPlan(S, api, A, k, T) { const n = A.n, hw1 = A.hw.map(p => p && p.c
     cpl = c0.map((_, i) => Math.min(i * sl, (c0.length - 1 - i) * sl, Math.max(...c0.map((c, j) => c - Math.abs(i - j) * sl)))); }
   if (!globalThis.OLDCCOUTENV) { const sl = CC.CLEAR_V / (P.c.fps * rate), o0 = out.slice(); for (let i = 0; i < out.length; i++) for (let j = 0; j < o0.length; j++) out[i] = Math.max(out[i], o0[j] - Math.abs(i - j) * sl); }
   const fromQ = stepQ && S.rig.bones[e ? 'foot.R' : 'foot.L'].getWorldQuaternion(Q());
-  return { rate, cpl, seg: [best.fa, best.fb], k, P, name: best.nm, Hs, He, Oend: pj.Op, Ofit: pj.fit.O, out, hw1, g1, fb1, mv, cost: best.c, stepQ, fromQ, apex, bracedHand: best.bracedHand, D: V(), O0: A.O.clone(), depth0: 0, depth1: 0 }; }
+  return { cut, rate, cpl, seg: [best.fa, best.fb], k, P, name: best.nm, Hs, He, Oend: pj.Op, Ofit: pj.fit.O, out, hw1, g1, fb1, mv, cost: best.c, stepQ, fromQ, apex, bracedHand: best.bracedHand, D: V(), O0: A.O.clone(), depth0: 0, depth1: 0 }; }
 function bracedHandArc(p, n, f, fa, fb) {
   const lift = Math.sin(Math.PI * clamp((f - fa) / (fb - fa), 0, 1)) ** 2;
   return p.addScaledVector(n, 0.075 * lift).addScaledVector(UP, 0.055 * lift);
@@ -615,7 +619,7 @@ function pickTick(S, inp, dt, api, A) { const K = S.climb; if (A.mode === 'fence
     if (pl.why) { K.ccWhy = pl.why; api.note(S, 'cc', null, 0, `${LIMB[c.k]} 못 옮김: ${pl.why}`, pl.hint ? { hint: pl.hint.toArray().map(v => +v.toFixed(3)) } : undefined);
       // p3d-0.18.7: 닿지 않는 위쪽 홀드를 누른 손은 RESV_T 동안 예약 — 그 안에 Space로 뛰면 뛰는 동안 그 손이 그 홀드로 간다(옛 쉬운 조작의 예약과 같은 뜻). OLDCCHOP = 없음
       if (!c.impactCarry && !globalThis.OLDCCHOP && c.k < 2 && /닿/.test(pl.why) && c.p.y > Math.max(-99, ...A.hw.filter(Boolean).map(p => p.y)) - 0.05) { A.resv = { i: c.k, p: c.p.clone(), t: K.tick }; api.note(S, 'cc', null, 0, `${LIMB[c.k]} 예약: ${K5.RESV_T}초 안에 Space로 뛰면 잡으러 감`); } }
-    else { begin(S, A, 'move', pl.P, pl, CC.TB); A.t = 0; api.note(S, 'cc', null, 0, `${LIMB[c.k]} 옮김`, { clip: `${pl.name} [${pl.seg}]`, d: +pl.cost.toFixed(3), D: pl.mv.toArray().map(v => +v.toFixed(3)) }); K.ccWhy = null; return false; } }
+    else { begin(S, A, 'move', pl.P, pl, CC.TB); A.t = 0; if (pl.cut) { A.ff = A.ff || [null, null]; for (const j of pl.cut) { if (A.fb[j]) A.ff[j] = A.fb[j].clone(); A.fb[j] = null; if (A.groundFeet) A.groundFeet[j] = false; } api.note(S, 'cc', null, 0, `${pl.cut.map(j => LIMB[2 + j]).join('·')} 떼고 당겨 뻗음`); } api.note(S, 'cc', null, 0, `${LIMB[c.k]} 옮김`, { clip: `${pl.name} [${pl.seg}]`, d: +pl.cost.toFixed(3), D: pl.mv.toArray().map(v => +v.toFixed(3)) }); K.ccWhy = null; return false; } }
   // WASD: 몸만 옮긴다(손발 그대로) — 닿는 범위·위아래 한계 안에서. 축마다 따로 보아 막힌 쪽만 멈춘다
   const cx = (inp.cx || 0) * (inp.cxSign || 1), cy = inp.cy || 0; if (inp.auto || (!cx && !cy)) { A.blockT = 0; return false; }
   const r = A.n.clone().negate().cross(UP), step = PK.V_BODY * dt; let moved = false, upBlocked = false, dnBlocked = false;
