@@ -18,7 +18,7 @@ const DEFAULT = [
   // p3d-0.8.3(GPT 답): 이름은 "발 선택". 지상(footGround)과 벽(footMod)은 같은 논리 동작이다. 기본 키는 그대로(지상 X, 벽 Shift)이고, 둘 다 X로 쓰는 시범 프로필은 주소에 ?footx(저장하지 않는다)
   { id: 'footGround', ctx: ['ground'], keys: ['KeyX'], label: '발 선택(누른 채 클릭 = 손 대신 발 · 땅에 서서 발부터 올리기)' },
   { id: 'crouch', ctx: ['ground'], keys: ['KeyC'], label: '웅크리기(누른 채)' },
-  { id: 'jump', ctx: ['ground', 'wall'], carry: { wall: 'ground' }, keys: ['Space'], label: '점프 — 누르면 앉고 떼면 뜀(짧게 = 짧은 점프 · 길게 누르면 세기 게이지). 벽에서는 A/D·W·S로 방향' },
+  { id: 'jump', ctx: ['ground', 'wall'], carry: { wall: 'ground' }, keys: ['Space'], label: '점프 — 서서 누르면 앉고 떼면 뜀(0.1초 넘게 누르면 세기 게이지) · 걷거나 달리며 누르면 바로 멀리 · 벽에서는 함께 누른 방향 키로 8방향' },
   { id: 'limbL', ctx: ['ground', 'wall'], keys: ['Mouse0'], contact: true, label: '왼손 보내기(겨눈 턱으로)' },
   { id: 'limbR', ctx: ['ground', 'wall'], keys: ['Mouse2'], contact: true, label: '오른손 보내기(지상에서는 짧게 누르기)' },
   { id: 'relL', ctx: ['ground', 'wall'], keys: ['KeyQ'], contact: true, label: '왼손 놓기' },

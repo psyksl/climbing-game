@@ -25,7 +25,7 @@ import { makeRun, runStep, runReset, fmtTime } from './run.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.19.0';
+export const VERSION = 'p3d-0.19.1';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -383,9 +383,9 @@ if (ARENA_ART) { const st = document.createElement('style'); st.textContent = `#
 // 잠깐 뜨는 알림(기록 저장 등 — 문구·모양 임시)
 // 파워 점프의 게이지(p3d-0.17.17 — 모양·자리 임시: GPT 시안 대기). 그리기는 계산이 정한 값(지상 body.pj · 벽 climb.pj의 g)을 읽기만 한다. Space를 PJ_SPLIT 넘게 누르고 있는 동안에만 보인다
 const pjEl = document.createElement('div'); pjEl.id = 'pjgauge'; pjEl.style.cssText = 'display:none;position:fixed;left:50%;bottom:118px;transform:translateX(-50%);width:min(320px,70vw);padding:6px 10px 8px;border-radius:9px;background:rgba(28,35,29,.9);color:#f3ecd6;font:12px/1.4 system-ui,sans-serif;pointer-events:none;z-index:30';
-pjEl.innerHTML = '<div style="display:flex;justify-content:space-between;margin-bottom:4px"><b>점프 세기</b><span class="pjn"></span></div><div style="position:relative;height:12px;border-radius:6px;background:#3a463c;overflow:hidden"><div class="pjf" style="position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#8fd18a,#ffd166 60%,#ff8a5c)"></div></div>'; document.body.appendChild(pjEl);
+pjEl.innerHTML = '<div style="display:flex;justify-content:space-between;margin-bottom:4px"><b class="pjt">점프 세기</b><span class="pjn"></span></div><div style="position:relative;height:12px;border-radius:6px;background:#3a463c;overflow:hidden"><div class="pjf" style="position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#8fd18a,#ffd166 60%,#ff8a5c)"></div></div>'; document.body.appendChild(pjEl);
 const drawPj = () => { const P = sim.climb.on ? sim.climb.pj : sim.body.pj, g = P && P.g !== null && P.g !== undefined ? P.g : null; if (g === null) { if (pjEl.style.display !== 'none') pjEl.style.display = 'none'; return; }
-  pjEl.style.display = 'block'; pjEl.querySelector('.pjf').style.width = (g * 100).toFixed(1) + '%'; pjEl.querySelector('.pjn').textContent = Math.round(g * 100) + '%'; };
+  pjEl.style.display = 'block'; pjEl.querySelector('.pjf').style.width = (g * 100).toFixed(1) + '%'; pjEl.querySelector('.pjn').textContent = Math.round(g * 100) + '%'; pjEl.querySelector('.pjt').textContent = P.dirW ? `점프 세기 · ${P.dirW}` : '점프 세기'; };
 const toastEl = document.createElement('div'); toastEl.id = 'toast'; toastEl.style.cssText = 'display:none;position:fixed;left:50%;top:64px;transform:translateX(-50%);max-width:80vw;background:rgba(28,35,29,.92);color:#f3ecd6;padding:8px 16px;border-radius:8px;font:15px/1.5 sans-serif;z-index:60'; document.body.appendChild(toastEl);
 let topSeen = null; const plantTag = [false, false];
 let toastT = 0; function toast(t, sec = 6) { toastEl.textContent = t; toastEl.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => { toastEl.style.display = 'none'; }, sec * 1000); }

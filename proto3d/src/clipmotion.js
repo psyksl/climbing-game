@@ -30,6 +30,7 @@ export const CLIP = { AIR_SYM: 0.8, CHARGE_HIP_V: 1.5,
   LAND_V: 3.2,              // 이 빠르기(m/s)로 내려앉으면 착지 동작을 다 쓴다(더 느리면 그만큼 얕게, 0.3까지)
   LAND_GAP0: 0.12, AIR_LAND_T: 1.033, AIR_ARM_T: 0.40, AIR_ARM_W: 0.5, LAND_GAP1: 0.40, // p3d-0.11.4: 착지할 때 무릎 높이(발에서 0.15~0.7m)의 막힌 것까지 이 거리 사이면 착지 웅크림을 그만큼 얕게(0.35배까지)
   DROP_FALL_T: 0.45,         // p3d-0.11.4: 뛰지 않고 떨어질 때(벽에서 놓음·턱에서 걸어 내려감) 낙하 자세(Falling Idle: 무릎 50°로 당기고 한 팔을 쳐듦)로 넘어가기 시작하는 시각. 전에는 0.09초에 다 섞여 손을 놓자마자 무릎을 당기고 팔을 휘둘렀다(사용자 영상 0.11.3 v3 49초 "스파이더맨 같은 점프"). 0.45초 = 약 1m 떨어진 뒤
+  REACH_PUSH: [0.33, 0.50], REACH_RISE: 0.53, REACH_TOP: 0.73, // p3d-0.19.1 손 위로 뛰기(reachJump 장면 시각 — 초)
   RUNJUMP_V0: 1.5, RUNJUMP_V1: 3.5, // 뜨는 순간의 수평 속도가 이 사이면 달리며 뛰는 공중 자세를 그만큼 섞는다
   RESTEP_D: 0.18, RESTEP_D_STILL: 0.30, RESTEP_T: 0.24, RESTEP_LIFT: 0.05, // 고정한 발이 캡처 자리에서 이만큼(m) 벗어나면 들어서 고쳐 디딘다
   YAW_MAX: 0.6,             // 고정한 발의 방향이 몸과 이만큼(rad) 넘게 벌어지면 디딘 점을 축으로 발을 돌린다(제자리 돌기 = 발볼로 돈다. 디딘 점은 그대로)
@@ -148,6 +149,7 @@ export function stepClip(C, M, body, input, dt, enabled) {
     else a.kind = 'none';
     // 떨어지던 자세는 내려선 뒤에도 0.2초에 걸쳐 빠진다(p3d-0.8.0). 전에는 내려서는 걸음에 한 번에 빠져, 벽에서 놓고 떨어질 때마다 골반 28°·가슴 50°가 한 걸음에 튀었다
     if (a.kind !== 'air') a.fallW = Math.max(0, a.fallW - dt / 0.20);
+    C.reachW = clamp((C.reachW || 0) + ((body.reach && (a.kind === 'air' || a.kind === 'push')) ? dt / 0.12 : -dt / 0.25), 0, 1);
     a.runW += ((a.kind === 'air' && W.runJump ? clamp((a.hs - CLIP.RUNJUMP_V0) / (CLIP.RUNJUMP_V1 - CLIP.RUNJUMP_V0), 0, 1) : 0) - a.runW) * (1 - Math.exp(-12 * dt));
     const moveK = 1 - 0.85 * clamp((gs - 0.5) / 2.5, 0, 1); // 달리는 중에 모으거나 밀 때는 걷기·달리기 자세를 그만큼 남긴다(발은 계속 걷는다). 속도가 줄수록 웅크린 자세가 들어온다
     const wT = a.kind === 'none' ? 0 : a.kind === 'land' ? a.landK * moveK * (1 - smooth(clamp((a.tt - m.B) / Math.max(0.05, W.jump.dur - 0.05 - m.B), 0, 1))) : a.kind === 'air' ? 1 : moveK; // 착지: 가장 낮은 장면을 지나면 걷기·서 있기 쪽으로 풀린다
@@ -189,7 +191,7 @@ export function poseClip(C, M, body, world, groundAt, dt) {
     const m = W.jump.marks; sampleAt(W.jump, act.tt, C.Bp);
     // p3d-0.11.6(사용자 "제자리 점프할 때 아직 스파이더맨 포즈가 있다 — 점프 자세 자체를 수정"): 받은 점프 동작은 꼭대기에서 무릎을 가슴까지 당기고(넓적다리–정강이 126~135°) 팔꿈치를 옆으로 벌린다.
     //   선 채 뛴 공중(v0 > 0.3)은 그 장면을 지나가지 않는다: 오르는 동안·꼭대기는 뜨는 장면(TO: 다리를 편 채 팔을 위로)에 머물고, 내려오는 뒤쪽(u 0.7 → 1)에 착지를 준비하는 장면(1.03초 → 착지 LD: 다리를 아래로 뻗고 무릎을 조금 굽힘)으로 넘어간다
-    if (act.kind === 'air' && act.v0 > 0.3 && !globalThis.OLDJUMPPOSE) { const e = smooth(clamp((act.u - 0.7) / 0.3, 0, 1)); sampleAt(W.jump, m.TO, C.Dp); sampleAt(W.jump, lerp(CLIP.AIR_LAND_T, m.LD, e), C.Cp); mix(C.Dp, C.Cp, e, C.Bp);
+    if (act.kind === 'air' && act.v0 > 0.3 && !globalThis.OLDJUMPPOSE && !W.jump.uta) { const e = smooth(clamp((act.u - 0.7) / 0.3, 0, 1)); sampleAt(W.jump, m.TO, C.Dp); sampleAt(W.jump, lerp(CLIP.AIR_LAND_T, m.LD, e), C.Cp); mix(C.Dp, C.Cp, e, C.Bp);
       // p3d-0.11.7(자세 정리 ⑩): 받은 점프 동작은 뜨는 장면부터 공중 내내 두 팔을 옆으로 수평 가까이 벌린다(위팔의 옆 몫 0.75~0.98 — 달리며 뛰는 동작·낙하 동작도 같다). 제자리 점프에서 팔은 밀 때 앞으로 흔들려 공중에서 앞에 있다.
       //   받은 동작 가운데 팔이 앞으로 온 장면(밀기 직전의 흔들기 AIR_ARM_T: 위팔 앞 0.4~0.6·옆 0.3~0.6·아래)의 팔을 오르는 동안·꼭대기에 쓰고, 내려오는 뒤쪽(e)에 착지 장면의 팔로 넘어간다. 다리·몸통은 그대로. p3d-0.11.8(결정 5): 기본 켬 — OLDJUMPARMS=1이면 받은 동작의 팔 그대로(옆으로 크게 벌림). 0.11.7에서는 켜면 뛰며 잡는 시간 창이 0.45 → 0.35초로 줄었으나 결정 1~3 뒤에 다시 재니 끊김 없이 잡히는 마지막 클릭이 켬 0.40초·끔 0.35초(+따로 떨어진 0.45초 한 점)였다(test/play_fix_check.mjs ①, 캡처 동작, 잡기 보정 켬·끔 같음)
       //   착지 쪽 팔은 착지 장면(LD) 하나로 — 1.03초 장면은 팔이 다시 옆으로 수평(옆 몫 0.83~0.94)이라 내려오며 팔을 벌렸다
@@ -198,12 +200,17 @@ export function poseClip(C, M, body, world, groundAt, dt) {
     if (act.kind === 'push') { // 밀기: 다리·엉덩이는 높이를 맞춘 시각(act.tt), 윗몸(팔 흔들기)은 가장 낮은 장면 → 뜨는 장면을 미는 진행만큼. 모으던 자세에서 그쪽으로 넘어간다
       sampleAt(W.jump, lerp(m.A, m.G, act.pu), C.Cp); UPPER(C.set.names).forEach(i => C.Bp.q[i].copy(C.Cp.q[i]));
       // p3d-0.11.7(⑩): 팔은 흔들기 장면(AIR_ARM_T)까지만 — 뒤쪽 장면(G)은 팔이 이미 옆으로 벌어져 있고, 공중의 팔(AIR_ARM_T)과 뜨는 걸음에 22° 어긋났다. p3d-0.11.8부터 기본 켬(OLDJUMPARMS=1 = 받은 동작의 팔)
-      if (!globalThis.OLDJUMPARMS) { sampleAt(W.jump, lerp(m.A, Math.min(m.G, CLIP.AIR_ARM_T), act.pu), C.Cp); for (const i of ARMS(C.set.names)) C.Bp.q[i].copy(C.Cp.q[i]);
+      if (!globalThis.OLDJUMPARMS && !W.jump.uta) { sampleAt(W.jump, lerp(m.A, Math.min(m.G, CLIP.AIR_ARM_T), act.pu), C.Cp); for (const i of ARMS(C.set.names)) C.Bp.q[i].copy(C.Cp.q[i]);
         //   p3d-0.11.8: 미는 진행만큼 공중의 팔(흔들기 장면과 뜨는 장면의 사이, AIR_ARM_W)로 미리 옮긴다 — 밀기 끝(흔들기 장면)에서 공중의 팔로 한 걸음에 넘어가 뜨는 걸음에 위팔이 13.9° 바뀌었다(jump_transition, 기준 10°). OLDJUMPTO = 옮기지 않음
         if (!globalThis.OLDJUMPTO) { const k = (1 - (globalThis.AIR_ARM_W ?? CLIP.AIR_ARM_W)) * smooth(clamp(act.pu, 0, 1)); if (k > 1e-4) { sampleAt(W.jump, m.TO, C.Dp); for (const i of ARMS(C.set.names)) C.Bp.q[i].slerp(C.Dp.q[i], k); } } }
       if (act.xf < 1) { sampleAt(W.jump, act.tt0, C.Dp); mix(C.Dp, C.Bp, act.xf, C.Bp); } }
     if (act.kind === 'air' || act.runW > 1e-3 || act.fallW > 1e-3) { if (act.runW > 1e-3) { const mr = W.runJump.marks; sampleAt(W.runJump, lerp(mr.TO, mr.LD, clamp((act.tt - m.G) / (m.LD - m.G), 0, 1)), C.Cp); mix(C.Bp, C.Cp, act.runW, C.Bp); }
       if (act.fallW > 1e-3) { sample(W.fall, C.idleT / W.fall.dur, C.Cp); C.Cp.hip.y = C.Bp.hip.y; mix(C.Bp, C.Cp, smooth(act.fallW), C.Bp); } }
+    // p3d-0.19.1 두 손을 위로 뻗고 뛰기(사용자 규칙 2026-12-09 — 앞에 벽이 있는 제자리 점프 · 매달려 뛴 공중): 받은 동작 reachJump(UTA 제자리에서 턱으로 뛰어 매달리기)의 장면을 쓴다.
+    //   밀기 = 팔만 흔들어 올리는 장면(REACH_PUSH) · 오르는 동안 = 다 뻗어 가는 장면(REACH_RISE) · 꼭대기·내려오는 동안 = 두 팔을 다 뻗은 장면(REACH_TOP). 골반 높이는 물리 그대로
+    if (C.reachW > 1e-3 && W.reachJump) { const rw = smooth(C.reachW);
+      if (act.kind === 'push') { sampleAt(W.reachJump, lerp(CLIP.REACH_PUSH[0], CLIP.REACH_PUSH[1], act.pu), C.Dp); for (const i of ARMS(C.set.names)) C.Bp.q[i].slerp(C.Dp.q[i], rw); }
+      else if (act.kind === 'air') { const up = act.v0 > 0.3 ? clamp(act.u * 2, 0, 1) : 1; sampleAt(W.reachJump, lerp(CLIP.REACH_RISE, CLIP.REACH_TOP, smooth(up)), C.Dp); const hy = C.Bp.hip.clone(); mix(C.Bp, C.Dp, rw, C.Bp); C.Bp.hip.copy(hy); } }
     { const y0 = A.hip.y; mix(A, C.Bp, smooth(act.w), A); if (C.hipW > smooth(act.w)) A.hip.y = lerp(y0, C.Bp.hip.y, C.hipW); }
   }
   qYaw.setFromAxisAngle(UP, body.yaw);

@@ -171,36 +171,35 @@ if (on('jump')) {
   const g = toWall(); if (!g) ok('④ 붙기 실패', false); else {
     const y0 = wp('hips').y, n0 = seen.length; let minY = y0; for (let i = 0; i < 60; i++) { run(1, { jump: true }); minY = Math.min(minY, wp('hips').y); }
     ok('④ Space 누른 채 0.5초 = 벽에 남아 앉음(가동 범위만큼 — 기록)', !!K.act, `골반 ${f2(y0)} → ${f2(minY)} · 앉은 깊이 ${K.act ? ((K.act.sit || 0) * 100).toFixed(1) : '-'}cm`);
-    let maxY = wp('hips').y; run(1, { jump: false }); const left = !K.on; for (let i = 0; i < 60; i++) { run(1); maxY = Math.max(maxY, wp('hips').y); }
-    if (E.OLDCCHOP) { ok('④ 떼면 뜸', left && maxY > y0 + 0.1, `골반 최고 ${f2(maxY)}(시작 ${f2(y0)}) · ${tail(n0).slice(0, 160)}`);
-      settle(); run(120); ok('④ 뜬 뒤 땅에 내림(잡지 않음)', !K.on, mode()); }
-    else { // p3d-0.18.7: 옛 물리 방식 — 손을 쥔 채 오르고, 약하게 뛰면 벽에 남는다
-      ok('④ 떼면 손을 쥔 채 몸이 오름', !left && maxY > y0 + 0.1, `골반 최고 ${f2(maxY)}(시작 ${f2(y0)}) · ${tail(n0).slice(0, 200)}`);
-      settle(); run(120); const c = ccInfo(K); ok('④ 약하게 뛰면 벽에 남음(두 손 · 시작 자리)', !!(c && c.hw[0] && c.hw[1]) && /벽에 남음/.test(tail(n0)) && Math.abs(wp('hips').y - y0) < 0.05, `${mode()} · 골반 ${f2(wp('hips').y)}(시작 ${f2(y0)})`); }
+    let maxY = wp('hips').y; run(1, { jump: false }); for (let i = 0; i < 30 && K.on; i++) { run(1); maxY = Math.max(maxY, wp('hips').y); } const left = !K.on, reach = !!sim.body.reach; for (let i = 0; i < 60; i++) { run(1); maxY = Math.max(maxY, wp('hips').y); }
+    // p3d-0.19.1 새 규칙(사용자 2026-12-09): 떼면 손발을 모두 놓고 뜬다 · 두 손은 위로 · 아무것도 잡지 않으면 떨어진다
+    ok('④ 떼면 손발을 놓고 뜸(두 손 위로)', left && reach && maxY > y0 + 0.1, `골반 최고 ${f2(maxY)}(시작 ${f2(y0)}) · 손 위로 ${reach} · ${tail(n0).slice(0, 200)}`);
+    settle(); run(120); ok('④ 잡지 않으면 떨어져 땅', !K.on && sim.body.onGround, mode());
+    // 방향: Space와 함께 누른 방향 키(누르는 동안의 마지막) — 뜨는 순간(떼고 다리를 다 편 뒤)의 빠르기를 벽 기준(오른쪽 r · 위)으로 본다
+    for (const [nm, cx, cy, chk] of [['A = 왼쪽', -1, 0, (x, y) => x < -1 && y > 0.5], ['D = 오른쪽', 1, 0, (x, y) => x > 1 && y > 0.5], ['W+A = 왼쪽 위', -1, 1, (x, y) => x < -0.8 && y > 1.5 && y > -x], ['S = 아래', 0, -1, (x, y) => Math.abs(x) < 0.1 && y <= 0], ['S+D = 오른쪽 아래', 1, -1, (x, y) => x > 1 && y < 0]]) {
+      const g2 = toWall(); if (!g2) { ok(`④ 방향 ${nm} — 붙기 실패`, false); continue; } const n2 = K.act.n.clone(), r2 = n2.clone().negate().cross(V(0, 1, 0)), m2 = seen.length;
+      run(1, { jump: true, cx, cy }); for (let i = 0; i < 40; i++) run(1, { jump: true }); run(1, { jump: false }); for (let i = 0; i < 30 && K.on; i++) run(1); const v = sim.body.vel.clone(), x = v.dot(r2), y = v.y;
+      ok(`④ 방향 ${nm}`, !K.on && chk(x, y), `옆 ${f2(x)} · 위 ${f2(y)}m/s · ${tail(m2).slice(0, 160)}`); settle(); run(120); }
     // 뜬 뒤 잡기: 낮은 잡을 곳(1.3~1.7m) 앞에 서서 눌러 붙고 → 파워 점프 → 위 0.2~0.5m(옆 0.35m 안)의 잡을 곳을 누름
     const saved = [world, sim]; if (E.JWALL !== 'alley') { const { makeGymData } = await imp('world.js'); world = makeGymData(JSON.parse(fs.readFileSync(E.JWALL || path.join(HERE, '../docs/벽_설계_p3d-0.17.1_GPT_수직수정.json'), 'utf8'))); sim = makeSim(rig, world, CLIPS, ACTS); console.log('   벽에서 뛰어 잡기: 벽 = ' + (E.JWALL || 'GPT 수직 수정벽')); }
     const lowS = spots(+(E.JLO || 1.45), +(E.JHI || 2.0)); let wdone = 0, wtry = 0, wwhy = [];
     for (const sp of lowS) { if (wdone >= 2 || wtry >= 10) break; const r = sp.n.clone().negate().cross(V(0, 1, 0)); const up = (standAt(sp), edgePts(0, 9)).filter(c => c.n.dot(sp.n) > 0.7 && c.p.y > sp.p.y + 0.2 && c.p.y < sp.p.y + 0.5 && Math.abs(c.p.clone().sub(sp.p).dot(r)) < 0.35 && Math.abs(c.p.clone().sub(sp.p).dot(sp.n)) < 0.2);
       if (!up.length) continue; if (!sim.body.onGround) continue; wtry++; if (E.WALKIN) { globalThis.OLDCCWENTER = 1; for (let i = 0; i < 240 && !K.on; i++) run(1, { mz: -1 }); globalThis.OLDCCWENTER = 0; } else run(1, { cmd: [{ type: 'hand', i: 0, p: sp.p.toArray(), hold: true }] }); run(24); settle(); if (!(K.act && K.act.kind === 'cc' && K.act.mode === 'idle')) { wwhy.push('붙지 못함 ' + tail(0).slice(-50)); continue; }
       const top = Math.max(...ccInfo(K).hw.filter(Boolean).map(a => a[1])), tg = up.filter(c => c.p.y > top + 0.12).sort((a, c) => a.p.y - c.p.y)[0]; if (!tg) { wwhy.push('위 홀드가 손보다 낮음'); continue; }
-      const n1 = seen.length; vMax = {}; for (let i = 0; i < Math.round(120 * +(E.JHOLD || 1.1)); i++) run(1, { jump: true }); run(1, { jump: false }); let caught = false, shMin = 9;
+      const n1 = seen.length; vMax = {}; for (let i = 0; i < Math.round(120 * +(E.JHOLD || 1.1)); i++) run(1, { jump: true }); run(1, { jump: false }); for (let i = 0; i < 30 && K.on; i++) run(1); let caught = false, shMin = 9;
       for (let i = 0; i < 100 && !caught; i++) { if (!K.act) shMin = Math.min(shMin, wp('upperArm.R').distanceTo(tg.p)); run(1, i === 6 ? { cmd: [{ type: 'hand', i: 1, p: tg.p.toArray(), hold: true }] } : {}); caught = !!(K.act && K.act.kind === 'cc' && !K.act.hop && i > 6); }
       settle(); wdone++; ok(`④ 벽에서 뛰고 클릭한 모서리 잡기 → 다시 동작 중심 등반 #${wdone}`, !!(K.act && K.act.kind === 'cc' && K.act.hw && K.act.hw[1]) && /공중|뛰어\)/.test(tail(n1)), `목표 손 위 ${f2(tg.p.y - top)}m · 오른 어깨–목표 최소 ${f2(shMin)} · ${info()} · ${tail(n1).slice(0, 700)}`);
       ok(`④ 뛰어 잡는 동안 손·골반 빠르기 < 6m/s #${wdone}`, Object.values(vMax).every(o => o.v < 6), vtxt()); }
     if (!wdone) ok('④ 벽에서 뛰어 잡기 — 맞는 자리 없음 · 시도 ' + wtry, false, wwhy.slice(0, 3).join(' / '));
-    // p3d-0.18.7: 쉬는 동안 닿지 않는 홀드를 누르면 예약 → 2초 안에 Space로 뛰면 그 손이 잡으러 감 · 누르지 않고 세게 뛰면 두 손을 놓고 날아감
-    if (!E.OLDCCHOP) { let rdone = 0, fdone = 0;
-      for (const sp of lowS) { if (rdone && fdone) break; const r = sp.n.clone().negate().cross(V(0, 1, 0)); const up = (standAt(sp), edgePts(0, 9)).filter(c => c.n.dot(sp.n) > 0.7 && c.p.y > sp.p.y + 0.25 && c.p.y < sp.p.y + 0.6 && Math.abs(c.p.clone().sub(sp.p).dot(r)) < 0.35 && Math.abs(c.p.clone().sub(sp.p).dot(sp.n)) < 0.2);
+    // p3d-0.19.1: 뛰려고 앉은 동안(Space 누름) 누른 손 = 예약 → 떼고 뜨면 공중에서 그 턱을 잡으러 감
+    { let rdone = 0;
+      for (const sp of lowS) { if (rdone) break; const r = sp.n.clone().negate().cross(V(0, 1, 0)); const up = (standAt(sp), edgePts(0, 9)).filter(c => c.n.dot(sp.n) > 0.7 && c.p.y > sp.p.y + 0.25 && c.p.y < sp.p.y + 0.6 && Math.abs(c.p.clone().sub(sp.p).dot(r)) < 0.35 && Math.abs(c.p.clone().sub(sp.p).dot(sp.n)) < 0.2);
         if (!up.length || !sim.body.onGround) continue; run(1, { cmd: [{ type: 'hand', i: 0, p: sp.p.toArray(), hold: true }] }); run(24); settle(); if (!(K.act && K.act.kind === 'cc' && K.act.mode === 'idle')) continue; run(60);
-        const top = Math.max(...ccInfo(K).hw.filter(Boolean).map(a => a[1]));
-        if (!rdone) { const tg = up.filter(c => c.p.y > top + 0.25).sort((a, c) => a.p.y - c.p.y)[0]; if (!tg) continue; const n1 = seen.length; run(1, { cmd: [{ type: 'hand', i: 1, p: tg.p.toArray(), hold: true }] }); run(12); const resv = !!K.act.resv;
-          if (!resv) { const c0 = ccInfo(K); if (c0 && c0.hw[1] && Math.abs(c0.hw[1][1] - tg.p.y) < 0.05) continue; }
-          for (let i = 0; i < Math.round(120 * +(E.JHOLD || 1.1)); i++) run(1, { jump: true }); run(1, { jump: false }); let caught = false; for (let i = 0; i < 100 && !caught; i++) { run(1); caught = !!(K.act && K.act.kind === 'cc' && !K.act.hop && i > 4); } settle(); rdone++;
-          const c = ccInfo(K); ok('④ 닿지 않는 홀드 예약 → Space로 뛰면 잡음', resv && !!(c && c.hw[1]) && /뛰어\)/.test(tail(n1)), `목표 손 위 ${f2(tg.p.y - top)}m · 예약 ${resv} · ${info()} · ${tail(n1).slice(0, 400)}`); continue; }
-        if (!fdone) { const n1 = seen.length; for (let i = 0; i < Math.round(120 * 1.1); i++) run(1, { jump: true }); run(1, { jump: false }); let maxY = -9; for (let i = 0; i < 90; i++) { run(1); maxY = Math.max(maxY, wp('hips').y); } settle(); run(120); fdone++;
-          const c = ccInfo(K), held = !!(c && c.hw[0] && c.hw[1]), flew = !K.on && /뛰어오르며 놓음/.test(tail(n1));
-          ok(`④ 누르지 않고 세게 뛰기(게이지 100%) → ${held ? '어깨가 손 위로 못 가 두 손을 쥔 채 벽에 남음' : flew ? '두 손을 놓고 날아감 → 땅' : '?'}`, held || flew, `${mode()} · 골반 최고 ${f2(maxY)} · ${tail(n1).slice(0, 300)}`); } }
-      if (!rdone) ok('④ 예약 — 맞는 자리 없음', false, ''); if (!fdone) ok('④ 세게 뛰기 — 맞는 자리 없음', false, ''); }
+        const top = Math.max(...ccInfo(K).hw.filter(Boolean).map(a => a[1])), tg = up.filter(c => c.p.y > top + 0.25).sort((a, c) => a.p.y - c.p.y)[0]; if (!tg) continue; const n1 = seen.length;
+        for (let i = 0; i < 40; i++) run(1, { jump: true }); run(1, { jump: true, cmd: [{ type: 'hand', i: 1, p: tg.p.toArray(), hold: true }] }); const resv = !!(K.act && K.act.resv);
+        for (let i = 0; i < 80; i++) run(1, { jump: true }); run(1, { jump: false }); for (let i = 0; i < 30 && K.on; i++) run(1); let caught = false; for (let i = 0; i < 100 && !caught; i++) { run(1); caught = !!(K.act && K.act.kind === 'cc' && i > 4); } settle(); rdone++;
+        const c = ccInfo(K); ok('④ 앉은 동안 누른 홀드(예약) → 떼고 뜨면 공중에서 잡음', resv && !!(c && c.hw[1]) && /공중/.test(tail(n1)), `목표 손 위 ${f2(tg.p.y - top)}m · 예약 ${resv} · ${info()} · ${tail(n1).slice(0, 400)}`); }
+      if (!rdone) ok('④ 예약 — 맞는 자리 없음', false, ''); }
     [world, sim] = saved; K = sim.climb; }
 }
 if (on('jump')) { const SP = spots(2.0, 2.35); let done = 0, tried = 0, why = [];

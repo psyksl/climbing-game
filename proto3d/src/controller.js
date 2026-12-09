@@ -20,7 +20,11 @@ export const PHY = {
   // p3d-0.17.17 파워 점프(옵션 powerJump — 사용자 결정 2026-12-02: "Space를 뗀 시점에 동작 · 짧게 눌렀다 떼면 짧게 · 일정 시간 넘게 누르면 게이지 → 떼면 그만큼 · 누르면 앉고 떼면 점프 · 누른 시간으로 무릎을 더 굽히지 않는다"). 모두 실험값:
   //   PJ_SIT_T = 앉는 데 걸리는 시간(누른 시간이 깊이를 정하지 않는다 — 앉는 동작이 끝나면 그대로다) · PJ_SPLIT = 이보다 길게 누르면 게이지 · PJ_PERIOD = 게이지가 0 → 1 → 0으로 한 번 오가는 시간(고른 빠르기 — GPT 0.17.15 검토의 1.6초)
   //   PJ_PUSH0·1 = 떼고 나서 다리를 펴는 시간의 범위(앉은 깊이 × 2 / 뛰는 속도 — 고르게 빨라지며 펼 때 뜨는 순간의 빠르기가 뛰는 속도가 되는 시간) · PJ_MOVE = 게이지가 뜬 뒤의 걷는 빠르기(앉은 채)
-  PJ_SIT_T: 0.25, PJ_SPLIT: 0.30, PJ_PERIOD: 1.6, PJ_PUSH0: 0.10, PJ_PUSH1: 0.28, PJ_MOVE: 0.8,
+  PJ_SIT_T: 0.25, PJ_SPLIT: 0.10, PJ_PERIOD: 1.6, PJ_PUSH0: 0.10, PJ_PUSH1: 0.28, PJ_MOVE: 0.8,
+  // p3d-0.19.1 점프 규칙(사용자 2026-12-09): 게이지는 0.1초부터(PJ_SPLIT 0.30 → 0.10) · 걷거나 달리며 뛰면 게이지 없이 누르는 순간 늘 최대 — 높이보다 멀리(MJ_*) · 제자리는 높이.
+  //   MJ_V = 이 수평 빠르기(m/s)를 넘으면 움직이며 뛰기 · MJ_VY = 그때 뛰는 위 빠르기 · MJ_ADD = 앞으로 더하는 빠르기 · MJ_MIN = 앞으로의 가장 낮은 빠르기 · MJ_PUSH = 미는 시간(짧게)
+  //   REACH_D = 제자리 점프 때 앞에 이 거리 안의 벽(머리보다 높은 면)이 있으면 두 손을 위로 뻗고 뛴다(body.reach — 그림이 읽는다)
+  MJ_V: 0.7, MJ_VY: 2.9, MJ_ADD: 0.6, MJ_MIN: 2.4, MJ_PUSH: 0.10, REACH_D: 0.9,
 };
 export const LOCO_OLD = { WALK: 1.4, ACC: 4, DEC: 6, TURN: 6 }; // p3d-0.17.36까지(옛 값 — 반 바퀴 약 0.5초)
 const loco = () => { const P = PHY; if (globalThis.OLDWALK) return LOCO_OLD; const w = +globalThis.WALKV, G = globalThis, o = v => +v > 0 ? +v : 0;
@@ -28,6 +32,12 @@ const loco = () => { const P = PHY; if (globalThis.OLDWALK) return LOCO_OLD; con
   return { ...P, WALK: w > 0 ? w : P.WALK, ACC: o(G.LACC) || P.ACC, DEC: o(G.LDEC) || P.DEC, TURN: o(G.LTURN) || P.TURN }; };
 // 파워 점프의 게이지(지상·벽이 같은 식): 누른 시간 t초 → 0~1. PJ_SPLIT 전에는 null(게이지 없음 = 짧은 점프)
 export const pjGauge = t => { if (t < PHY.PJ_SPLIT) return null; const u = ((t - PHY.PJ_SPLIT) / (PHY.PJ_PERIOD / 2)) % 2; return u < 1 ? u : 2 - u; };
+
+// 제자리 점프의 앞에 벽이 있나: 몸이 보는 쪽으로 d 안에 머리보다 높이 올라간 면(바닥 아닌 상자)이 있으면 참
+function wallAhead(b, world, d) { const fx = Math.sin(b.yaw), fz = Math.cos(b.yaw), p = b.pos;
+  for (const x of world.boxes || []) { if (x.kind === 'floor' || x.max.y < p.y + 1.5 || x.min.y > p.y + 2.6) continue;
+    for (let s = 0.1; s <= d + 1e-6; s += 0.1) { const qx = p.x + fx * s, qz = p.z + fz * s; if (qx > x.min.x && qx < x.max.x && qz > x.min.z && qz < x.max.z) return true; } }
+  return false; }
 
 export function makeBody(pos = new THREE.Vector3(0, 0, 4), yaw = 0) { // 처음에는 벽을 등지고 넓은 쪽을 본다
   return { pos: pos.clone(), vel: new THREE.Vector3(), yaw, onGround: true, ground: 0, charge: 0, charging: false, airT: 0, landImpact: 0, events: [], t: 0, stepT: 0 };
@@ -62,14 +72,21 @@ export function stepBody(b, input, world) {
   //   PJ_SPLIT 전에 떼면 짧은 점프(JUMP_V0), 넘겨 누르면 게이지(b.pj.g)가 오가고 떼는 때의 값만큼(JUMP_V0 ~ JUMP_V1). 떼면 발을 디딘 채 다리를 펴고(b.push) 그 끝에 뜬다. 공중에서 누르고 있는 것은 높이를 바꾸지 않는다.
   //   걸어서 떨어지면 취소한다. 끔(옛 규칙) = 누르면 0.08초 뒤에 뜨고 누르는 시간이 높이
   if (input.pj) {
-    if (pressed && b.onGround && !b.push && !b.pj) b.pj = { t: 0, g: null };
+    // 움직이며 뛰기: 누르는 순간 밀기 시작(게이지 없음 · 늘 최대 · 멀리). 제자리는 전처럼 누르는 동안 앉고 떼면 뜀
+    const moving = hv.length() > P.MJ_V || want.lengthSq() > 0.25;
+    if (pressed && b.onGround && !b.push && !b.pj && moving) { b.push = { t: 0, k: 1, dur: P.MJ_PUSH, v: P.MJ_VY, pj: true, tap: false, move: true }; b.events.push({ type: 'push', k: 1, t: b.t, pj: true, tap: false }); }
+    else if (pressed && b.onGround && !b.push && !b.pj) b.pj = { t: 0, g: null };
     if (b.pj && !b.onGround) b.pj = null;
     if (b.pj && !b.push) {
       if (input.jump) { b.pj.t += dt; b.pj.g = pjGauge(b.pj.t); const u = Math.min(1, b.pj.t / P.PJ_SIT_T); b.charging = true; b.charge = P.CHARGE_MAX * u * u * (3 - 2 * u); }
       else { const tap = b.pj.g === null, k = b.pj.g ?? 0, v = P.JUMP_V0 + (P.JUMP_V1 - P.JUMP_V0) * k, kd = b.charge / P.CHARGE_MAX, dep = (P.JUMP_V0 + (P.JUMP_V1 - P.JUMP_V0) * kd) * (P.PUSH_T0 + (P.PUSH_T1 - P.PUSH_T0) * kd) / 2; b.pj = null; // dep = 앉은 깊이(동작 쪽 clipmotion.js의 pushD와 같은 식)
-        b.push = { t: 0, k, dur: THREE.MathUtils.clamp(2 * dep / v, P.PJ_PUSH0, P.PJ_PUSH1), v, pj: true, tap }; b.events.push({ type: 'push', k, t: b.t, pj: true, tap: b.push.tap }); }
+        b.reach = wallAhead(b, world, P.REACH_D); b.push = { t: 0, k, dur: THREE.MathUtils.clamp(2 * dep / v, P.PJ_PUSH0, P.PJ_PUSH1), v, pj: true, tap }; b.events.push({ type: 'push', k, t: b.t, pj: true, tap: b.push.tap }); }
     }
-    if (b.push && b.onGround && !b.pj) { if ((b.push.t += dt) >= b.push.dur) { const k = b.push.k, v = b.push.v ?? P.JUMP_V1; b.push = null; b.vel.y = v; if (want.lengthSq() > 0.01) { const d = want.clone().normalize(), along = b.vel.x * d.x + b.vel.z * d.y, need = P.JUMP_H0 + P.JUMP_H1 * k; if (along < need) { b.vel.x += d.x * (need - along); b.vel.z += d.y * (need - along); } } b.onGround = false; b.airT = 0; b.events.push({ type: 'takeoff', k, vy: b.vel.y, t: b.t }); } }
+    if (b.push && b.onGround && !b.pj) { if ((b.push.t += dt) >= b.push.dur) { const k = b.push.k, v = b.push.v ?? P.JUMP_V1, mv = !!b.push.move; b.push = null; b.vel.y = v;
+        const hz = new THREE.Vector2(b.vel.x, b.vel.z), d = want.lengthSq() > 0.01 ? want.clone().normalize() : hz.lengthSq() > 1e-4 ? hz.clone().normalize() : null;
+        if (d && mv) { const along = b.vel.x * d.x + b.vel.z * d.y, to = Math.max(P.MJ_MIN, along + P.MJ_ADD); b.vel.x += d.x * (to - along); b.vel.z += d.y * (to - along); }
+        else if (d && want.lengthSq() > 0.01) { const along = b.vel.x * d.x + b.vel.z * d.y, need = P.JUMP_H0 + P.JUMP_H1 * k; if (along < need) { b.vel.x += d.x * (need - along); b.vel.z += d.y * (need - along); } }
+        if (mv) b.reach = false; b.onGround = false; b.airT = 0; b.events.push({ type: 'takeoff', k, vy: b.vel.y, t: b.t, move: mv, reach: b.reach }); } }
     else if (b.push && !b.onGround) b.push = null;
     if (!b.pj) { b.charging = false; if (!b.push) b.charge = 0; }
   }
@@ -95,6 +112,7 @@ export function stepBody(b, input, world) {
   } else if (b.vel.y <= 0 && g.y > -Infinity && b.pos.y <= g.y) { // 당긴 발이 윗면 위에 있으면 그 면에 내려선다(발을 당겨 단 위로 뛰어오르기)
     const impact = -b.vel.y; b.pos.y = g.y; b.vel.y = 0; b.onGround = true; b.ground = g.y; b.landImpact = THREE.MathUtils.clamp(impact / 4.5, 0.15, 1);
     b.events.push({ type: 'land', impact, t: b.t, airT: b.airT });
+    b.reach = false;
   }
   b.landImpact = Math.max(0, b.landImpact - dt * 2.2);
   return b;

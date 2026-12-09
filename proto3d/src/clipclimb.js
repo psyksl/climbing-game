@@ -165,6 +165,7 @@ export function ccStep(S, inp, dt, api) { const K = S.climb, b = S.body, A = K.a
   if (A.resume) { A.resume = false; for (const e of [0, 1]) { const H = K.hands[e], g = A.g[e]; if (g) { H.st = 'hold'; H.edge = g.edge; H.grip.copy(g.p); H.n.copy(g.n); } } toIdle(S, api, A, 0.2); return; }
   const lazy = A.mode === 'fence' ? A.plan.lazy : null;
   A.t += CC.RATE * (lazy ? LV.RATE : A.mode === 'fence' ? FN.RATE : 1) * dt; A.w = clamp((A.t - (A.t0 || 0)) / A.tb, 0, 1);
+  swingTick(A, dt);
   if (A.pick) { if (pickTick(S, inp, dt, api, A)) return; }
   else if (A.mode === 'idle') { // 쉬는 동안 방향 입력을 본다
     const C = wanted(A, inp); if (C && !inp.auto) { let pick = null, why = '';
@@ -609,6 +610,8 @@ function pickTick(S, inp, dt, api, A) { const K = S.climb; if (A.mode === 'fence
   if (A.mode !== 'idle') return false;
   // 같은 걸음에 들어온 놓기(Q·E 함께)는 차례로 모두 — 앞 것이 한 손만 놓으면 쉬는 자세로, 뒤 것이 남은 손을 놓으면 뛰기 기다림·땅
   if (A.relQ) { const qs = A.relQ; A.relQ = null; for (const q of qs) { if (releaseLimb(S, api, A, q)) return true; if (A.rjWait) return true; } }
+  // p3d-0.19.1 뛰려고 앉은 동안: 누른 손은 뛴 뒤 공중에서 그 턱을 잡으러 간다(예약) · 방향 키는 뛸 방향이라 몸을 옮기지 않는다
+  if (A.pj || A.wjPush) { const c = A.cmd; if (c && c.k < 2 && !c.impactCarry) { A.cmd = null; A.resv = { i: c.k, p: c.p.clone(), t: K.tick }; api.note(S, 'cc', null, 0, `${LIMB[c.k]} 예약: 뛰면 잡으러 감`); } return false; }
   floorRestTick(S, A, inp, dt); hangTick(S, A, inp, dt);
   if (A.cmd?.impactCarry && !inp.auto) {
     const c = A.cmd, result = joinAirCatch(S, api, A, { type: 'hand', i: c.k, p: c.p, t: c.t }, true);
@@ -838,13 +841,14 @@ function startAirCatch(S, api, grips) { const K = S.climb, b = S.body, B = S.rig
   const wr = ['L', 'R'].map(s => worldPos(B[`hand.${s}`])), toe = ['L', 'R'].map(s => worldPos(B[`toe.${s}`])), hw = [null, null], g = [null, null];
   for (const grip of grips) { hw[grip.i] = grip.to; g[grip.i] = grip.g; }
   const fb = toe.map(p => { const q = footAt(S, p, n, floorY); return q && !grips.some(grip => q.box === grip.g.edge.box) && q.p.distanceTo(p) < K5.FOOT_CATCH ? q.p : null; });
+  const vLat = b.vel.dot(rightOf(n)); b.reach = false;
   K.on = true; K.exited = false; K.mt = null; K.pj = null; K.push = null; K.blend = null; b.onGround = false; b.vel.set(0, 0, 0); b.push = null; b.charging = false; b.charge = 0; for (const F of K.feet) { F.st = 'free'; F.load = 0; }
   const R = idleRef(S), center = V(), reference = V();
   for (const grip of grips) { center.add(grip.to); reference.add(rotY(R.F.wrist[grip.i], yaw)); }
   const Ob = planeOf(center.sub(reference).divideScalar(grips.length), n);
   const A = K.act = { kind: 'cc', pick: true, yaw, n, hw, g, fb, hf: [null, null], ff: [null, null], lead: 0, out: 0, floorY, ht: [null, null], ft: [null, null], O: V(), w: 0, hw1: null, Ob };
   for (const e of [0, 1]) { if (!hw[e]) A.hf[e] = wr[e].clone(); if (!fb[e]) A.ff[e] = toe[e].clone(); }
-  pickIdle(S, api, A, CC.TB_IN); A.cat = { k: grips[0].i, hands: grips.map(grip => grip.i), started: K.tick }; A.jHeld = true;
+  pickIdle(S, api, A, CC.TB_IN); A.cat = { k: grips[0].i, hands: grips.map(grip => grip.i), started: K.tick }; A.jHeld = true; swingStart(A, vLat);
   api.note(S, 'cc', null, 0, `${grips.map(grip => LIMB[grip.i]).join('·')}으로 잡음(공중)`, { feet: fb.filter(Boolean).length }); return true; }
 // 손발의 시작 자리(놓은 손발은 늘어진 자리)
 const limbFrom = (A, k) => (k < 2 ? A.hw[k] || (A.hf && A.hf[k]) : A.fb[k - 2] || (A.ff && A.ff[k - 2])) || null;
@@ -853,7 +857,8 @@ const stepTo = (p, tg, d) => { const v = tg.clone().sub(p), l = v.length(); if (
 function freeLimbs(S, A, P, f, dt, skip = -1) { const r = rightOf(A.n);
   for (const e of [0, 1]) { if (A.hw[e] || skip === e || !A.hf || !A.hf[e]) continue; if (A.carryReach?.i === e && A.cmd?.impactCarry) { A.ht[e] = stepTo(A.hf[e], A.carryReach.to, K5.HOP_HAND_V * dt).clone(); continue; } if (A.hop && A.hop.c && A.hop.c.i === e) { A.ht[e] = stepTo(A.hf[e], A.hop.c.to, K5.HOP_HAND_V * dt).clone(); continue; } const tg = rotY(lerpF(P, 'sh', f, e), A.yaw).add(A.O).add(V(0, -K5.FREE_DOWN, 0)).addScaledVector(A.n, K5.FREE_OUT).addScaledVector(r, (e ? 1 : -1) * 0.08);
     A.ht[e] = stepTo(A.hf[e], tg, K5.FREE_V * dt).clone(); }
-  for (const e of [0, 1]) { if (A.fb[e] || skip === 2 + e || !A.ff || !A.ff[e]) continue; const tg = rotY(lerpF(P, 'hips', f), A.yaw).add(A.O).add(V(0, -K5.FREE_LEG, 0)).addScaledVector(A.n, 0.12).addScaledVector(r, (e ? 1 : -1) * DIM.hipW);
+  const swR = swingRot(A);
+  for (const e of [0, 1]) { if (A.fb[e] || skip === 2 + e || !A.ff || !A.ff[e]) continue; const tg = rotY(lerpF(P, 'hips', f), A.yaw).add(A.O).add(V(0, -K5.FREE_LEG, 0)).addScaledVector(A.n, 0.12).addScaledVector(r, (e ? 1 : -1) * DIM.hipW); if (swR) tg.copy(swingAt(swR, tg));
     if (!globalThis.OLDPOSEPIPELINE) {
       const hipY = rotY(lerpF(P, 'hips', f), A.yaw).add(A.O).y;
       const floor = groundWalk(S.worldAll || S.world, tg.x, tg.z, hipY, 0, .025);
@@ -921,26 +926,61 @@ function hopTick(S, inp, dt, api, A) { const K = S.climb, b = S.body, H = A.hop,
 // ③ 뛰기(쉬는 동안 · 두 손 놓고 기다리는 동안). 떠나면 true
 function jumpTick(S, inp, dt, api, A) { const K = S.climb, C = api.C, pjm = pjOn(S), press = !!inp.jump && !A.jHeld, rel = !inp.jump && !!A.jHeld; A.jHeld = !!inp.jump;
   const sx = (inp.cx || 0) * (inp.cxSign || 1), back = (inp.cy || 0) < 0, r = rightOf(A.n), nF = A.fb.filter(Boolean).length + floorContacts(S, A).length, noHand = !A.hw[0] && !A.hw[1];
+  if (A.wjPush) { const W = A.wjPush; W.t += dt; const u = Math.min(1, W.t / W.dur), s1 = W.s0 * (1 - u) * (1 - u); if (A.rjWait) S.body.pos.y += (W.ps ?? W.s0) - s1; W.ps = s1; A.sit = s1; if (W.x0) A.sitX = W.x0 * (1 - u); if (u >= 1) { A.wjPush = null; A.rjWait = null; return wallJump(S, api, A, W.v, W.why); } return false; }
   if (A.rjWait) { const old = (K.tick - A.rjWait.t) / 120 > C.RJ_WIN; if ((pjm ? rel || (A.pj && !inp.jump) : press) && nF) {
       const kq = pjm && A.pj ? A.pj.g ?? 0 : null, v = back ? A.n.clone().multiplyScalar(C.RJ_BACK[0]).add(V(0, C.RJ_BACK[1], 0)) : V(0, C.RJ_V, 0).addScaledVector(A.n, C.RJ_OUT).addScaledVector(r, sx * C.RJ_SIDE);
-      if (kq !== null) v.multiplyScalar(C.PJ_RJ0 + (1 - C.PJ_RJ0) * kq); v.multiplyScalar(nF >= 2 ? 1 : C.RJ_ONE); A.pj = null; return leaveWall(S, api, A, v, `두 손 놓고 발로 뛰기(발 ${nF}개)`); }
+      if (kq !== null) v.multiplyScalar(C.PJ_RJ0 + (1 - C.PJ_RJ0) * kq); v.multiplyScalar(nF >= 2 ? 1 : C.RJ_ONE); A.pj = null; K.pj = null; return wjStart(S, api, A, v, `두 손 놓고 발로 뛰기(발 ${nF}개)`); }
     if (old && !(pjm && A.pj && inp.jump && (K.tick - A.rjWait.t) / 120 <= C.RJ_WIN + 0.15)) { A.rjWait = null; return leaveWall(S, api, A, null); }
     if (pjm && press && !A.pj) A.pj = { t: 0, g: null }; if (A.pj && inp.jump) { A.pj.t += dt; A.pj.g = pjGauge(A.pj.t); } return false; }
   if (noHand) return false;
-  if (A.mode !== 'idle') { if (!inp.jump) A.pj = null; return false; }
-  const launch = (k, tap) => { const vT0 = pjm ? C.PJ_V0 + (C.PJ_V1 - C.PJ_V0) * k : K5.JUMP_V, vT = nF ? vT0 : Math.min(vT0, K5.NOFOOT_V), cy = Math.max(0, inp.cy || 0);
-    const dir = back ? A.n.clone().multiplyScalar(0.85).add(V(0, 0.45, 0)) : V(0, 1 + 0.3 * cy, 0).addScaledVector(r, sx * 0.75).addScaledVector(A.n, 0.12);
-    const v = dir.normalize().multiplyScalar(vT); A.pj = null; return (back || globalThis.OLDCCHOP ? leaveWall : hopStart)(S, api, A, v, `${back ? '벽을 차고 뒤로' : sx ? (sx > 0 ? '오른쪽 위로 뛰기' : '왼쪽 위로 뛰기') : '위로 뛰기'}(${pjm ? (tap ? '짧게' : '게이지 ' + Math.round(k * 100) + '%') : '파워 점프 끔'} · 앉은 깊이 ${Math.round((A.sit || 0) * 100)}cm${nF ? '' : ' · 발 없음'})`); };
-  if (!pjm) return press ? launch(0, true) : false;
-  if (press && !A.pj) { A.pj = { t: 0, g: null }; api.note(S, 'cc', null, 0, '뛰려고 앉기 시작'); }
-  if (A.pj && inp.jump) { A.pj.t += dt; A.pj.g = pjGauge(A.pj.t); return false; }
-  if (A.pj && !inp.jump) { const P = A.pj; return launch(P.g ?? 0, P.g === null); }
+  if (A.mode !== 'idle') { if (!inp.jump) { A.pj = null; K.pj = null; } return false; }
+  const dNow = { x: Math.sign(sx), y: Math.sign(inp.cy || 0) };
+  if (!pjm) { if (!press) return false; return wjStart(S, api, A, wjVel(A, dNow, 0.5, nF), `${wjWord(dNow)} 뛰기(파워 점프 끔${nF ? '' : ' · 발 없음'})`); }
+  if (press && !A.pj) { A.pj = { t: 0, g: null, d: dNow, dirW: wjWord(dNow) }; api.note(S, 'cc', null, 0, `뛰려고 앉기 시작(${A.pj.dirW})`); }
+  if (A.pj && inp.jump) { const P = A.pj; P.t += dt; P.g = pjGauge(P.t); if (dNow.x || dNow.y) { P.d = dNow; P.dirW = wjWord(dNow); } K.pj = P; return false; }
+  if (A.pj && !inp.jump) { const P = A.pj, k = P.g ?? 0; A.pj = null; K.pj = null;
+    return wjStart(S, api, A, wjVel(A, P.d, k, nF), `${P.dirW} 뛰기(${P.g === null ? '짧게' : '게이지 ' + Math.round(k * 100) + '%'} · 앉은 깊이 ${Math.round((A.sit || 0) * 100)}cm${nF ? '' : ' · 발 없음'})`); }
   return false; }
+// p3d-0.19.1 매달려 뛰기(사용자 규칙 2026-12-09 — 옛 "손을 쥔 채 몸이 오름"·"벽을 차고 뒤로"를 바꿈):
+//   Space를 누르면 그때(누르는 동안 바꾸면 마지막) 방향 키가 방향 — 없음·W = 위 · A·D = 옆 · W+A·W+D = 위 대각 · S = 아래 · S+A·S+D = 아래 대각.
+//   누르는 동안 앉고 반대쪽으로 조금 몸을 뺀다(준비 자세) · 0.1초부터 게이지(controller.js pjGauge) · 떼면 손발을 모두 놓고 그 방향으로 뛴다 — 두 손은 하늘로(body.reach · 그림 clipmotion.js).
+//   공중에서 누른 턱이 팔에 닿으면 잡는다(airClicksTick — 0.8초 기다림) · 못 잡으면 떨어지고, 떨어지는 동안 누른 턱도 잡는다. 잡으면 놓치지 않는다.
+//   값은 실험값: V0·V1 = 게이지 0·1의 빠르기(m/s, 발을 디뎠을 때) · NOFOOT = 발 없이 매달려 뛰면 그 몫 · SIDE·DIAG·DDIAG = 옆·위 대각·아래 대각의 (옆, 위) 몫 · DOWN = 아래로 놓을 때의 (아래 빠르기 범위, 벽에서 미는 빠르기) · SWAY = 준비 자세의 반대쪽 빼기(m) · PUSH = 떼고 다리를 펴는 시간 범위(초)
+export const WJ = { V0: 2.2, V1: 3.8, NOFOOT: 0.85, SIDE: [0.8, 0.6], DIAG: [0.6, 0.8], DDIAG: [0.85, -0.45], DOWN: [0.4, 1.4, 0.3], SWAY: 0.06, PUSH: [0.08, 0.18] };
+const wjWord = d => ({ '0,0': '위로', '0,1': '위로', '-1,0': '왼쪽으로', '1,0': '오른쪽으로', '-1,1': '왼쪽 위로', '1,1': '오른쪽 위로', '0,-1': '아래로', '-1,-1': '왼쪽 아래로', '1,-1': '오른쪽 아래로' })[`${d.x},${d.y}`];
+function wjVel(A, d, k, nF) { const r = rightOf(A.n);
+  if (d.y < 0 && !d.x) return A.n.clone().multiplyScalar(WJ.DOWN[2]).add(V(0, -(WJ.DOWN[0] + (WJ.DOWN[1] - WJ.DOWN[0]) * k), 0));
+  const vT = (WJ.V0 + (WJ.V1 - WJ.V0) * k) * (nF ? 1 : WJ.NOFOOT), [a, b] = !d.x ? [0, 1] : d.y > 0 ? WJ.DIAG : d.y < 0 ? WJ.DDIAG : WJ.SIDE;
+  return r.multiplyScalar(d.x * a * vT).add(V(0, b * vT, 0)); }
+// p3d-0.19.1 잡은 뒤의 흔들림(사용자 규칙 15 — 옆·대각으로 뛰어 잡으면 잡은 팔 아래로 몸과 다리가 뛰던 쪽으로 흔들린다 · 멀리 뛸수록 크게 · 위로 뛰면 그냥 매달림):
+//   발 없이 공중에서 잡을 때의 벽을 따라가는 옆 빠르기로 시작하는 진자(잡은 손의 가운데가 축 · 길이 SW.L). 걸음(swingTick)이 각을 정하고 그리기·놓은 다리의 목표가 그 각만큼 돈다(swingAt)
+//   값은 실험값: L = 축에서 몸 무게중심까지(m) · DAMP = 줄어드는 빠르기(1/s) · MAX = 가장 큰 각(rad) · MIN_V = 이보다 느리면 흔들지 않음(m/s)
+const SW = { L: 0.95, DAMP: 1.6, MAX: 0.55, MIN_V: 0.4 };
+function swingStart(A, vLat) { if (A.fb.some(Boolean) || Math.abs(vLat) < SW.MIN_V) return; const w0 = Math.sqrt(9.81 / SW.L); A.swing = { th: 0, om: clamp(vLat / SW.L, -SW.MAX * w0, SW.MAX * w0) }; }
+function swingTick(A, dt) { const W = A.swing; if (!W) return; if (A.fb.some(Boolean) || !A.hw.some(Boolean)) { A.swing = null; return; }
+  W.om += (-(9.81 / SW.L) * Math.sin(W.th) - SW.DAMP * W.om) * dt; W.th = clamp(W.th + W.om * dt, -SW.MAX, SW.MAX); if (Math.abs(W.th) < 0.003 && Math.abs(W.om) < 0.02) A.swing = null; }
+// 흔들림의 돌림(잡은 손의 가운데를 축으로 벽 바깥 방향 둘레 — 각이 +면 몸이 오른쪽으로): null이면 흔들림 없음
+function swingRot(A) { const W = A.swing; if (!W || Math.abs(W.th) < 1e-4) return null; const hk = [0, 1].filter(k => A.hw[k]); if (!hk.length) return null;
+  const piv = V(); for (const k of hk) piv.add(A.hw[k]); piv.divideScalar(hk.length); let q = Q().setFromAxisAngle(A.n, W.th); if (V(0, -1, 0).applyQuaternion(q).dot(rightOf(A.n)) * W.th < 0) q = Q().setFromAxisAngle(A.n, -W.th); return { piv, q }; }
+const swingAt = (R, p) => p.clone().sub(R.piv).applyQuaternion(R.q).add(R.piv);
+function swingPose(rig, A) { const R = swingRot(A); if (!R) return; const B = rig.bones, hp = swingAt(R, worldPos(B.hips));
+  B.hips.position.set(hp.x - rig.root.position.x, hp.y - rig.root.position.y, hp.z - rig.root.position.z); setWorldQuat(B.hips, R.q.clone().multiply(B.hips.getWorldQuaternion(Q()))); rig.root.updateMatrixWorld(true); }
+// 떼면 먼저 앉았던 다리(와 당긴 팔)를 편다 — 손은 잡은 채 · 펴는 시간 = 앉은 깊이 × 2 / 뛰는 빠르기(WJ.PUSH 안) · 다 펴면 그 자리에서 뛰는 빠르기로 떠난다(앉은 깊이를 잃지 않는다)
+function wjStart(S, api, A, v, why) { const s0 = A.sit || 0, x0 = A.sitX || 0, vy = Math.max(0.5, Math.abs(v.y)); if (s0 < 0.02 && Math.abs(x0) < 0.01) return wallJump(S, api, A, v, why);
+  A.wjPush = { v, why, t: 0, s0, x0, dur: clamp(2 * s0 / vy, WJ.PUSH[0], WJ.PUSH[1]) }; return false; }
+// 뛰어 벽을 떠난다. 준비하는 동안 누른 손(예약)은 공중의 누름으로 넘긴다
+function wallJump(S, api, A, v, why) { const K = S.climb, b = S.body, resv = A.resv && K.tick - A.resv.t <= K5.RESV_T * 120 ? A.resv : null; A.resv = null; A.sit = 0; A.sitX = 0;
+  leaveWall(S, api, A, v, why); b.reach = true; b.noTuck = true;
+  if (resv) { K.ccAirClicks ||= [null, null]; K.ccAirClicks[resv.i] = { type: 'hand', i: resv.i, p: resv.p.clone(), t: K.tick }; }
+  return true; }
 // 앉기(파워 점프로 누르는 동안): 몸을 내린다 — 잡은 손이 팔 길이의 PJ_ARM배 · 고관절이 디딘 발보다 FOOT_HIP 위까지만. 떼거나 그만두면 되돌린다
-function sitTick(S, api, A, dt) { const C = api.C, want = A.pj ? C.PJ_SIT : 0; A.sit = A.sit || 0; if (!A.pj && !A.sit) return;
+function sitTick(S, api, A, dt) { const C = api.C, want = A.pj ? C.PJ_SIT : 0; A.sit = A.sit || 0; if (!A.pj && !A.sit && !A.sitX) return;
   let room = 0; if (A.pj && A.fit) { const ar = DIM.upperArm + DIM.foreArm, ok = s => { const f = bodyFit(S, A, A.Ob.clone().addScaledVector(UP, -s), A.hw, A.fb); return !f.why && [0, 1].every(k => !A.hw[k] || f.ex[k] <= Math.max(ar * (C.PJ_ARM - 1), A.fit.ex[k])) && f.lim > -2e-3; };
     for (let s = 0.02; s <= want + 1e-6; s += 0.02) { if (!ok(s)) break; room = s; } }
-  const tg = A.pj ? room : 0, dv = C.PJ_SIT_V * dt; A.sit += clamp(tg - A.sit, -dv, dv); if (Math.abs(A.sit) < 1e-5) A.sit = 0; }
+  const tg = A.pj ? room : 0, dv = C.PJ_SIT_V * dt; A.sit += clamp(tg - A.sit, -dv, dv); if (Math.abs(A.sit) < 1e-5) A.sit = 0;
+  // p3d-0.19.1 준비 자세: 옆으로 뛰려면 반대쪽으로 조금 뺀다(앉은 자리에서 손이 닿는 데까지만)
+  let sx = 0; if (A.pj && A.pj.d && A.pj.d.x && A.fit) { const r = rightOf(A.n), want = -A.pj.d.x * WJ.SWAY, ar = DIM.upperArm + DIM.foreArm; for (const f of [1, 0.5]) { const t = bodyFit(S, A, A.Ob.clone().addScaledVector(UP, -A.sit).addScaledVector(r, want * f), A.hw, A.fb); if (!t.why && [0, 1].every(k => !A.hw[k] || t.ex[k] <= Math.max(ar * (C.PJ_ARM - 1), A.fit.ex[k]))) { sx = want * f; break; } } }
+  A.sitX = (A.sitX || 0) + clamp(sx - (A.sitX || 0), -0.3 * dt, 0.3 * dt); if (Math.abs(A.sitX) < 1e-5) A.sitX = 0; }
 // ④ 몸 쓰기 키(X·C·1·2): 누르는 동안 BU_RATE로 따라가고, 잡은 손이 닿는 데까지만(어깨가 옮겨 가는 양을 어림해 줄인다). 지금 동작의 원점 옮김(엉덩이)은 걸음이, 척추 돌림은 그리기가 쓴다
 function buTick(S, inp, A, dt) { if (globalThis.OLDCCBU) { A.bu = null; return; } const u = inp.bu || { hip: 0, lean: 0, tw: 0 }, B = A.bu = A.bu || { h: 0, l: 0, t: 0, s: 1 }, k = Math.min(1, K5.BU_RATE * dt);
   B.h += (u.hip - B.h) * k; B.l += (u.lean - B.l) * k; B.t += (u.tw - B.t) * k; for (const x of ['h', 'l', 't']) if (Math.abs(B[x]) < 1e-3) B[x] = 0;
@@ -950,7 +990,7 @@ function buTick(S, inp, A, dt) { if (globalThis.OLDCCBU) { A.bu = null; return; 
     Jt.addScaledVector(A.n, (1 - K5.BU_BACK) * K5.BU_HIP * B.h * s + 0.45 * Math.sin(K5.BU_LEAN * B.l * s)); return Jt.distanceTo(A.hw[e]) <= Math.max(ar, d0 + 1e-4); });
   let s = 1; while (s > 0 && !fits(s)) s = Math.max(0, s - 0.125); B.s += clamp(s - B.s, -2 * dt, 2 * dt); }
 // 걸음이 쓰는 몸의 옮김(앉기 · 엉덩이 빼기)
-const bodyOff = A => { const o = V(); if (A.sit) o.y -= A.sit; if (A.hop) o.add(A.hop.off); if (A.bu && A.bu.h) o.addScaledVector(A.n, K5.BU_HIP * A.bu.h * A.bu.s); return o; };
+const bodyOff = A => { const o = V(); if (A.sit) o.y -= A.sit; if (A.sitX) o.addScaledVector(rightOf(A.n), A.sitX); if (A.hop) o.add(A.hop.off); if (A.bu && A.bu.h) o.addScaledVector(A.n, K5.BU_HIP * A.bu.h * A.bu.s); return o; };
 // 발을 놓아도 수평 바닥은 사라지지 않는다. 바닥이 자연스러운 다리 길이 안에 있으면 골반을 함께 받친다.
 function floorRestTick(S, A, inp, dt) {
   A.floorRest = null;
@@ -1067,6 +1107,7 @@ export function ccPose(S, rig = S.rig) { const K = S.climb, A = K.act, P = A.P, 
       rig.root.updateMatrixWorld(true);
     }
   }
+  swingPose(rig, A);
   if (A.pick && !A.plan.lazy) buPose(rig, A); // p3d-0.18.5: 몸 쓰기 키의 척추 돌림(손발 IK 전에)
   const reach = (DIM.upperArm + DIM.foreArm) * 0.998, legR = (DIM.thigh + DIM.shin) * 0.998;
   // 손발 고르기(p3d-0.18.1): 붙은 손발은 섞는 동안에도 제자리(앞 자세 → 새 동작으로 섞을 때 동작 속 손목 자리로 끌려갔다가 돌아와 손이 한 걸음 28m/s로 튀었다)
