@@ -8,7 +8,7 @@ for (const f of ['src', 'test', 'tools'].flatMap(d => fs.readdirSync(path.join(_
 const refFile = path.join(__dirname, 'assets_local', 'ref_index.json'); // 참고 자세 색인(p3d-0.10.1, tools/ref_pose.mjs — Mixamo에서 뽑은 값이라 캡처 빌드에만)
 const clipFile = process.env.CLIPS ? path.resolve(process.env.CLIPS) : path.join(__dirname, 'assets_local', 'clips.json'), // CLIPS = 다른 지상 동작 자료(p3d-0.17.37 — UTA 걷기 assets_local/uta/clips_uta.json · 출력은 GALLERY_OUT)
   galFile = process.env.GALLERY ? path.resolve(process.env.GALLERY) : path.join(__dirname, 'assets_local', 'gallery.json'), hasClips = fs.existsSync(clipFile);
-const bundle = withClips => esbuild.buildSync({ entryPoints: [path.join(src, 'main.js')], bundle: true, format: 'iife', minify: true, write: false, target: 'es2020', legalComments: 'none',
+const bundle = withClips => esbuild.buildSync({ entryPoints: [path.join(src, 'main.js')], bundle: true, format: 'iife', minify: !process.env.NOMIN, write: false, target: 'es2020', legalComments: 'none', // NOMIN=1 = 줄이지 않음(계산 시간 재기)
   alias: { 'clip-data': withClips ? clipFile : path.join(src, 'noclips.json'), 'gallery-data': withClips && fs.existsSync(galFile) ? galFile : path.join(src, 'noclips.json'), 'ref-data': withClips && fs.existsSync(refFile) ? refFile : path.join(src, 'noclips.json') } }).outputFiles[0].text;
 const js = bundle(false), three = JSON.parse(fs.readFileSync(path.join(__dirname, 'node_modules/three/package.json'), 'utf8')).version;
 const css = `html,body{margin:0;height:100%;overflow:hidden;background:#cfd6dc;font-family:system-ui,'Noto Sans KR',sans-serif}

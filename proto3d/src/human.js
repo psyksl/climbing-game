@@ -78,6 +78,8 @@ function basis(a, s, m) { const x = a.clone().normalize(), y = s.clone().addScal
 function alignQ(aL, sL, aW, sW) { basis(aW, sW, _m1); basis(aL, sL, _m2); return Q().setFromRotationMatrix(_m1.multiply(_m2.transpose())); }
 function setWorld(b, q, p = null) { const pq = b.parent.getWorldQuaternion(Q()); b.quaternion.copy(pq.invert().multiply(q)); if (p) b.position.copy(b.parent.worldToLocal(p.clone())); b.updateMatrixWorld(true); }
 const wq = b => b.getWorldQuaternion(Q()), wp = b => b.getWorldPosition(V());
+// p3d-0.19.1: 이미 계산된 세계 행렬에서 자리만 읽는다(손가락 고르기 안 — setF가 그 손가락 사슬을 갱신하고 손 뼈는 고르기 전에 갱신됨: 값은 wp와 같고 부모 사슬을 다시 계산하지 않는다)
+const wpm = b => V().setFromMatrixPosition(b.matrixWorld);
 
 // 제어 뼈대 → 새 몸 연결표. [제어 뼈, 새 뼈, 제어 뼈의 주축·보조축(지역), 새 뼈의 주축·보조축(쉬는 자세의 세계 방향 또는 자식 뼈 쪽)]
 const MAP = [];
@@ -284,8 +286,8 @@ export function makeRetarget(ctrl, H) {
           if (globalThis.THUMBDBG) globalThis.THUMBDBG.push({ h, d: bD, c: bC, pen, wG });
           continue; }
         if (!box || f === 'thumb') { // 엄지는 잡은 손에서도 이 길(정한 굽힘에 가깝게, 들면 덜 드는 쪽) // 놓인·뻗는 손(p3d-0.10.1): 새 몸의 손이 제어 뼈대보다 6cm 길어 손가락이 벽에 들었다(9.9cm) → 정한 굽힘에서 들면 덜 드는 굽힘 가운데 정한 값에 가장 가까운 것
-          setF(f, ang(0), ang(1), ang(2)); const hw0 = wp(H.bones[`hand_${h}`]), nb = world.boxes.filter(bx => bx.kind !== 'floor' && inBox(hw0, bx, 0.30) > 0); if (!nb.length) continue;
-          const pts = () => [`${f}_02_${h}`, `${f}_03_${h}`, `${f}_04_leaf_${h}`].map(nm => wp(H.bones[nm])).concat(DIM.grip && f === 'thumb' ? [wp(H.bones[`${f}_01_${h}`]).lerp(wp(H.bones[`${f}_02_${h}`]), 0.5)] : []); // p3d-0.10.2: 엄지는 뿌리 마디(01) 가운데도 본다 — 잡은 손의 엄지 뿌리가 턱 앞면에 11mm 들었다(grip_check)
+          const hw0 = wp(H.bones[`hand_${h}`]); setF(f, ang(0), ang(1), ang(2)); const nb = world.boxes.filter(bx => bx.kind !== 'floor' && inBox(hw0, bx, 0.30) > 0); if (!nb.length) continue;
+          const pts = () => [`${f}_02_${h}`, `${f}_03_${h}`, `${f}_04_leaf_${h}`].map(nm => wpm(H.bones[nm])).concat(DIM.grip && f === 'thumb' ? [wpm(H.bones[`${f}_01_${h}`]).lerp(wpm(H.bones[`${f}_02_${h}`]), 0.5)] : []); // p3d-0.10.2: 엄지는 뿌리 마디(01) 가운데도 본다 — 잡은 손의 엄지 뿌리가 턱 앞면에 11mm 들었다(grip_check)
           const penAt = () => Math.max(0, ...pts().flatMap(p => nb.map(bx => inBox(p, bx, FINGER_R))));
           if (penAt() <= 1e-4) continue; const base = ang(0); let bst = null;
           // p3d-0.11.7(자세 정리 ⑪): 잡지 않은 손(뻗는 손·놓인 손·땅의 손)은 편 손가락이 든 깊이에 비례해 굽힌다(1.5cm에 110°까지 — 3cm·45°는 잡기 직전 손이 턱에 11~25mm, 2cm·90°는 놓은 뒤 10mm·다시 잡기 직전 20mm 들었다) — "들지 않는 가장 가까운 굽힘"은 손이 움직이면 답이 10° ↔ 120° 사이를 걸음마다 오가 손가락이 떨었다(reach1 5.48~5.53초, 0.1초에 오간 길 493°; 땅에서 늘어뜨린 손 u9 9.08초 453°). 깊이는 손 자리에 따라 이어서 바뀌므로 튀지 않는다. OLDFINGSM = 전처럼
@@ -313,9 +315,9 @@ export function makeRetarget(ctrl, H) {
           //   0.10.1은 비를 0.35·0.2로 묶어 "들지 않는 가장 큰 굽힘"을 골랐다 — 첫 마디가 윗면 가까이 오면 끝 마디가 먼저 윗면에 닿아 손가락이 서 있는 채로 멈췄다(틈 6~24mm)
           //   마디 자리뿐 아니라 마디 사이의 가운데도 본다(마디 사이 메시가 윗면에 9mm 들었다). 마네킹 손가락의 굵기에 맞춰 반지름 FINGER_RH
           for (const rr of [0, 0.15, 0.3, 0.45, 0.6]) for (let a = 0; a <= 110; a += 5) { const r = a * Math.PI / 180; setF(f, r, r * rr, r * rr * 0.6); let pen = 0;
-            const J = [`${f}_01_${h}`, `${f}_02_${h}`, `${f}_03_${h}`, `${f}_04_leaf_${h}`].map(nm => wp(H.bones[nm])), pts = [J[1], J[2], J[3], J[0].clone().lerp(J[1], 0.5), J[1].clone().lerp(J[2], 0.5), J[2].clone().lerp(J[3], 0.5)];
+            const J = [`${f}_01_${h}`, `${f}_02_${h}`, `${f}_03_${h}`, `${f}_04_leaf_${h}`].map(nm => wpm(H.bones[nm])), pts = [J[1], J[2], J[3], J[0].clone().lerp(J[1], 0.5), J[1].clone().lerp(J[2], 0.5), J[2].clone().lerp(J[3], 0.5)];
             for (const p of pts) for (const bx of near) pen = Math.max(pen, inBox(p, bx, FINGER_RH));
-            const pad = wp(H.bones[`${f}_03_${h}`]).lerp(wp(H.bones[`${f}_04_leaf_${h}`]), 0.5), gap = (box.arenaRotation ? arenaPoseDistance(box, pad) : Math.sqrt(Math.max(box.min.x - pad.x, 0, pad.x - box.max.x) ** 2 + Math.max(box.min.y - pad.y, 0, pad.y - box.max.y) ** 2 + Math.max(box.min.z - pad.z, 0, pad.z - box.max.z) ** 2)) - FINGER_RH;
+            const pad = wpm(H.bones[`${f}_03_${h}`]).lerp(wpm(H.bones[`${f}_04_leaf_${h}`]), 0.5), gap = (box.arenaRotation ? arenaPoseDistance(box, pad) : Math.sqrt(Math.max(box.min.x - pad.x, 0, pad.x - box.max.x) ** 2 + Math.max(box.min.y - pad.y, 0, pad.y - box.max.y) ** 2 + Math.max(box.min.z - pad.z, 0, pad.z - box.max.z) ** 2)) - FINGER_RH;
             const sc = pen * 4000 + Math.abs(gap - 0.003) * 1000 + Math.abs(rr - 0.3) * 2; if (!best || sc < best.sc) best = { a, rr, sc }; (cand || (cand = [])).push([a, rr, sc]); }
           // p3d-0.11.7(⑪): 격자의 가장 좋은 칸 하나가 아니라 가장 좋은 칸 둘레(값 차이 FING_T 안)의 무게 평균 — 손이 조금씩 움직일 때 가장 좋은 칸이 이웃 칸과 번갈아 바뀌어 손가락이 떨었다(h3 5.4초, 0.1초에 오간 길 83°). OLDFINGSM = 전처럼
           if (!globalThis.OLDFINGSM && !globalThis.NOFINGSOFT && cand) { let wS = 0, aS = 0, rS = 0; for (const [a, rr, sc] of cand) { const w = Math.exp(-(sc - best.sc) / FING_T); wS += w; aS += w * a; rS += w * rr; } best = { a: aS / wS, rr: rS / wS, sc: best.sc }; }
@@ -446,6 +448,7 @@ export function makeRetarget(ctrl, H) {
   // 잡은 손(저그 감싸 쥐기 · 얇은 턱 걸기)과 짚는 손(손바닥)을 위의 모양 위에 섞는다.
   //   잡기 무게 = 손을 세우는 값(S.gw)과 손가락 굽힘 값(S.fing: 잡으면 0.1초쯤에 1, 놓으면 0.3초쯤에 0.3)의 작은 쪽 — 잡을 때·놓을 때 모두 부드럽게(놓은 뒤에는 기억한 턱으로 편다).
   //   짚기 무게 = 받은 동작이 정한 손바닥 짚기(K.act.palm). 둘 다면 짚기가 위
+  const GRIPMEMO = { l: null, r: null };
   function handPose(h, Hd, c, gwv, K, world) {
     if(impactHandFrame(Hd,K,h==='l'?0:1)){(tmp.hp||={})[h]={contactLocked:true,wa:wristAng(h)};return;}
     const i = h === 'l' ? 0 : 1, hb = H.bones[`hand_${h}`], pw = wp(hb), qw = wq(hb), near = world.boxes.filter(bx => bx.kind !== 'floor' && inBox(pw, bx, 0.30) > 0), edge = Hd && Hd.edge;
@@ -467,6 +470,10 @@ export function makeRetarget(ctrl, H) {
     if (wF > 0.001) { const n = edge.n, ex = edge.box.max.clone().sub(edge.box.min), d = Math.abs(n.x) * ex.x + Math.abs(n.y) * ex.y + Math.abs(n.z) * ex.z, kind = globalThis.HANDKIND === 2 ? 'edge' : globalThis.HANDKIND === 1 ? 'jug' : d <= EDGE_D ? 'edge' : 'jug';
       // 손목을 벽 쪽으로 더 숙여 본다(그림만 — 손목 자리는 물리 그대로, 0·4·8·12·16°): 손바닥 겉이 턱에 4mm 넘게 들지 않고 손목이 아래팔에서 WRIST_MAX를 넘지 않는 것 가운데 손가락이 가장 잘 맞는 쪽(무게 평균)
       const nh = n.clone().setY(0); if (nh.lengthSq() < 1e-6) nh.set(0, 0, 1); nh.normalize(); const k = nh.cross(UP).normalize(), fa = pw.clone().sub(wp(H.bones[`lowerarm_${h}`])).normalize(), cand = [];
+      // p3d-0.19.1 손가락 맞춤 다시 쓰기(사용자 "매우 끊겨" — 매달려 가만히 있어도 걸음마다 손마다 격자 고르기 6번 = 계산의 약 40%): 손 자리 0.5mm · 손 방향 0.3° · 홀드·종류·손바닥 넘김이 같으면 앞 걸음의 답을 그대로(그림만 — 물리는 그대로)
+      const mk = `${kind}|${edge.box.name || ''}|${edge.box.min.x},${edge.box.min.y},${edge.box.min.z}|${Hd.palmS > 0.001 ? 1 : 0}`, mm = GRIPMEMO[h];
+      if (mm && mm.key === mk && mm.pw.distanceToSquared(pw) < 2.5e-7 && mm.qw.angleTo(qw) < 0.0052) { const qT = Q().setFromAxisAngle(k, mm.dg * Math.PI / 180).multiply(qw); setWorld(hb, qw.clone().slerp(qT, wF * (1 - wPP) * (1 - offG))); HF.put(H, h, mm.P, wF * (1 - offG)); Object.assign(dbg, mm.dbg); dbg.memo = 1; }
+      else {
       // p3d-0.17.8 좁은 턱: 모서리 양 끝(잡은 모서리 — 물리의 gripEdges)을 넘기면 끝 밖의 손가락은 얹지 않는다. OLDFINGEROFF = 늘 넷 다
       const eX = edge.a && edge.b && !globalThis.OLDFINGEROFF ? (() => { const tt = edge.b.clone().sub(edge.a).normalize(), a1 = edge.a.dot(tt), b1 = edge.b.dot(tt); return { t: tt, lo: Math.min(a1, b1), hi: Math.max(a1, b1) }; })() : null;
       // 무게 평균의 폭은 손가락보다 넓게(6) — 손 전체가 걸음마다 흔들리지 않게
@@ -477,7 +484,8 @@ export function makeRetarget(ctrl, H) {
         const P = HF.grip(h, kind, edge.box, near, pw, q, 0.012, eX, d < CL.SHALLOW_FRAME); cand.push({ dg, pp, sc: Object.values(P.f).reduce((s2, v) => s2 + v.sc, 0) + Math.max(0, pp - 0.004) * 4000 + dg * 0.15 }); }
       const ct = HF.soft(cand, e => e.sc, ['dg'], 6), qT = Q().setFromAxisAngle(k, ct.dg * Math.PI / 180).multiply(qw), P = HF.grip(h, kind, edge.box, near, pw, qT, 0.012, eX, d < CL.SHALLOW_FRAME); dbg.on = P.on;
       setWorld(hb, qw.clone().slerp(qT, wF * (1 - wPP) * (1 - offG))); HF.put(H, h, P, wF * (1 - offG));
-      dbg.kind = kind; dbg.depth = d; dbg.tilt = ct.dg; dbg.cand = cand.map(e => [e.dg, +e.sc.toFixed(1), +(e.pp * 100).toFixed(1)]); dbg.f = Object.fromEntries(Object.entries(P.f).map(([k2, v]) => [k2, { a: v.a, b: v.b, t: v.t, u: v.u, pen: v.pen, gap: v.gap, off: v.off, pb: v.pen > 0 ? v.pb : null }])); }
+      dbg.kind = kind; dbg.depth = d; dbg.tilt = ct.dg; dbg.cand = cand.map(e => [e.dg, +e.sc.toFixed(1), +(e.pp * 100).toFixed(1)]); dbg.f = Object.fromEntries(Object.entries(P.f).map(([k2, v]) => [k2, { a: v.a, b: v.b, t: v.t, u: v.u, pen: v.pen, gap: v.gap, off: v.off, pb: v.pen > 0 ? v.pb : null }]));
+      GRIPMEMO[h] = { key: mk, pw: pw.clone(), qw: qw.clone(), dg: ct.dg, P, dbg: { ...dbg } }; } }
     // 짚는 손의 손목 맞춤(GPT 요청 "손바닥이 윗면을 향하도록 손목도"): 손바닥 쪽을 바로 아래로 돌린다(그림만 — 손목 자리는 그대로, 짚기 무게만큼). 손바닥 겉이 지금보다 2mm 넘게(그리고 4mm 넘게) 더 들면 덜 돌리고(1 · 0.75 · 0.5 · 0.25), 아래팔에서 WRIST_MAX를 넘지 않게. OLDPALMWRIST = 전처럼
     let qP = qw; if (wP > 0.001 && !globalThis.OLDPALMWRIST) { const pn = HF.S[h].palmN.clone().applyQuaternion(qw), full = Q().setFromUnitVectors(pn, V(0, -1, 0)), fa = pw.clone().sub(wp(H.bones[`lowerarm_${h}`])).normalize(); dbg.palmTilt = pn.angleTo(V(0, -1, 0)) * 180 / Math.PI;
       // 짚은 손바닥은 이미 윗면에 닿아 있다 — 지금보다 2mm 넘게 더 들지 않으면 된다. 손목은 WRIST_MAX 안이거나 지금보다 더 꺾지 않으면 된다(받은 동작의 가득 짚는 동안 손목이 이미 117~133° — 몸이 짚은 손 위·앞으로 지나감)
