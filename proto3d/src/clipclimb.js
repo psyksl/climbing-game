@@ -737,6 +737,8 @@ function groundVault(S, api, c, gi, i, n, yaw, floorY) {
   const h = gi.p.y - floorY; if (h < GV.MIN || h > PK.RAIL_H) return null;
   const W = S.worldAll || S.world, outward = rightOf(n).multiplyScalar(i ? -1 : 1);
   if (solid(W, gi.p.clone().addScaledVector(n, -0.30).addScaledVector(UP, 0.25))) return null;
+  // p3d-0.22.0 깊은 단(부두 하역장 0.88m · 깊이 3m)은 난간이 아님: 모서리 안 0.6m 윗면 바로 아래가 차 있으면 넘지 않고 보통 붙기(올라서기)로
+  if (solid(W, gi.p.clone().addScaledVector(n, -0.6).addScaledVector(UP, -0.05))) return null;
   const other = gripNear(S, api, gi.p.clone().addScaledVector(outward, CC.SEP + 0.06), n, PK.R_HAND, e => !sameEdge(e, gi.edge));
   if (!other) return null;
   // 짚는 손(GV.HAND)의 손목 = 앞 모서리에서 GV.WRIST(앞 · 위 m). 동작에서 오른 무릎은 손목 면을 손목보다 4cm 낮게 지나 5cm 뒤에야 담 높이에 닿는다 — 손목은 모서리보다 앞 · 담 윗면보다 조금 아래.

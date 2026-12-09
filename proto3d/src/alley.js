@@ -12,7 +12,7 @@ const FEATURE_KIND = { curb: 'block', 'left-base-stone': 'foothold', sill: 'ledg
 const NO_FACE = /^(옆 건물|골목 화분|옆 화분|테라스 화분)/;
 export const isAlleyData = D => !!(D && D.map && Array.isArray(D.map.features) && D.coll && Array.isArray(D.coll.boxes));
 // 맵마다: 이름 · 몸 충돌 상자에 벽 방향을 줄지(골목은 한 면 — 모두 +z. 양수장은 여러 방향이라 주지 않고 벽 방향을 다가온 쪽에서 정한다 — climb.js boxFacing)
-const MAP_INFO = { 'seowon-repair-alley': { title: '골목', collFace: true }, 'pump-station-04': { title: '제4양수장', collFace: false } };
+const MAP_INFO = { 'seowon-repair-alley': { title: '골목', collFace: true }, 'pump-station-04': { title: '제4양수장', collFace: false }, 'quay-office-r5': { title: '부두 사무동', collFace: false } };
 export function makeAlleyWorld(D, opt = {}) {
   const info = MAP_INFO[D.map.id] || { title: D.map.id, collFace: false };
   // 접촉 부위의 벽 방향 = 자료의 route 법선(Blender → 게임) — 없으면 +z(골목)
@@ -20,10 +20,11 @@ export function makeAlleyWorld(D, opt = {}) {
   const face = V(0, 0, 1), box = (name, a, b, kind, extra = {}) => { const p = blenderToGame(a), q = blenderToGame(b);
     return { name, min: V(Math.min(p.x, q.x), Math.min(p.y, q.y), Math.min(p.z, q.z)), max: V(Math.max(p.x, q.x), Math.max(p.y, q.y), Math.max(p.z, q.z)), kind, hidden: true, ...extra }; };
   const boxes = [{ name: '바닥', min: V(-30, -1, -30), max: V(30, 0, 30), kind: 'floor', hidden: true }];
-  for (const f of D.map.features) boxes.push(box(f.id, f.min, f.max, FEATURE_KIND[f.id] || 'block', { face: featFace(f.id), alleyFeature: f.id, material: f.material }));
+  // p3d-0.22.0 부두 사무동(tools/r5_map.mjs): 접촉 부위가 종류(kind)·손(hand)·벽 방향(normal)을 자료에 직접 적음
+  for (const f of D.map.features) boxes.push(box(f.id, f.min, f.max, f.kind || FEATURE_KIND[f.id] || 'block', { face: f.normal ? blenderToGame(f.normal).normalize() : featFace(f.id), alleyFeature: f.id, material: f.material }));
   // 손 잡기: 접촉 부위 가운데 손이 있는 것(sill·arch-impost·masonry-band·roof-lip)만 — 몸 충돌 상자와 발만 쓰는 부위는 손 모서리를 만들지 않는다(GPT README "창틀·유리·배수관·처마·난간의 잡기 허용은 별도 설정")
   //   gripAll = 몸 충돌 상자도 모두 잡힘(비교용 — ?alleygrip=all). 발은 어디든 디딘다(사용자 결정 2026-12-01 ⑥)
-  for (const b of boxes) if (b.alleyFeature) { const f = D.map.features.find(q => q.id === b.alleyFeature), hand = (D.map.route || []).some(r => r.feature === f.id && r.limbs.includes('hand')); if (!hand && !opt.gripAll) b.noGrip = true; }
+  for (const b of boxes) if (b.alleyFeature) { const f = D.map.features.find(q => q.id === b.alleyFeature), hand = f.hand ?? (D.map.route || []).some(r => r.feature === f.id && r.limbs.includes('hand')); if (!hand && !opt.gripAll) b.noGrip = true; }
   for (const c of D.coll.boxes) boxes.push(box(c.id, c.min, c.max, c.kind, { ...(NO_FACE.test(c.id) || !info.collFace ? {} : { face: face.clone() }), ...(opt.gripAll ? {} : { noGrip: true }) }));
   // p3d-0.21.1 세로 배관의 위 발판(traversal geometry.upper_platform)은 손으로 잡힌다 — 벽 방향 = 배관에 다가오는 쪽(배관 꼭대기에서 건너 잡기 · pole.js)
   for (const t of (D.trav && D.trav.interactions) || []) { const up = t.geometry && t.geometry.upper_platform, x = up && boxes.find(q => q.name === up && !q.alleyFeature); if (!x) continue;
