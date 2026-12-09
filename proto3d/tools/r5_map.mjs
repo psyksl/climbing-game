@@ -42,10 +42,12 @@ for (const m of readGlb(path.join(SRC, 'building_Collision.glb'))) { const P = p
     else coll.push({ id, kind: 'block', ...b, ...(p.box ? {} : { approx: 'bounding box of non-box piece' }) }); }); }
 // 경로 예시의 점 → route(가장 가까운 접촉 부위 · 손발) · 배수관 → traversal
 const dist = (p, f) => Math.hypot(...[0, 1, 2].map(k => Math.max(f.min[k] - p[k], 0, p[k] - f.max[k])));
+// p3d-0.22.2 배수관 꼭대기에서 건너 잡을 발판(pole.js topHang) — 배수관 1은 저층동 옥상 앞 띠(6.2) · 배수관 2·3은 아직(2는 하역 문 앞 발판을 뚫음 — README)
+const UPPER = { podium_drain: 'Quay plinth band' };
 const route = [], inter = [], seen = new Set();
 for (const R of J.routes) for (const s of R.stops) { if (!s.p || seen.has(s.id)) continue; seen.add(s.id);
   if (s.action === 'pole_climb' && s.axis) { const [a, b] = s.axis, n = s.normal || FRONT;
-    inter.push({ id: s.id, action: 'pole_climb', label: s.label, entry: [a[0] + n[0] * 0.9, a[1] + n[1] * 0.9, a[2]], target: b, geometry: { a, b, radius: s.radius, approach_normal: n, exit_requires_mantle: true } }); continue; }
+    inter.push({ id: s.id, action: 'pole_climb', label: s.label, entry: [a[0] + n[0] * 0.9, a[1] + n[1] * 0.9, a[2]], target: b, geometry: { a, b, radius: s.radius, approach_normal: n, exit_requires_mantle: true, ...(UPPER[s.id] ? { upper_platform: UPPER[s.id] } : {}) } }); continue; }
   let best = null, bd = 0.35; for (const f of features) { const d = dist(s.p, f); if (d < bd) { bd = d; best = f; } }
   if (!best) continue; const limbs = s.contact_kind === 'foot' ? ['foot'] : s.contact_kind === 'hand' ? ['hand'] : ['hand', 'foot'];
   route.push({ id: s.id, label: s.label, feature: best.id, limbs, point: s.p, normal: s.normal, mode: s.action }); }

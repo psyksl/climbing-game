@@ -44,7 +44,7 @@ const jumpHand = (i, p, tag) => { const n0 = seen.length; run(40, { jump: true, 
   let w = 0, top = -9; while (w++ < 240 && !(K.act && K.act.kind === 'cc' && mode() !== 'ground')) { run(1); top = Math.max(top, worldPos(rig.bones['upperArm.L']).y); } settle(); if (E.VERB) console.log(`       어깨 최고 ${top.toFixed(2)} · 잡을 곳 ${p[1]}`); const L = seen.slice(n0), ok = K.hands[i].st !== 'free';
   rep(`${ok ? '' : '✗ '}뛰어 손${i} ${tag} ${(L.find(l => /못|없음|거부|닿지/.test(l)) || '').replace(/^\S+ /, '')}`); return ok; };
 // 벽에서: 예약된 손이 있으면 Space를 눌렀다 놓아 뛰어 잡기
-const wallJump = tag => { const n0 = seen.length; run(50, { jump: true }); run(1, { jump: false }); for (let i = 0; i < 200; i++) run(1); settle(); const L = seen.slice(n0);
+const wallJump = (tag, hold = +(E.WJHOLD || 100)) => { const n0 = seen.length; run(hold, { jump: true }); run(1, { jump: false }); for (let i = 0; i < 200; i++) run(1); settle(); const L = seen.slice(n0);
   rep(`벽에서 뛰기 ${tag}: ${L.map(l => l.replace(/^\s*\S+ \[cc\] /, '')).join(' / ').slice(0, 300)}`); };
 // 단 올라서기 동안 뼈가 단 상자에 든 깊이(무릎 = leg 뼈 시작 · 발목 = foot · 발끝 = toe · 손)
 const { worldPos } = await imp('ik.js'); let stepDeep = { d: 0 };
@@ -53,18 +53,20 @@ const boneIn = box => { let w = { d: 0 }; for (const k of ['leg.L', 'leg.R', 'fo
 const stepWatch = () => { if (K.act && K.act.step) { const w = boneIn(K.act.step.box); if (w.d > stepDeep.d) stepDeep = w; } };
 const STEPS = {
   // 하역장(0.88) 위에서 캐노피 앞 끝(3.38 · z 2.72)을 뛰어 잡고 → W 올라서기
-  canopy: () => { walkTo(-10.5, 3.0, 0.06, '캐노피 앞 끝 밑'); run(10, { mz: -1 }); run(30); if (!jumpHand(0, [-10.8, 3.38, 2.72], '캐노피 앞 끝')) return false; tryHand(1, [-10.2, 3.38, 2.72], '캐노피 앞 끝');
+  canopy: () => { walkTo(-10.5, 3.0, 0.06, '캐노피 앞 끝 밑'); run(10, { mz: -1 }); run(30); if (!jumpHand(0, [-10.8, 3.38, 2.72], '캐노피 앞 끝')) return false; run(90); tryHand(1, [-10.3, 3.38, 2.72], '캐노피 앞 끝');
     holdKey({ cy: 1, mz: -1 }, 2.5); run(240); return mode() === 'ground' && Math.abs(sim.body.pos.y - 3.38) < 0.05; },
+  // 캐노피 위(3.38)에서 배수관 1(x -12.2 · z 0.24)에 붙어 오름 → 꼭대기에서 저층동 옥상 앞 띠(6.2)로 건너 잡고 올라섬
+  pipe1: () => { walkTo(-12.2, 1.2, 0.08, '배수관 1 앞'); const ok = ride({ mz: -1, cy: 1 }, () => !!A().pole); return ok && Math.abs(sim.body.pos.y - 6.2) < 0.05; },
   // 창 기둥 1(x -8.7~-6.9): 저층동 옥상 → 인방 1(8.59) 손 · 창턱 1(6.8) 발 → 창턱 2(9.6) 손
   win1: () => { walkTo(-7.8, -2.35, 0.06, '창 1 앞'); run(10, { mz: -1 }); run(30);
-    jumpHand(0, [-8.1, 8.591, -2.74], '인방1'); tryHand(1, [-7.5, 8.591, -2.74], '인방1');
+    jumpHand(0, [-8.1, 8.591, -2.74], '인방1'); run(90); tryHand(1, [-7.5, 8.591, -2.74], '인방1');
     tryFoot(0, [-8.2, 6.8, -2.75], '창턱1'); tryFoot(1, [-7.4, 6.8, -2.75], '창턱1');
     tryHand(0, [-8.1, 9.6, -2.67], '창턱2'); wallJump('창턱2 벽에서 뛰기'); if (K.hands[0].st !== 'free' && K.hands[0].grip.y > 9.5) tryHand(1, [-7.5, 9.6, -2.67], '창턱2');
     return K.hands.some(H => H.st !== 'free' && H.edge && H.edge.p && H.edge.p.y > 9.5); },
 
   dock: () => { walkTo(-11.0, 4.0, 0.08, '하역장 앞'); for (let t = 0; t < 360 && !(K.act && K.act.step); t++) run(1, { mz: -1 }); if (!(K.act && K.act.step)) return false; settle(); run(30); rep(`단에 든 뼈 최대 ${(stepDeep.d * 100).toFixed(1)}cm ${stepDeep.k || ''} 장면 ${stepDeep.f != null ? stepDeep.f.toFixed(1) : '-'}`); return mode() === 'ground' && Math.abs(sim.body.pos.y - 0.88) < 0.05; },
 };
-const ORDER = (E.ONLY || 'dock,canopy').split(',');
+const ORDER = (E.ONLY || 'dock,canopy,pipe1,win1').split(',');
 run(30); rep('시작'); let stuck = null;
 for (const s of ORDER) { const n0 = seen.length, ok = STEPS[s](); if (E.VERB) for (const l of seen.slice(n0)) console.log('       ' + l); rep(`${ok ? '' : '✗ '}${s}`); if (!ok) { stuck = s; break; } }
 console.log(`끝: ${mode()} · 게임 시간 ${(sim.tick / 120).toFixed(1)}초 · 한 판 ${R.phase} · 떨어짐 ${R.falls}${stuck ? ` · 멈춘 구간: ${stuck}` : ''}`);

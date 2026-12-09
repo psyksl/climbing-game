@@ -718,6 +718,8 @@ const pjOn = S => (!!S.opt.powerJump || !!globalThis.POWERJUMP) && !globalThis.N
 const rightOf = n => n.clone().negate().cross(UP);
 // 바닥·공중의 누름 하나를 본다. 붙거나 잡으면 true
 function clickTick(S, inp, api) { const K = S.climb, b = S.body, c = K.ccClick; if (inp.auto) return false; const air = !b.onGround;
+  // p3d-0.22.2 누르고 나서 땅에서 Space를 누르고 있는 동안(앉아 게이지를 모으는 동안)은 기다리는 시간을 세지 않는다 — 게이지를 끝까지 모으면 0.9초라 뛰기도 전에 누름이 사라졌다(부두 캐노피)
+  if (!air && inp.jump) c.t = K.tick;
   if (K.tick - c.t > K5.CLICK_T * 120) { if (c.air && !c.done) api.note(S, 'cc', null, 0, `잡지 못함: ${c.air}`, { limb: c.type, i: c.i }); K.ccClick = null; return false; }
   if (!air && c.gTried) return false; // 바닥에서는 한 번만 본다(그 뒤 0.8초 안에 뛰면 공중에서 다시 본다)
   const r = air ? airCatch(S, api, c) : groundEnter(S, api, c);
