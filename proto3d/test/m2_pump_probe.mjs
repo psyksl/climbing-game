@@ -83,6 +83,8 @@ const SCENES = {
   ductBack() { put(6.98, 4.72, 1.3, Math.PI); let deep = 0; for (let t = 0; t < 600 && !(K.act && K.act.duck && K.act.plan.kind === 'fwd'); t++) { run(1, { mz: -1 }); deep = Math.max(deep, ductIn()); } for (let t = 0; t < 120; t++) { run(1); deep = Math.max(deep, ductIn()); } rep(`숙여 들어가 멈춤 ${K.act && K.act.duck ? K.act.plan.kind : mode()}`);
     let t = 0; for (; t < 900 && mode() !== 'ground'; t++) { run(1, { cy: -1 }); deep = Math.max(deep, ductIn()); } run(60); rep(`S ${(t / 120).toFixed(1)}초 뒤 · 덕트에 든 몸 ${(deep * 100).toFixed(1)}cm`);
     return mode() === 'ground' && Math.abs(sim.body.pos.y - 4.72) < 0.05 && sim.body.pos.z > 0.3 && deep < 0.01; },
+  // 옥상 점프(선택 경로 · README 5): 압력탑 옥상에서 수신동 쪽(-x)으로 달리다 모서리 앞에서 Space → 1.71m 틈을 건너 수신동 옥상(6.50)에 섬
+  roofJump() { put(6.6, 6.55, -3.08, -Math.PI / 2); let t = 0; for (; t < 240 && sim.body.pos.x > 5.0; t++) run(1, { mx: -1, run: true }); run(8, { mx: -1, run: true, jump: true }); run(240); rep('달려 뛰기'); return mode() === 'ground' && Math.abs(sim.body.pos.y - 6.5) < 0.05 && sim.body.pos.x < 2.7; },
   barsDrop() { put(-4.4, 3.42, 1.89, Math.PI / 2); for (let t = 0; t < 1200 && !(K.act && K.act.bars && K.act.i === 1 && K.act.seg === 'swing'); t++) run(1, { mx: 1, cy: 1 }); const i = K.act && K.act.bars ? K.act.i + 1 : 0; run(1, { jump: true }); for (let t = 0; t < 480; t++) run(1); rep(`철봉 ${i}에서 손 놓음`); return i === 2 && mode() === 'ground' && sim.body.pos.y < 3; },
 };
 for (const [n, f] of Object.entries(SCENES)) { if (E.SCENE && E.SCENE !== n) continue; console.log(`— ${n}`); let ok = false; try { ok = f(); } catch (e) { console.log('  오류', e.message); } res.push([n, ok]); }
