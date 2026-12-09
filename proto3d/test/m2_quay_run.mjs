@@ -1,7 +1,7 @@
-// M2 부두 사무동 R5 한 판 자동 완주(만드는 중)(스크립트 입력 — 사람 손 아님). 게임과 같은 설정(동작 중심 등반 + 손발 고르기)으로
-//   시작 자리에서 걸어가 → GPT traversal.json의 길(서쪽: 사다리 → 철봉 → 난간 넘기 → 섬 턱 → 좁은 턱 → 덕트 → 옥상 턱 · 동쪽: 배관 → 섬 턱 → …)
-//   → 한 판 진행(run.js)이 '도착'인가. 구간 사이는 점을 향해 걷기(walkTo — 이동 키만).
-// 사용: [ROUTE=west|east] [REC=기록.json(play_replay용)] [VERB=1] node test/m2_pump_run.mjs   (받은 동작 = assets_local/uta/ — 저장소 밖)
+// M2 부두 사무동 R5 한 판 시험(만드는 중)(스크립트 입력 — 사람 손 아님). 게임과 같은 설정(동작 중심 등반 + 손발 고르기)으로
+//   길 → 하역장(낮은 단 올라서기) → 캐노피 앞 끝 뛰어 잡기 → 배수관 1 → 저층동 옥상 → 창 기둥 1(창턱 2에서 맵 치수로 막힘 — docs/부두사무동_p3d-0.22.0/README.md)
+//   구간 사이는 점을 향해 걷기(walkTo — 이동 키만). 구간이 실패하면 멈춘다.
+// 사용: [ONLY=dock,canopy,…] [AT=x,y,z] [REC=기록.json(play_replay용)] [VERB=1] node test/m2_quay_run.mjs   (받은 동작 = assets_local/uta/ — 저장소 밖)
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href), E = process.env;
 const { buildCharacter } = await imp('rig.js'), { makeSim } = await imp('sim.js'), { makeAlleyWorld, alleyLanded } = await imp('alley.js'), { ccInfo } = await imp('clipclimb.js'), { makeRun, runStep, fmtTime } = await imp('run.js');
@@ -11,7 +11,7 @@ const DIR = path.join(HERE, '../docs/부두사무동_p3d-0.22.0'), rd = f => JSO
 const world = makeAlleyWorld({ map: rd('alley-map.json'), coll: rd('alley-collision.json'), trav: rd('traversal.json') }, { gripAll: true }), rig = buildCharacter(), sim = makeSim(rig, world, CLIPS, ACTS);
 const OPT = { clipClimb: true, ccPick: true, topUta: true, topClip: true, posture: 'fb', powerJump: true, relJump: true, bodyKeys: true };
 // AT=x,y,z = 시험용 시작 자리(게임 좌표 — 구간만 볼 때)
-sim.reset(E.AT ? { pos: E.AT.split(',').map(Number), yaw: Math.PI } : world.spawn); Object.assign(sim.opt, OPT); const K = sim.climb, opt0 = JSON.parse(JSON.stringify(sim.opt)), ROUTE = E.ROUTE || 'west';
+const START = E.AT ? { pos: E.AT.split(',').map(Number), yaw: Math.PI } : world.spawn; sim.reset(START); Object.assign(sim.opt, OPT); const K = sim.climb, opt0 = JSON.parse(JSON.stringify(sim.opt)), ROUTE = E.ROUTE || 'west';
 const R = makeRun(world.alley.id, world.spawn), f2 = v => v.toFixed(2);
 let arriveT = 0; const runEv = [], inputs = [], seen = [];
 const mode = () => (K.act ? (K.act.kind === 'cc' ? K.act.mode : K.act.kind) : K.on ? 'wall' : 'ground');
@@ -70,3 +70,5 @@ const ORDER = (E.ONLY || 'dock,canopy,pipe1,win1').split(',');
 run(30); rep('시작'); let stuck = null;
 for (const s of ORDER) { const n0 = seen.length, ok = STEPS[s](); if (E.VERB) for (const l of seen.slice(n0)) console.log('       ' + l); rep(`${ok ? '' : '✗ '}${s}`); if (!ok) { stuck = s; break; } }
 console.log(`끝: ${mode()} · 게임 시간 ${(sim.tick / 120).toFixed(1)}초 · 한 판 ${R.phase} · 떨어짐 ${R.falls}${stuck ? ` · 멈춘 구간: ${stuck}` : ''}`);
+if (E.REC) { const runs = []; for (const x of inputs) { const js = JSON.stringify(x), L = runs[runs.length - 1]; if (L && L[1] === js) L[0]++; else runs.push([1, js]); }
+  fs.writeFileSync(E.REC, JSON.stringify({ kind: 'p3d-play', version: 'm2_quay_run', profile: 'm1', search: '', world: world.alley.id, plat: null, segs: [{ why: 'm2', reset: START, opt: opt0, optEv: [], mode: 'clip', steps: inputs.length, inputs: runs, trace: [] }] })); }
