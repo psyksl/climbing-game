@@ -13,14 +13,14 @@ const world = makeAlleyWorld({ map: rd('alley-map.json'), coll: rd('alley-collis
 const OPT = { clipClimb: true, ccPick: true, topUta: true, topClip: true, posture: 'fb', powerJump: true, relJump: true, bodyKeys: true };
 sim.reset(world.spawn); Object.assign(sim.opt, OPT); const K = sim.climb, opt0 = JSON.parse(JSON.stringify(sim.opt));
 const R = makeRun(world.alley.id, world.spawn), V = (x, y, z) => new THREE.Vector3(x, y, z), f2 = v => v.toFixed(2);
-let arriveT = 0, runEv = [], respawnAt = null; const inputs = [], seen = [];
+let arriveT = 0, runEv = [], landAt = null; const inputs = [], seen = [];
 const mode = () => (K.act ? (K.act.kind === 'cc' ? K.act.mode : K.act.kind) : K.on ? 'wall' : 'ground');
 const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { const cmd = inp.cmd && i === 0 ? inp.cmd : [], x = { mx: 0, mz: 0, cx: 0, cy: 0, ...inp, cmd }; inputs.push(JSON.parse(JSON.stringify(x))); sim.step(x);
   for (const e of K.events) if (e.type === 'cc' || e.type === 'mantle' || e.type === 'exit') seen.push(`${(e.k / 120).toFixed(2)} [${e.type}] ${e.why}${e.clip ? ' · ' + e.clip : ''}`);
   const b = sim.body; arriveT = alleyLanded(world, b, K.on) ? arriveT + 1 / 120 : 0;
   const ev = runStep(R, { pos: [b.pos.x, b.pos.y, b.pos.z], yaw: b.yaw, onGround: !!b.onGround, onWall: !!(K.on || K.act), arrived: arriveT >= 0.5 }, 1 / 120); if (ev) runEv.push(`${(sim.tick / 120).toFixed(2)} ${ev}`);
-  // 게임(main.js)과 같이: 다시 = 오르기 직전에 서 있던 자리로
-  if (ev === 'respawn') { sim.reset(R.stand); arriveT = 0; respawnAt = [sim.body.pos.x, sim.body.pos.z]; } } };
+  // 게임(main.js)과 같이(p3d-0.19.2): 떨어지면 셈만 — 몸은 떨어진 자리에 그대로
+  if (ev === 'fall') landAt = [b.pos.x, b.pos.z]; } };
 const settle = () => { let w = 0; while (mode() !== 'idle' && mode() !== 'ground' && w < 900) { run(1); w++; } run(6); };
 const rep = tag => { const c = ccInfo(K); console.log(`${tag.padEnd(22)} ${mode().padEnd(6)} 손 ${c ? c.hw.map(p => p.map(f2).join(',')).join(' | ') : '-'} · 발 ${c ? c.fb.map(p => (p ? p.map(f2).join(',') : '뜸')).join(' | ') : '-'} · 골반 ${f2(rig.bones.hips.getWorldPosition(V(0, 0, 0)).y)}`); };
 const cmd = (type, i, p) => { const n0 = seen.length; run(1, { look: p, cmd: [{ type, i, p }] }); settle(); const L = seen.slice(n0); if (E.VERB) for (const l of L) console.log('     ' + l);
@@ -54,10 +54,10 @@ for (const [type, i, p, name] of STEPS) {
   let r = cmd(type, i, p), tries = 0;
   while (!r.ok && tries < 3) { const k = keyFor(r.why); if (!k) break; holdKey(k, 0.6); tries++; r = cmd(type, i, p); }
   rep(`${r.ok ? '' : '✗ '}${name}${tries ? ` (몸 고침 ${tries})` : ''}`); if (!r.ok) { stuck = `${name}: ${r.why || '까닭 없음'}`; if (!E.GOON) break; }
-  // FALL=이름: 그 단계 뒤 손발을 모두 놓아 떨어뜨린다 → 떨어짐 1 · 오르기 전 자리로 다시인가
+  // FALL=이름: 그 단계 뒤 손발을 모두 놓아 떨어뜨린다 → 떨어짐 1 · 떨어진 자리에서 그대로 이어 하는가(오르기 전 자리로 옮기지 않음)
   if (E.FALL && name.includes(E.FALL)) { const y0 = sim.body.pos.y; run(1, { cmd: [0, 1].map(i => ({ type: 'release', limb: 'hand', i })).concat([0, 1].map(i => ({ type: 'release', limb: 'foot', i }))) }); run(5 * 120);
-    const ok = R.falls === 1 && respawnAt && R.phase === 'climb' && mode() === 'ground' && Math.hypot(respawnAt[0] - R.stand.pos[0], respawnAt[1] - R.stand.pos[2]) < 0.01;
-    console.log(`떨어짐 시험(${name} 뒤, 몸 자리 높이 ${f2(y0)}m에서 놓음): ${ok ? '통과' : '실패'} · 떨어짐 ${R.falls} · 다시 자리 ${respawnAt ? respawnAt.map(f2).join(',') : '없음'} (서 있던 자리 ${[R.stand.pos[0], R.stand.pos[2]].map(f2).join(',')}) · 지금 ${mode()} · 한 판 ${R.phase}`);
+    const now = [sim.body.pos.x, sim.body.pos.z], ok = R.falls === 1 && landAt && R.phase === 'climb' && mode() === 'ground' && Math.hypot(now[0] - landAt[0], now[1] - landAt[1]) < 0.3;
+    console.log(`떨어짐 시험(${name} 뒤, 몸 자리 높이 ${f2(y0)}m에서 놓음): ${ok ? '통과' : '실패'} · 떨어짐 ${R.falls} · 떨어진 자리 ${landAt ? landAt.map(f2).join(',') : '없음'} · 5초 뒤 ${now.map(f2).join(',')} (오르기 전 자리 ${[R.stand.pos[0], R.stand.pos[2]].map(f2).join(',')}) · 지금 ${mode()} · 한 판 ${R.phase}`);
     console.log(`한 판 사건: ${runEv.join(' · ')}`); process.exit(ok ? 0 : 1); }
 }
 // 3) 꼭대기: W를 눌러 올라서기 → 테라스에 서기

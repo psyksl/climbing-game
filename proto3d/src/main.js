@@ -346,7 +346,7 @@ Object.assign(runEnd.style, { position: 'fixed', top: '30%', left: '50%', transf
 document.body.appendChild(runHud); document.body.appendChild(runEnd);
 let runUiT = 0;
 function runUi() { if (!RUNST) return; const R = RUNST, goalY = world.alley.landing.min.y, h = Math.max(0, Math.min(sim.body.pos.y, goalY));
-  const st = R.phase === 'ready' ? '벽으로 가서 창턱을 클릭하면 시작' : R.phase === 'fell' ? '떨어졌어요 — 오르기 전 자리로 돌아가요' : R.phase === 'done' ? '도착!' : `높이 ${h.toFixed(1)} / ${goalY.toFixed(1)}m`;
+  const st = R.phase === 'ready' ? '벽으로 가서 창턱을 클릭하면 시작' : R.phase === 'done' ? '도착!' : `높이 ${h.toFixed(1)} / ${goalY.toFixed(1)}m${R.fellT > 0 ? ' · 떨어졌어요 — 여기서 다시 오르세요' : ''}`;
   runHud.textContent = `골목 · ${fmtTime(R.phase === 'done' ? R.doneT : R.t)} · 떨어짐 ${R.falls} · ${st}`;
   if (R.phase === 'done') { runEnd.innerHTML = `<div style="font-size:26px;font-weight:700">도착!</div><div>시간 ${fmtTime(R.doneT)} · 떨어짐 ${R.falls}</div><div>최고 기록 ${fmtTime(R.best)}${R.newBest ? ' · <b style="color:#ffd34a">새 기록!</b>' : ''}</div><div style="opacity:.75;font-size:14px;margin-top:6px">R = 처음부터 다시</div>`; runEnd.style.display = 'block'; }
   else runEnd.style.display = 'none'; }
@@ -354,7 +354,6 @@ function runTick(dt) { if (!RUNST) return; const K = sim.climb, b = sim.body;
   const ev = runStep(RUNST, { pos: [b.pos.x, b.pos.y, b.pos.z], yaw: b.yaw, onGround: !!b.onGround, onWall: !!(K.on || K.act), arrived: !!alleyArrive.done }, dt);
   if (ev) { const e = { k: K.tick, t: +(K.tick / 120).toFixed(3), type: 'run', limb: '', i: -1, name: '', why: `한 판: ${ev}` }; K.events.push(e); K.log.push(e); }
   if (ev === 'done') { try { localStorage.setItem(RUNKEY, String(RUNST.best)); } catch (e) { RUNST.newBest = RUNST.newBest && true; } }
-  if (ev === 'respawn') { reset(RUNST.stand); alleyArrive.t = 0; alleyArrive.done = null; }
   if (ev || ++runUiT >= 6) { runUiT = 0; runUi(); } }
 function gymStep(dt) { alleyStep(dt); runTick(dt); if (!world.gym) return; const K = sim.climb; courseStep(gym, { tick: sim.tick, on: K.on, onGround: !!body.onGround, pos: [body.pos.x, body.pos.y, body.pos.z], hands: K.hands.map(h => ({ st: h.st, box: h.st === 'hold' && h.edge ? h.edge.box : null })) }, dt); }
 // 코스 줄(p3d-0.15.2, GPT의 0.15.1 재검토 — 임시): 위에는 "자유 등반 · 코스 · 시도"만 짧게. 기록은 완등한 뒤에만, 손 홀드 색 준수(손만 검사하는 실험 규칙)는 진단(I)에서만 보인다
