@@ -132,10 +132,11 @@ export function ccEnterTick(S, inp, api) { if (!ccOn(S)) return false; const K =
   if (K.ccAirClicks && airClicksTick(S, inp, api)) return true;
   // p3d-0.22.5 배관: 손발 고르기에서는 배관을 누르면 붙는다(누름을 홀드보다 먼저 본다 — 배관 누름이면 여기서 쓴다)
   if (poleEnter(S, inp, api)) return true;
+  // p3d-0.22.6 사다리도 누르면 붙는다(배관과 같음 — ladder.js)
+  if (ladderEnter(S, inp, api)) return true;
   // p3d-0.18.5: 누른 홀드로 붙기 · 공중에서 잡기(clickTick) — 손발 고르기(ccPick)에서만
   if (K.ccClick && clickTick(S, inp, api)) return true;
-  // p3d-0.21.0 사다리: 사다리 앞에서 사다리 쪽으로 걸으면 붙는다(손발 고르기에서도 — 홀드가 아닌 기구)
-  if (ladderEnter(S, inp, api)) return true;
+  // p3d-0.21.2 철봉 · p3d-0.21.4 덕트
   if (barEnter(S, inp, api)) return true;
   if (duckEnter(S, inp, api)) return true;
   if (stepEnter(S, inp, api)) return true;

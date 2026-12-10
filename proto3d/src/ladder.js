@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { DIM } from './rig.js';
 import { actPrep } from './clipact.js';
 import { blenderToGame } from './alley.js';
-import { begin, lerpF, phases, limbAt } from './clipclimb.js';
+import { begin, lerpF, phases, limbAt, ccPickOn } from './clipclimb.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
 const sm = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
@@ -17,7 +17,7 @@ const rotY = (p, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); return V(
 // WR = 잡은 손목의 자리(가로대 가운데에서 사람 쪽 · 위) · FT = 디딘 발볼(가로대 윗면 위) · NEAR = 붙는 거리(사다리 면에서 사람 쪽) · SIDE = 옆 여유 · SLIDE = 시작 동작에서 몸이 사다리 자리로 미끄러져 드는 장면 수
 // START_HAND = 시작 동작에서 손이 가로대에 닿는 가장 이른 장면(동작은 장면 6에 닿는데 우리 첫 손 가로대가 동작보다 23cm 높아 몸이 덜 오른 그때는 팔이 닿지 않았다 — 왼손 17cm 모자람)
 export const LD = { START: 'UTA Ladder_Climb_Up_Start', UP: 'UTA Ladder_Climb_Up_Loop', DOWN: 'UTA Ladder_Climb_Down_Loop', END: 'UTA Ladder_Climb_End_toPlatform', IDLE: 'UTA Ladder_Climb_Idle',
-  PLANE: 0.49, HANDS: 5, END_RISE: 1.49, WR: [0.085, -0.02], FT: 0.02, NEAR: [0.05, 1.0], SIDE: 0.12, SLIDE: 6, START_HAND: 9, TB: 0.25, TB_LOOP: 0.06, RATE: 1.0 };
+  PLANE: 0.49, HANDS: 5, END_RISE: 1.49, WR: [0.085, -0.02], FT: 0.02, NEAR: [0.05, 1.0], SIDE: 0.12, CLICK_R: 0.2, SLIDE: 6, START_HAND: 9, TB: 0.25, TB_LOOP: 0.06, RATE: 1.0 };
 export const ladderOn = S => !!(S.acts && S.acts.clips && S.acts.clips[LD.UP] && S.acts.clips[LD.START]);
 
 // 맵 자료(traversal.json의 action 'ladder')에서 사다리를 읽는다(맵마다 한 번)
@@ -59,10 +59,19 @@ function segStart(S, api, A, kind, tb = LD.TB) { const L = A.lad, r = A.r, I = a
   return true; }
 
 // 땅에서 붙기: 사다리 앞에서 사다리 쪽으로 걸음
+// p3d-0.22.6 사용자 요청 "사다리도 클릭해서 잡게": 손발 고르기(ccPick)에서는 사다리를 누른 걸음에만 붙는다(걸어 부딪혀서는 안 붙음 — 배관과 같다).
+//   누른 곳 = 사다리 폭 ± CLICK_R · 사다리 면 앞뒤 −0.15~0.4m · 땅 ~ 꼭대기 +0.3m. 선 자리가 안 맞으면 까닭 글.
 export function ladderEnter(S, inp, api) { if (!ladderOn(S)) return false; const b = S.body, K = S.climb; if (!b.onGround || inp.auto) return false;
-  const m = V(inp.mx || 0, 0, inp.mz || 0); if (m.length() < 0.3) return false; m.normalize();
+  const pick = ccPickOn(S), c = pick ? K.ccClick : null; let m = null;
+  if (pick) { if (!c || c.type !== 'hand') return false; }
+  else { m = V(inp.mx || 0, 0, inp.mz || 0); if (m.length() < 0.3) return false; m.normalize(); }
   for (const L of ladders(S.worldAll || S.world)) { const d = b.pos.clone().sub(L.c), out = d.dot(L.n), lat = d.dot(L.side);
-    if (m.dot(L.n) > -0.6 || out < LD.NEAR[0] || out > LD.NEAR[1] || Math.abs(lat) > L.width / 2 + LD.SIDE || Math.abs(b.pos.y - L.floorY) > 0.1) continue;
+    if (pick) { const q = (c.w || c.p).clone().sub(L.c), qo = q.dot(L.n), ql = q.dot(L.side), qy = (c.w || c.p).y;
+      if (Math.abs(ql) > L.width / 2 + LD.CLICK_R || qo < -0.15 || qo > 0.4 || qy < L.floorY - 0.1 || qy > L.top + 0.3) continue;
+      K.ccClick = null;
+      const why = Math.abs(b.pos.y - L.floorY) > 0.1 ? '사다리 아래 땅에서 누르세요' : out < LD.NEAR[0] ? '사다리에서 조금 물러서서 누르세요' : out > LD.NEAR[1] || Math.abs(lat) > L.width / 2 + LD.SIDE ? '사다리 앞으로 가서 누르세요' : '';
+      if (why) { K.ccWhy = why; api.note(S, 'cc', null, 0, `사다리: ${why}`, { out: +out.toFixed(2), lat: +lat.toFixed(2) }); return false; } }
+    else if (m.dot(L.n) > -0.6 || out < LD.NEAR[0] || out > LD.NEAR[1] || Math.abs(lat) > L.width / 2 + LD.SIDE || Math.abs(b.pos.y - L.floorY) > 0.1) continue;
     K.on = true; K.exited = false; K.mt = null; K.pj = null; K.push = null; K.blend = null; b.onGround = false; b.vel.set(0, 0, 0); b.push = null; b.charging = false; b.charge = 0;
     for (const F of K.feet) { F.st = 'free'; F.load = 0; } for (const H of K.hands) { H.st = 'free'; H.edge = null; }
     const A = K.act = { kind: 'cc', pick: false, lad: L, r: L.rs, yaw: L.yaw, n: L.n.clone(), hw: [null, null], g: [null, null], fb: [null, null], ht: [null, null], ft: [null, null], O: V(), w: 0, lead: 0, out: 0, floorY: L.floorY, hw1: null };

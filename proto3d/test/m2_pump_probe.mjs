@@ -27,8 +27,9 @@ const res = [];
 // 덕트(M2-4): 몸 마디가 덕트 상자 안에 든 가장 깊은 값(m) — 머리 꼭대기·목·가슴·팔
 const { worldPos } = await imp('ik.js'), DUCT = world.boxes.find(x => x.name === 'Overhead service duct');
 // p3d-0.22.5: 배관은 눌러서 붙는다 — 가장 가까운 배관의 가슴 높이를 오른손으로 누름
-const { poles } = await imp('pole.js');
+const { poles } = await imp('pole.js'), { ladders } = await imp('ladder.js');
 const poleClick = () => { const b = sim.body, L = poles(world).reduce((a, x) => Math.hypot(x.axis.x - b.pos.x, x.axis.z - b.pos.z) < Math.hypot(a.axis.x - b.pos.x, a.axis.z - b.pos.z) ? x : a), p = [L.axis.x, b.pos.y + 1.3, L.axis.z]; run(1, { cmd: [{ type: 'hand', i: 1, p, w: p }] }); };
+const ladClick = () => { const b = sim.body, L = ladders(world).reduce((a, x) => b.pos.distanceTo(x.c) < b.pos.distanceTo(a.c) ? x : a), p = [L.c.x, b.pos.y + 1.3, L.c.z]; run(1, { cmd: [{ type: 'hand', i: 1, p, w: p }] }); };
 const ductIn = () => { const B = rig.bones, hd = worldPos(B.head); let w = 0; for (const p of [hd.clone().setY(hd.y + 0.23), ...['neck', 'chest', 'spine', 'upperArm.L', 'upperArm.R', 'foreArm.L', 'foreArm.R', 'hand.L', 'hand.R'].map(k => worldPos(B[k]))])
   w = Math.max(w, Math.min(p.x - DUCT.min.x, DUCT.max.x - p.x, p.y - DUCT.min.y, DUCT.max.y - p.y, p.z - DUCT.min.z, DUCT.max.z - p.z)); return w; };
 const SCENES = {
@@ -54,18 +55,19 @@ const SCENES = {
   vaultNear() { put(2.37, 3.42, 1.75, Math.PI / 2); const a = cmd('hand', 0, [2.67, 4.34, 1.75]); rep(`붙어 서서 누름 ${a.why}`); return mode() === 'ground' && /물러서/.test(a.why); },
   vault() { put(1.9, 3.42, 1.75, Math.PI / 2); rep('화물 난간 앞'); const a = cmd('hand', 0, [2.67, 4.34, 1.75]); run(120); rep(`난간 넘기 ${a.why}`); return sim.body.pos.x > 2.8 && sim.body.pos.y > 3.3; },
   // 사다리(M2-2): 사다리 앞(게임 z 3.6)에서 사다리 쪽으로 걸음 → 붙음 → W를 누르고 있음 → 위 발판(3.42)에 섬
-  ladder() { put(-6.15, 0, 3.6, Math.PI); rep('사다리 앞'); let on = false, t = 0;
+  ladder() { put(-6.15, 0, 3.6, Math.PI); ladClick(); rep('사다리 앞'); let on = false, t = 0;
     for (; t < 1200; t++) { run(1, { mz: -1, cy: 1 }); if (K.act && K.act.lad) on = true; if (on && mode() === 'ground') break; } run(60); rep(`W ${(t / 120).toFixed(1)}초 뒤`); return on && Math.abs(sim.body.pos.y - 3.42) < 0.05 && sim.body.pos.z < 2.6; },
   // 사다리 내려가기: 붙어 반복 한 번 오르고 S를 누르고 있음 → 땅에 섬
-  ladderDown() { put(-6.15, 0, 3.6, Math.PI); let top = -1; for (let t = 0; t < 190; t++) { run(1, { mz: -1, cy: 1 }); if (K.act && K.act.lad) top = Math.max(top, K.act.plan.r1); } rep(`1.6초 오름 · 발 가로대 ${top}`);
+  ladderDown() { put(-6.15, 0, 3.6, Math.PI); ladClick(); let top = -1; for (let t = 0; t < 190; t++) { run(1, { mz: -1, cy: 1 }); if (K.act && K.act.lad) top = Math.max(top, K.act.plan.r1); } rep(`1.6초 오름 · 발 가로대 ${top}`);
     let t = 0; for (; t < 1200 && mode() !== 'ground'; t++) run(1, { cy: -1 }); run(60); rep(`S ${(t / 120).toFixed(1)}초 뒤`); return mode() === 'ground' && Math.abs(sim.body.pos.y) < 0.05 && top >= 3; },
   // 사다리 손 놓기: 오르다 Space → 떨어져 땅에 섬
-  ladderDrop() { put(-6.15, 0, 3.6, Math.PI); for (let t = 0; t < 180; t++) run(1, { mz: -1, cy: 1 }); const y0 = sim.body.pos.y; run(1, { jump: true }); for (let t = 0; t < 360; t++) run(1); rep(`손 놓음(몸 높이 ${f2(y0)}에서)`); return y0 > 0.5 && mode() === 'ground' && Math.abs(sim.body.pos.y) < 0.05; },
+  ladderDrop() { put(-6.15, 0, 3.6, Math.PI); ladClick(); for (let t = 0; t < 180; t++) run(1, { mz: -1, cy: 1 }); const y0 = sim.body.pos.y; run(1, { jump: true }); for (let t = 0; t < 360; t++) run(1); rep(`손 놓음(몸 높이 ${f2(y0)}에서)`); return y0 > 0.5 && mode() === 'ground' && Math.abs(sim.body.pos.y) < 0.05; },
   // 세로 배관(M2-3): 배관 앞(게임 z 4.7)에서 배관 쪽으로 걸음 → 붙음 → W를 누르고 있음 → 꼭대기에서 옆 발판 턱으로 건너 잡음 → W 올라서기 → 발판(3.42)에 섬
   pole() { put(4.92, 0, 4.7, Math.PI); poleClick(); rep('배관 앞'); let on = false, hang = false, top = 0, t = 0, n0 = seen.length;
     for (; t < 2400; t++) { run(1, { mz: -1, cy: 1 }); if (K.act && K.act.pole) { on = true; top = Math.max(top, K.act.oy); } else if (on && K.act && K.act.kind === 'cc') hang = true; if (on && mode() === 'ground') break; }
     run(60); if (E.VERB) for (const l of seen.slice(n0)) console.log('       ' + l); rep(`W ${(t / 120).toFixed(1)}초 뒤 · 배관 최고 틀 ${f2(top)} · 건너 잡음 ${hang}`); return on && hang && Math.abs(sim.body.pos.y - 3.42) < 0.05 && sim.body.pos.z < 3.1; },
   // p3d-0.22.5 배관 쪽으로 걷기만 하면(W) 붙지 않음 — 누르지 않았으므로
+  ladderNoWalk() { put(-6.15, 0, 3.6, Math.PI); let on = false; for (let t = 0; t < 360; t++) { run(1, { mz: -1, cy: 1 }); if (K.act && K.act.lad) on = true; } rep(`3초 걸음 · 붙음 ${on}`); return !on; },
   poleNoWalk() { put(4.92, 0, 4.7, Math.PI); let on = false; for (let t = 0; t < 360; t++) { run(1, { mz: -1, cy: 1 }); if (K.act && K.act.pole) on = true; } rep(`3초 걸음 · 붙음 ${on}`); return !on; },
   // 배관 내려가기: 2초 오르고 S를 누르고 있음 → 땅에 섬
   poleDown() { put(4.92, 0, 4.7, Math.PI); poleClick(); let top = 0; for (let t = 0; t < 240; t++) { run(1, { mz: -1, cy: 1 }); if (K.act && K.act.pole) top = Math.max(top, K.act.plan.to); } rep(`2초 오름 · 틀 ${f2(top)}`);
