@@ -10,7 +10,7 @@ const THREE = await import('three'); const { buildCharacter, DIM } = await imp('
 const { poles } = await imp('pole.js'), { walkable, groundWalk } = await imp('world.js');
 const UTA = path.join(HERE, '../assets_local/uta'); if (!fs.existsSync(path.join(UTA, 'acts_merged.json'))) { console.log('받은 동작 자료 없음'); process.exit(0); }
 const ACTS = JSON.parse(fs.readFileSync(path.join(UTA, 'acts_merged.json'), 'utf8')), CLIPS = JSON.parse(fs.readFileSync(path.join(UTA, 'clips_uta.json'), 'utf8'));
-const MAPS = { quay: '부두사무동_R7', alley: '골목_p3d-0.17.38', pump: '양수장_p3d-0.20.0' }, DIR = path.join(HERE, '../docs', MAPS[E.MAP || 'quay']), rd = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
+const MAPS = { quay: '부두사무동_R7', quay8: '부두사무동_R8', alley: '골목_p3d-0.17.38', pump: '양수장_p3d-0.20.0' }, DIR = path.join(HERE, '../docs', MAPS[E.MAP || 'quay']), rd = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
 const trav = fs.existsSync(path.join(DIR, 'traversal.json')) ? rd('traversal.json') : null;
 const world = makeAlleyWorld({ map: rd('alley-map.json'), coll: rd('alley-collision.json'), trav }, { gripAll: true }), rig = buildCharacter(), sim = makeSim(rig, world, CLIPS, ACTS);
 const OPT = { clipClimb: true, ccPick: true, topUta: true, topClip: true, posture: 'fb', powerJump: true, relJump: true, bodyKeys: true };
@@ -18,7 +18,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), f2 = v => v.toFixed(2), ARM =
 sim.reset(world.spawn); Object.assign(sim.opt, OPT);
 // ---- 입력(m2_quay_run과 같은 꼴)
 let evs = []; const mode = () => { const k = K(); return k.act ? (k.act.kind === 'cc' ? k.act.mode : k.act.kind) : k.on ? 'wall' : 'ground'; };
-const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { const cmd = inp.cmd && i === 0 ? inp.cmd : [], x = { mx: 0, mz: 0, cx: 0, cy: 0, ...inp, cmd }; sim.step(x); for (const e of K().events) if (e.type === 'cc' || e.type === 'mantle' || e.why) evs.push(e.why || e.type); } };
+let steps = 0; const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { steps++; const cmd = inp.cmd && i === 0 ? inp.cmd : [], x = { mx: 0, mz: 0, cx: 0, cy: 0, ...inp, cmd }; sim.step(x); for (const e of K().events) if (e.type === 'cc' || e.type === 'mantle' || e.why) evs.push(e.why || e.type); } };
 const settle = () => { let w = 0; while (mode() !== 'idle' && mode() !== 'ground' && w < 900) { run(1); w++; } run(+(E.SETTLE || 6)); };
 const cmd = (type, i, p) => { run(1, { look: p, cmd: [{ type, i, p, hold: true }] }); for (let w = 0; w < 240 && mode() === 'ground'; w++) run(1, { look: p }); settle(); };
 const holdKey = (k, sec) => { for (let i = 0; i < Math.round(sec * 120); i++) { run(1, k); const a = K().act; if (a && a.kind !== 'cc') { for (let j = 0; j < 900 && mode() !== 'ground'; j++) run(1, k); break; } } settle(); };
@@ -82,6 +82,36 @@ function doMove(m) { evs = [];
   else if (m.type === 'pole') { const [ax, az] = m.ax, [nx, nz] = m.n; if (!walkTo(ax + nx * 0.6, az + nz * 0.6)) return '못 걸어감'; const p = [ax, sim.body.pos.y + 1.3, az]; run(1, { cmd: [{ type: 'hand', i: 1, p, w: p }] });
     let on = false; for (let t = 0; t < 20 * 120; t++) { const A = K().act || {}; const top = !!(A.pole && A.topWhy); run(1, top ? { cx: m.cx } : { cy: 1 }); if ((K().act || {}).pole) on = true; if (on && mode() === 'ground') break; } settle(); run(60); if (!on) return '배관에 못 붙음'; }
   return null; }
+// ---- 다시 틀기(REPLAY=결과.json): 검사기가 찾은 길을 처음 자리부터 이어서 넣는다(저장 자세로 건너뛰지 않음)
+//   길 고르기 = 지나야 할 자리(VIA: "x,높이아래,높이위,가로반폭" 여럿을 ;로)를 지나 정상까지 이동이 가장 적은 길 · 이동마다 같은 종류 후보를 지금 자세에서 다시 만들어 목표 자세에 닿는 것을 씀
+//   그다음 처음부터 고른 이동만 그대로 다시 넣어(되돌리기 없음) 정상 도착을 확인한다
+if (E.REPLAY) {
+  const G = JSON.parse(fs.readFileSync(E.REPLAY, 'utf8')), N = G.nodes, out = new Map(), inn = new Map();
+  for (const e of G.edges) { if (!N[e.a].live || !N[e.b].live) continue; (out.get(e.a) || out.set(e.a, []).get(e.a)).push(e); (inn.get(e.b) || inn.set(e.b, []).get(e.b)).push(e); }
+  const bfs = (src, adj, nx) => { const d = new Map(src.map(v => [v, 0])), pr = new Map(), Q = [...src]; while (Q.length) { const v = Q.shift(); for (const e of adj.get(v) || []) { const w = nx(e); if (!d.has(w)) { d.set(w, d.get(v) + 1); pr.set(w, e); Q.push(w); } } } return { d, pr }; };
+  const F = bfs([0], out, e => e.b), B = bfs(N.filter(n => n.summit).map(n => n.id), inn, e => e.a);
+  const pathVia = vias => { let cur = 0, P = [];
+    for (const v of [...vias, null]) { const Fc = cur === 0 ? F : bfs([cur], out, e => e.b), ok = v ? N.filter(n => n.live && Fc.d.has(n.id) && B.d.has(n.id) && n.pos[1] >= v[1] && n.pos[1] <= v[2] && Math.abs(n.pos[0] - v[0]) <= v[3]) : N.filter(n => n.summit && Fc.d.has(n.id));
+      if (!ok.length) return null; const t = ok.sort((a, b) => (Fc.d.get(a.id) + (v ? B.d.get(a.id) : 0)) - (Fc.d.get(b.id) + (v ? B.d.get(b.id) : 0)))[0]; const seg = []; let x = t.id; while (x !== cur) { const e = Fc.pr.get(x); seg.unshift(e); x = e.a; } P = P.concat(seg); cur = t.id; }
+    return P; };
+  const same = (m, e) => m.type === e.type && (!e.p || !m.p || Math.hypot(m.p[0] - e.p[0], m.p[1] - e.p[1], m.p[2] - e.p[2]) < 0.02) && (e.i === undefined || m.i === undefined || m.i === e.i);
+  const RUNS = (E.VIA || '').split('|').filter(Boolean).map(r => { const [name, ...vv] = r.split(':'); return { name, vias: vv.join(':').split(';').filter(Boolean).map(s => s.split(',').map(Number)) }; });
+  const res = [];
+  for (const R of RUNS) { const P = pathVia(R.vias); if (!P) { console.log(`${R.name}: 그 자리를 지나 정상까지 이어진 길이 검사 결과에 없음`); res.push({ name: R.name, ok: false, why: '길 없음' }); continue; }
+    sim.reset(world.spawn); Object.assign(sim.opt, OPT); run(30); steps = 0; const chosen = []; let fail = null, k = 0;
+    for (const e of P) { k++; const tgt = N[e.b], cand = e.mv ? [e.mv] : [];
+      if (!cand.length) { const D = describe(), ms = D && D.kind === 'wall' ? wallMoves(D) : standMoves(D); for (const m of ms) if (same(m, e)) cand.push(m); if (e.type === 'hand' || e.type === 'foot') cand.unshift({ type: e.type, i: e.i, p: e.p, tier: e.tier }); }
+      const s0 = sim.save(), st0 = steps; let pick = null, best = null;
+      for (const m of cand) { sim.load(s0); steps = st0; const why = doMove(m), d = why ? null : describe(); if (!d) continue; const sc = d.key === tgt.key ? 3 : d.cell === tgt.cell ? 2 : (d.summit || d.y > N[e.a].y - 0.3) && d.key !== N[e.a].key ? 1 : 0; if (sc > (best ? best.sc : 0)) best = { m, sc }; if (sc === 3) break; }
+      if (!best) { fail = { k, at: N[e.a].pos, want: e.type, ev: evs.slice(-3) }; break; }
+      sim.load(s0); steps = st0; doMove(best.m); chosen.push(best.m); if (describe() && describe().summit) break; }
+    const t1 = steps / 120; let ok2 = false, t2 = 0;
+    if (!fail) { sim.reset(world.spawn); Object.assign(sim.opt, OPT); run(30); steps = 0; for (const m of chosen) doMove(m); const d = describe(); ok2 = !!(d && d.summit) || landed(); t2 = steps / 120; }
+    const c = {}; for (const m of chosen) c[m.type] = (c[m.type] || 0) + 1;
+    const line = `${R.name}: 길 이동 ${P.length} · ${fail ? `${fail.k}번째 이동(${fail.want}) 못 함 — 자리 ${fail.at.map(f2).join(',')} · ${fail.ev.join(' / ')}` : `처음부터 다시 넣기 ${ok2 ? '정상 도착' : '정상 못 감'} · 게임 시간 ${t2.toFixed(1)}초`} · (${Object.entries(c).map(([a, b]) => `${a} ${b}`).join(' · ')}) · 지나는 높이 12m 자리 x ${(N.filter((n, i) => P.some(e => e.b === n.id) && Math.abs(n.pos[1] - 12) < 0.75).map(n => f2(n.pos[0]))[0]) || '-'}`;
+    console.log(line); res.push({ name: R.name, ok: !fail && ok2, t: t2, moves: chosen.length, count: c, fail, path: P.map(e => e.b) }); }
+  if (E.ROUT) fs.writeFileSync(E.ROUT, JSON.stringify(res));
+  process.exit(0); }
 // ---- 탐색
 const t0 = Date.now(), MAXN = +(E.MAXN || 2500), MAXT = +(E.MAXT || 1800); run(30);
 addNode(describe(), null);
@@ -93,7 +123,7 @@ while (queue.length && nodes.length < MAXN && (Date.now() - t0) / 1000 < MAXT) {
     if (d && d.key === n.key && !why && !evs.some(e => /못|없음|닿지|거부|막/.test(e))) { nSame++; if (m.tier === 'direct' || m.tier === 'body') nSameP++; continue; }
     if (!d || d.key === n.key) { const w = why || evs.filter(e => /못|없음|닿지|거부|막/.test(e)).slice(-1)[0] || `끝 상태 ${mode()}`; { const k = `${m.type}: ${w}`.replace(/\(\d+cm\)|\d+cm/g, ''); failWhy.set(k, (failWhy.get(k) || 0) + 1); } if (m.tier === 'direct' || m.tier === 'body') probeMiss.push({ n: n.id, m, w }); (n.fails || (n.fails = [])).push(`${m.type}: ${w}`.slice(0, 80)); continue; }
     if (d.kind === 'stand' && d.y < n.y - 0.5 && n.kind === 'wall') { (n.fails || (n.fails = [])).push(`${m.type}: 떨어짐`); failWhy.set('떨어짐', (failWhy.get('떨어짐') || 0) + 1); continue; }
-    const r = addNode(d, { from: n.id, m }); edges.push({ a: n.id, b: r.n.id, type: m.type, tier: m.tier, i: m.i, p: m.p && (m.p.toArray ? m.p.toArray() : m.p), merged: !!r.merged, ev: evs.slice(-4) }); n.ok++;
+    const r = addNode(d, { from: n.id, m }); edges.push({ a: n.id, b: r.n.id, type: m.type, tier: m.tier, i: m.i, p: m.p && (m.p.toArray ? m.p.toArray() : m.p), merged: !!r.merged, ev: evs.slice(-4), mv: m }); n.ok++;
     if (r.fresh && r.n.summit) console.log(`  정상 도착 자세 ${r.n.id} (${((Date.now() - t0) / 1000).toFixed(0)}초 · 자세 ${nodes.length})`); }
   if (E.VERB || nExp % 100 === 0) console.log(`  펼침 ${nExp} · 자세 ${nodes.length} · 대기 ${queue.length} · 가장 높이 ${f2(Math.max(...nodes.map(x => x.top)))}m · ${((Date.now() - t0) / 1000).toFixed(0)}초`); }
 const tAll = (Date.now() - t0) / 1000;

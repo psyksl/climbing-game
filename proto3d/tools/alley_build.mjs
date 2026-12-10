@@ -5,7 +5,8 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 // p3d-0.20.0 MAP=pump = 제4양수장(docs/양수장_p3d-0.20.0 — 같은 자료 형식 + traversal.json) · p3d-0.22.0 MAP=quay = 부두 사무동(tools/r5_map.mjs로 옮긴 것 — p3d-0.22.4부터 R7)
 const MAPS = { alley: { dir: '골목_p3d-0.17.38', glb: 'Alley_Terrace.glb', title: '골목 시험 — 서원 수리점' }, pump: { dir: '양수장_p3d-0.20.0', glb: 'Pump_Station_04.glb', title: '제4양수장', trav: 'traversal.json' },
-  quay: { dir: '부두사무동_R7', glb: 'Quay_Office_R7.glb', title: '부두 사무동', trav: 'traversal.json' } };
+  quay: { dir: '부두사무동_R7', glb: 'Quay_Office_R7.glb', title: '부두 사무동', trav: 'traversal.json' },
+  quay8: { dir: '부두사무동_R8', glb: 'Quay_Office_R8.glb', title: '부두 사무동 R8', trav: 'traversal.json' } };
 const M = MAPS[process.env.MAP || 'alley']; if (!M) throw new Error('MAP = ' + Object.keys(MAPS).join(' | '));
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = path.join(HERE, '../docs', M.dir), [src, out] = process.argv.slice(2);
 if (!src || !out) { console.error('사용: node tools/alley_build.mjs 빌드.html 출력.html'); process.exit(1); }

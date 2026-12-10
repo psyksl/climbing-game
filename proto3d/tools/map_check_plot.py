@@ -1,7 +1,7 @@
 # p3d-0.22.11 맵 검사기 결과 그림(GPT 요청 묶음용) — test/map_check.mjs의 OUT JSON을 읽어 앞에서 본 그림 한 장.
 #   점: 찾은 자세(초록 = 정상까지 이어짐 · 회색 = 막힘) · 빨간 X = 막힌 곳 중 높은 것 · 파란 선 = 가장 짧은 길 · 점선 = 높이 경계와 통로 수.
 #   뒤 그림: 충돌 상자(앞에서 본 모양 — Blender Z-up 좌표의 x·z).
-# 사용: python3 -I tools/map_check_plot.py <결과.json> <alley-collision.json> <출력.png> [제목]
+# 사용: python3 -I tools/map_check_plot.py <결과.json> <alley-collision.json> <출력.png> [제목]   (같은 폴더의 alley-map.json 접촉 상자도 그림)
 import json, sys
 from collections import deque
 import matplotlib
@@ -20,6 +20,11 @@ res, coll, out = sys.argv[1:4]
 title = sys.argv[4] if len(sys.argv) > 4 else ''
 d = json.load(open(res))
 boxes = json.load(open(coll))['boxes']
+# 같은 폴더의 alley-map.json 접촉 상자도 뒤 그림에 더함(R8처럼 몸 충돌 상자가 몇 개뿐인 맵)
+import os
+_m = os.path.join(os.path.dirname(coll), 'alley-map.json')
+if os.path.exists(_m):
+    boxes = boxes + json.load(open(_m)).get('features', [])
 N, E = d['nodes'], d['edges']
 
 # 가장 짧은 길: 처음 자세(0)에서 정상 자세까지 이동 수가 가장 적은 길

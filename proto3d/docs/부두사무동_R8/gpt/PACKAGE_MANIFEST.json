@@ -1,0 +1,214 @@
+{
+  "files": [
+    {
+      "path": "00_READ_FIRST.md",
+      "bytes": 2969,
+      "sha256": "db0874879c94a9562a2412a836a8e17dbceb5f3cb6b6d0f72b258a6a7f093c7c"
+    },
+    {
+      "path": "01_CHANGES_AND_MEASUREMENTS.md",
+      "bytes": 6266,
+      "sha256": "48877c7519f8b595d4141eb97511357db50ab809c9eaa884cc25911d6ab34bf0"
+    },
+    {
+      "path": "02_IMPORT_AND_GAME_CHECK.md",
+      "bytes": 3457,
+      "sha256": "0499929e303cb4a7e84fa102e65a26ebc66b4830d6db707a51950d18a254e1e5"
+    },
+    {
+      "path": "03_ROUTE_GUIDE.md",
+      "bytes": 1764,
+      "sha256": "77ea5c86d819a36d9e9864cb11ad04fa4904453f06872829d1ae68cedadd5dc3"
+    },
+    {
+      "path": "CLAUDE_MESSAGE.txt",
+      "bytes": 1096,
+      "sha256": "cf29cdc9c63b8b1d1731fcae21dab3b3a5c26fd7dbe3b02acf75c762edcce7e1"
+    },
+    {
+      "path": "THIRD_PARTY_NOTICES.md",
+      "bytes": 1309,
+      "sha256": "d0d853630798ab99d228aa2cc3208263101b61fe922d802f04751cc60f7b8c22"
+    },
+    {
+      "path": "building/alley-collision.json",
+      "bytes": 867,
+      "sha256": "3f959e6d869060d68c55489f6406be95d9eedb6184ab0e56e4c6fb62a92a7a5e"
+    },
+    {
+      "path": "building/alley-map.json",
+      "bytes": 142838,
+      "sha256": "92ee210ef32ec354f4d9c389fc691a5bd5ac304a7751dfd3475c32681e148374"
+    },
+    {
+      "path": "building/building.glb",
+      "bytes": 1947112,
+      "sha256": "62a5971af39e49fdb58166dfb8195da871b9fff18bda6d9ff15ea3ff93033f6c"
+    },
+    {
+      "path": "building/building.json",
+      "bytes": 249993,
+      "sha256": "ab5195d4bae183e3a0c53c19ea93aeb76db603dd1246d9544aef62994ae34285"
+    },
+    {
+      "path": "building/building_Collision.glb",
+      "bytes": 259560,
+      "sha256": "86253715a6e170d0ac655095329cc7861cca22d96a8f11c8254986d6bcbde114"
+    },
+    {
+      "path": "building/r8_box_catalog.json",
+      "bytes": 66811,
+      "sha256": "6b7bcff04d14e764def52a9c90764c6fde230e946244c31a2a2780a2cdf377fc"
+    },
+    {
+      "path": "building/r8_stage_catalog.json",
+      "bytes": 1967,
+      "sha256": "c6008c5d0ce3b5bbb877259588aaedeebb33062abab0440a39c6d036a040a3c1"
+    },
+    {
+      "path": "building/traversal.json",
+      "bytes": 12687,
+      "sha256": "ff3fee5b08e60409088d76a3fe22a002fe10064056d2a99ff1270b0e8268bfd1"
+    },
+    {
+      "path": "checks/PROVENANCE.json",
+      "bytes": 1531,
+      "sha256": "199fb1135b13729c9215fc66d8a7cc3b926d39db7c4058c45871eed4937a9bcf"
+    },
+    {
+      "path": "checks/authored_graph.json",
+      "bytes": 249371,
+      "sha256": "eab195a1044ce39aa1a516e65f2029c27cf4c70833cd3c0701d5dd3a5ec895c0"
+    },
+    {
+      "path": "checks/authored_topology.json",
+      "bytes": 5245,
+      "sha256": "da263562811de188035ae9712b1aa3f197e30dc27a6ddbe2282c2d49f86656b3"
+    },
+    {
+      "path": "checks/geometry_validation.json",
+      "bytes": 17968,
+      "sha256": "a7d2aa15787894c86f8d4b92ded1495dfaeb14234f42fb00d1fb7dcfaa7410b8"
+    },
+    {
+      "path": "checks/import_validation.json",
+      "bytes": 120,
+      "sha256": "4277662ad4e1c16978588c2151d26e36e99e6cfc71a83c36b452c91261f238ea"
+    },
+    {
+      "path": "checks/preview_validation.json",
+      "bytes": 162,
+      "sha256": "72956c95bc8380d0465b3a62e30d2ddf0b021b3d5b5599a3cb7bde1f68c03a7b"
+    },
+    {
+      "path": "checks/reproducibility.json",
+      "bytes": 2118,
+      "sha256": "df5fa13cf8d2877fff02b4214c668bac5904efa4a38be1f9f0a2aac1649c056d"
+    },
+    {
+      "path": "reference/MAP_CHECKER.md",
+      "bytes": 9914,
+      "sha256": "df63622403f41637cb221fb2b58750cbebf3bb07952f2ac64a8caa47c3d12895"
+    },
+    {
+      "path": "reference/PRIOR_VARIETY_REQUEST.md",
+      "bytes": 5469,
+      "sha256": "82e6bd834a33ca92dae16f7e42b5c4558923af164b47c61f4216cac9e43737c8"
+    },
+    {
+      "path": "reference/R7_checker_front.png",
+      "bytes": 172770,
+      "sha256": "1a4416ce890cffb00cd6dc992441b4bf638776579ff13474d7fc2388c7c21249"
+    },
+    {
+      "path": "reference/REQUEST_R8.md",
+      "bytes": 9429,
+      "sha256": "16cddf35256443a74b4aa7808379c35055200f2f21cd715fbe5d7c78f8cac648"
+    },
+    {
+      "path": "reference/USER_CLARIFICATION.md",
+      "bytes": 616,
+      "sha256": "4c1b222054baad73a04757ebb32bf37ac960b2cbcfe6f17f4b027b98abecb738"
+    },
+    {
+      "path": "reference/quay_R7_map_check.json",
+      "bytes": 317215,
+      "sha256": "c3b4e3f9353258e16946b40f35ad3e61b21109f8f178b6a78b5627f84aaf41a2"
+    },
+    {
+      "path": "shots/R8_authored_topology.png",
+      "bytes": 145194,
+      "sha256": "5e7b7658b662e629b8e70c6b4112906f784251116ceb924f558ff056bdcb42fd"
+    },
+    {
+      "path": "shots/R8_front.png",
+      "bytes": 2349656,
+      "sha256": "6369cee5764fd71254bcab55792e78793f599ac2f05da3c53529e601084de712"
+    },
+    {
+      "path": "shots/R8_middle.png",
+      "bytes": 2769966,
+      "sha256": "360eef913c730cf366cff549f549ac464edb9ac4535333bb94ae9692b821b6a3"
+    },
+    {
+      "path": "shots/R8_overview.png",
+      "bytes": 2196693,
+      "sha256": "7009a07ff7e490af21d99cd2cfa3c6c42d84e5035326db86e878df30115a72b4"
+    },
+    {
+      "path": "shots/R8_overview_review.jpg",
+      "bytes": 132705,
+      "sha256": "83d4011468173dac20c915610ef17514042f9b7120dd9f2c8c448a1a76eaac2d"
+    },
+    {
+      "path": "shots/R8_upper.png",
+      "bytes": 2642047,
+      "sha256": "9a298e4ecb51d80e48d536edb3a49cebc6972875b2a8f4a8b84747cdd2a5b2a1"
+    },
+    {
+      "path": "shots/render_metadata.json",
+      "bytes": 896,
+      "sha256": "395e99878c4c39659a71d4f092a251036734f2848674796f5fb39e9fdef34ace"
+    },
+    {
+      "path": "source/base_build_maps.py",
+      "bytes": 47044,
+      "sha256": "2476d0a4d1b11cfc078d8f5426b7f85381e8cf1bc35c9eacc8cc3464e21ca83b"
+    },
+    {
+      "path": "source/build_quay_r8.py",
+      "bytes": 845,
+      "sha256": "0ebddd97a5fb1b2b1e7cbc71c9ead4d84b8939d2a357e2cd524393f2608114fd"
+    },
+    {
+      "path": "source/quay_r8_revision.py",
+      "bytes": 24318,
+      "sha256": "db13add839cbfb0461110ea780f3cce0c701106da210ebf9315f6b4e52e91347"
+    },
+    {
+      "path": "tools/authored_bands.py",
+      "bytes": 3808,
+      "sha256": "2a394f3e9b6eb2d6e4c7421a766e059a5b58e61ea235a9e905a2a0026d22ddfc"
+    },
+    {
+      "path": "tools/glb_tools.py",
+      "bytes": 1844,
+      "sha256": "547b8d3320cad102d47f645dbdd18916b3b5e469f3f4232b37767c1070261c12"
+    },
+    {
+      "path": "tools/install_r8.mjs",
+      "bytes": 1186,
+      "sha256": "2b17c1902597561e5be81f2f06075bee835bf3f28f6ad81f563cefb432f17f09"
+    },
+    {
+      "path": "tools/run_game_checker.mjs",
+      "bytes": 4113,
+      "sha256": "4c1225194f89e27fd5fff26ce5ede3f5f8b03ecb9ee06616b09b054e2e93e0ed"
+    },
+    {
+      "path": "tools/validate_r8.py",
+      "bytes": 4565,
+      "sha256": "6c10deddd19c7c94c261d6cc516d63287cdb702cea000d5c45b00757539f6479"
+    }
+  ]
+}
