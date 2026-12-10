@@ -60,7 +60,8 @@ function wallMoves(n) { { const A = K().act; if (E.VERB > 1) console.log(`  벽 
   out.push({ type: 'W', tier: 'up' }); return out; }
 const standOk = (x, z, s) => { const g = groundWalk(world, x, z, s + 0.3); if (!g.box || Math.abs(g.y - s) > 0.35) return false; for (const y of [s + 0.5, s + 1.2]) if (world.boxes.some(b => b.kind !== 'floor' && x > b.min.x - 0.2 && x < b.max.x + 0.2 && z > b.min.z - 0.2 && z < b.max.z + 0.2 && y > b.min.y && y < b.max.y)) return false; return true; };
 // p3d-0.22.12 같은 높이 면을 따라 걷기(부두 R8 22.8m 가운데 착지 → 연결부 → 앞 다리 → 서쪽 착지처럼 꺾인 길) — 곧은 길이 막히면 0.25m 칸으로 길을 찾아 칸마다 걸어감
-const flatC = new Map(), flat = (x, z, s) => { const k = `${q(x, 0.25)},${q(z, 0.25)},${q(s, 0.05)}`; let v = flatC.get(k);
+// 캐시 칸은 1cm — 0.25m 칸이면 그 칸에서 처음 물은 점의 답이 남아 앞서 돌린 판에 따라 걷는 길이 달라짐(다시 틀기 입구 5가 입구 4 다음에만 실패)
+const flatC = new Map(), flat = (x, z, s) => { const k = `${q(x, 0.01)},${q(z, 0.01)},${q(s, 0.01)}`; let v = flatC.get(k);
   if (v === undefined) { v = standOk(x, z, s) && [[0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]].every(([a, c]) => { const g = groundWalk(world, x + a, z + c, s + 0.3); return g.box && Math.abs(g.y - s) < 0.06; }); flatC.set(k, v); } return v; };
 function goTo(x, z, tol = 0.1) { const b = sim.body.pos, s = b.y, L = Math.hypot(x - b.x, z - b.z), n = Math.ceil(L / 0.25);
   let straight = true; for (let i = 1; i <= n && straight; i++) straight = flat(b.x + (x - b.x) * i / n, b.z + (z - b.z) * i / n, s);
@@ -111,15 +112,23 @@ if (E.REPLAY) {
   for (const e of G.edges) { if (!N[e.a].live || !N[e.b].live) continue; (out.get(e.a) || out.set(e.a, []).get(e.a)).push(e); (inn.get(e.b) || inn.set(e.b, []).get(e.b)).push(e); }
   const bfs = (src, adj, nx) => { const d = new Map(src.map(v => [v, 0])), pr = new Map(), Q = [...src]; while (Q.length) { const v = Q.shift(); for (const e of adj.get(v) || []) { const w = nx(e); if (!d.has(w)) { d.set(w, d.get(v) + 1); pr.set(w, e); Q.push(w); } } } return { d, pr }; };
   const F = bfs([0], out, e => e.b), B = bfs(N.filter(n => n.summit).map(n => n.id), inn, e => e.a);
-  const pathVia = vias => { let cur = 0, P = [];
-    for (const v of [...vias, null]) { const Fc = cur === 0 ? F : bfs([cur], out, e => e.b), ok = v ? N.filter(n => n.live && Fc.d.has(n.id) && B.d.has(n.id) && n.pos[1] >= v[1] && n.pos[1] <= v[2] && Math.abs(n.pos[0] - v[0]) <= v[3]) : N.filter(n => n.summit && Fc.d.has(n.id));
-      if (!ok.length) return null; const t = ok.sort((a, b) => (Fc.d.get(a.id) + (v ? B.d.get(a.id) : 0)) - (Fc.d.get(b.id) + (v ? B.d.get(b.id) : 0)))[0]; const seg = []; let x = t.id; while (x !== cur) { const e = Fc.pr.get(x); seg.unshift(e); x = e.a; } P = P.concat(seg); cur = t.id; }
+  // p3d-0.22.12 MONO=1이면 지난 자리 높이(아래 끝 −0.6m)보다 낮은 자세로 내려가지 않음 — 입구에 잠깐 올랐다 내려와 다른 입구로 가는 길을 빼려고
+  const pathVia = vias => { let cur = 0, P = [], floor = -1;
+    for (const v of [...vias, null]) { const Fc = cur === 0 ? F : bfs([cur], new Map([...out].filter(([a]) => N[a].pos[1] >= floor).map(([a, es]) => [a, es.filter(e => N[e.b].pos[1] >= floor)])), e => e.b), ok = v ? N.filter(n => n.live && Fc.d.has(n.id) && B.d.has(n.id) && n.pos[1] >= v[1] && n.pos[1] <= v[2] && Math.abs(n.pos[0] - v[0]) <= v[3]) : N.filter(n => n.summit && Fc.d.has(n.id));
+      if (!ok.length) return null; const t = ok.sort((a, b) => (Fc.d.get(a.id) + (v ? B.d.get(a.id) : 0)) - (Fc.d.get(b.id) + (v ? B.d.get(b.id) : 0)))[0]; const seg = []; let x = t.id; while (x !== cur) { const e = Fc.pr.get(x); seg.unshift(e); x = e.a; } P = P.concat(seg); cur = t.id; if (E.MONO && v) floor = v[1] - 0.6; }
     return P; };
   const same = (m, e) => m.type === e.type && (!e.p || !m.p || Math.hypot(m.p[0] - e.p[0], m.p[1] - e.p[1], m.p[2] - e.p[2]) < 0.02) && (e.i === undefined || m.i === undefined || m.i === e.i);
+  // DIFFSNAP=1: 판마다 처음 자리로 되돌린 직후 상태를 첫 판과 견줌(되돌려도 남는 값 찾기 — 지형·동작 자료에 붙은 값 포함)
+  let snap0 = null; const fp = () => { const seen = new WeakSet(), walk = (v, d) => { if (v === null || typeof v !== 'object') return typeof v === 'number' ? +v.toFixed(5) : typeof v === 'function' ? undefined : v; if (seen.has(v) || d > 6 || v.isObject3D || ArrayBuffer.isView(v)) return '#'; seen.add(v);
+      if (v instanceof Map) return walk(Object.fromEntries([...v].map(([k, x]) => [String(k), x])), d + 1); if (v instanceof Set) return walk([...v], d + 1); if (Array.isArray(v)) return v.length > 400 ? `len${v.length}` : v.map(x => walk(x, d + 1));
+      const o = {}; for (const k of Object.keys(v)) o[k] = walk(v[k], d + 1); return o; };
+    return { f: walk(sim.save().f, 0), world: walk(Object.fromEntries(Object.keys(world).filter(k => k !== 'boxes').map(k => [k, world[k]])), 0), boxes: world.boxes.map(b => Object.fromEntries(Object.keys(b).filter(k => !['min', 'max', 'face', 'name', 'kind'].includes(k)).map(k => [k, walk(b[k], 3)]))) }; };
+  const diffSnap = name => { const cur = fp(); if (!snap0) { snap0 = cur; return; } const out = []; const cmp = (a, b, p) => { if (out.length > 30) return; if (a && b && typeof a === 'object' && typeof b === 'object') { for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) cmp(a[k], b[k], `${p}.${k}`); } else if (JSON.stringify(a) !== JSON.stringify(b)) out.push(`${p}: ${JSON.stringify(a)?.slice(0, 60)} → ${JSON.stringify(b)?.slice(0, 60)}`); };
+    cmp(snap0, cur, ''); console.log(`[DIFFSNAP ${name}] 첫 판과 다른 곳 ${out.length}${out.length ? '\n  ' + out.join('\n  ') : ''}`); };
   const RUNS = (E.VIA || '').split('|').filter(Boolean).map(r => { const [name, ...vv] = r.split(':'); return { name, vias: vv.join(':').split(';').filter(Boolean).map(s => s.split(',').map(Number)) }; });
   const res = [];
   for (const R of RUNS) { const P = pathVia(R.vias); if (!P) { console.log(`${R.name}: 그 자리를 지나 정상까지 이어진 길이 검사 결과에 없음`); res.push({ name: R.name, ok: false, why: '길 없음' }); continue; }
-    sim.reset(world.spawn); Object.assign(sim.opt, OPT); run(30); steps = 0; const chosen = []; let fail = null, k = 0;
+    sim.reset(world.spawn); Object.assign(sim.opt, OPT); run(30); steps = 0; if (E.DIFFSNAP) diffSnap(R.name); const chosen = []; let fail = null, k = 0;
     for (const e of P) { k++; const tgt = N[e.b], cand = e.mv ? [e.mv] : [];
       if (!cand.length) { const D = describe(), ms = D && D.kind === 'wall' ? wallMoves(D) : standMoves(D); for (const m of ms) if (same(m, e)) cand.push(m); if (e.type === 'hand' || e.type === 'foot') cand.unshift({ type: e.type, i: e.i, p: e.p, tier: e.tier }); }
       const s0 = sim.save(), st0 = steps; let pick = null, best = null;
@@ -159,13 +168,17 @@ if (path0) { const c = {}; for (const e of path0) c[e.type] = (c[e.type] || 0) +
 else console.log('정상까지 이어진 길 없음');
 // 높이 경계마다 통로: 살아 있는 이동 중 경계를 넘는 것(아래 → 위) · 경계 ±0.75m 안의 살아 있는 자세를 가로 1.2m 안이면 같은 통로로 묶음(옆으로 이어진 것은 하나)
 const H = (E.BANDS || '1,3,6,9,12,15,18,21,24').split(',').map(Number), hz = (a, b) => Math.hypot(a.pos[0] - b.pos[0], a.pos[2] - b.pos[2]);
-const bands = H.map(h => { const cross = edges.filter(e => live.has(e.a) && live.has(e.b) && nodes[e.a].y < h && nodes[e.b].y >= h), win = nodes.filter(n => live.has(n.id) && Math.abs(n.y - h) < 0.75);
+const bandsOf = L => H.map(h => { const cross = edges.filter(e => L.has(e.a) && L.has(e.b) && nodes[e.a].y < h && nodes[e.b].y >= h), win = nodes.filter(n => L.has(n.id) && Math.abs(n.y - h) < 0.75);
   for (const e of cross) for (const v of [nodes[e.a], nodes[e.b]]) if (!win.includes(v)) win.push(v);
   const par = new Map(win.map(n => [n.id, n.id])), f = x => { while (par.get(x) !== x) x = par.get(x); return x; };
   for (let i = 0; i < win.length; i++) for (let j = i + 1; j < win.length; j++) if (hz(win[i], win[j]) < 1.2) par.set(f(win[i].id), f(win[j].id));
   for (const e of cross) par.set(f(e.a), f(e.b)); const G = new Map(); for (const e of cross) { const r = f(e.b); if (!G.has(r)) G.set(r, []); G.get(r).push(nodes[e.b]); }
   return { h, n: G.size, at: [...G.values()].map(L => `x ${f2(Math.min(...L.map(v => v.pos[0])))}~${f2(Math.max(...L.map(v => v.pos[0])))} z ${f2(L[0].pos[2])}`) }; });
+// p3d-0.22.12 내려가지 않고 정상까지: 그 자세 높이 − DOWN(기본 1m)보다 낮은 자세를 지나지 않고 정상에 닿음 — 다른 통로로 내려가 갈아타는 길을 뺌(부두 R8 중부 B·C)
+const DOWN = +(E.DOWN || 1), up = new Set(nodes.filter(n => live.has(n.id)).filter(n => { const fl = n.y - DOWN, seen = new Set([n.id]), st = [n.id]; while (st.length) { const v = st.pop(); if (nodes[v].summit) return true; for (const e of out.get(v) || []) if (!seen.has(e.b) && nodes[e.b].y >= fl) { seen.add(e.b); st.push(e.b); } } return false; }).map(n => n.id));
+const bands = bandsOf(live), bandsUp = bandsOf(up);
 console.log(`\n높이(몸)   정상까지 이어진 통로 · 자리`); for (const b of bands) console.log(`${String(b.h).padStart(4)}m   ${String(b.n).padStart(3)}   ${b.at.join(' | ')}`);
+console.log(`\n높이(몸)   내려가지 않고 정상까지 이어진 통로(${DOWN}m 넘게 내려가는 길 뺌 · 자세 ${up.size}/${live.size})`); for (const b of bandsUp) console.log(`${String(b.h).padStart(4)}m   ${String(b.n).padStart(3)}   ${b.at.join(' | ')}`);
 // 합류점: 살아 있는 서는 면 중 서로 다른 아래 통로(들어온 이동의 출발 자세가 가로 2m 넘게 떨어짐)가 둘 이상 모이는 곳
 const merges = []; { const S = new Map(); for (const n of nodes) if (n.kind === 'stand' && live.has(n.id)) { const k = n.box; if (!S.has(k)) S.set(k, []); S.get(k).push(n); }
   for (const [k, L] of S) { const src = L.flatMap(n => (inn.get(n.id) || []).map(e => nodes[e.a]).filter(v => v.kind === 'wall' || v.box !== k)), grp = []; for (const v of src) if (!grp.some(g => hz(g, v) < 2)) grp.push(v); if (grp.length >= 2) merges.push(`${k}(${f2(L[0].y)}m — 들어오는 길 ${grp.length})`); } }
@@ -176,4 +189,4 @@ console.log(`막다른 곳(높은 순): ${dead.map(n => `\n  ${n.kind === 'wall'
 const tc = {}; for (const e of edges.filter(e => live.has(e.a) && live.has(e.b))) tc[e.tier] = (tc[e.tier] || 0) + 1;
 console.log(`된 이동인데 같은 자세 칸으로 끝남 ${nSame} · 클릭 판정은 됨인데 실제로 안 된 이동 ${probeMiss.length} / 판정 됨 ${edges.filter(e => e.tier === 'direct' || e.tier === 'body').length + nSameP + probeMiss.length}: ${[...probeMiss.reduce((M, x) => M.set(x.w, (M.get(x.w) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
 console.log(`살아 있는 이동의 단계: ${Object.entries(tc).map(([k, v]) => `${k} ${v}`).join(' · ')} · 실패 까닭 많은 순: ${[...failWhy].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
-if (E.OUT) fs.writeFileSync(E.OUT, JSON.stringify({ map: E.MAP || 'quay', t: tAll, nodes: nodes.map(({ snap, ...n }) => ({ ...n, live: live.has(n.id) })), edges, bands, merges, probeMiss }, null, 0));
+if (E.OUT) fs.writeFileSync(E.OUT, JSON.stringify({ map: E.MAP || 'quay', t: tAll, nodes: nodes.map(({ snap, ...n }) => ({ ...n, live: live.has(n.id), up: up.has(n.id) })), edges, bands, bandsUp, merges, probeMiss }, null, 0));

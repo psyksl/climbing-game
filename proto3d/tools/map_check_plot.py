@@ -54,8 +54,10 @@ for b in boxes:
         continue
     ax.add_patch(plt.Rectangle((x0, y0), x1 - x0, y1 - y0, fill=True, fc='#ece8e0', ec='#b9b2a5', lw=0.4, zorder=0))
 
-live = [n for n in N if n['live']]
-dead = [n for n in N if not n['live']]
+# UP=1이면 내려가지 않고 정상까지(map_check.mjs의 up · bandsUp — p3d-0.22.12)
+UP = os.environ.get('UP') == '1' and 'bandsUp' in d
+live = [n for n in N if (n.get('up') if UP else n['live'])]
+dead = [n for n in N if not (n.get('up') if UP else n['live'])]
 ax.scatter([n['pos'][0] for n in dead], [n['pos'][1] for n in dead], s=6, c='#9a9a9a', label=f'막힌 자세 {len(dead)}', zorder=2)
 ax.scatter([n['pos'][0] for n in live], [n['pos'][1] for n in live], s=6, c='#2e9b4f', label=f'정상까지 이어진 자세 {len(live)}', zorder=3)
 top_dead = sorted([n for n in dead if n['kind'] == 'wall'], key=lambda n: -n['top'])[:8]
@@ -67,7 +69,7 @@ ax.scatter([n['pos'][0] for n in summ], [n['pos'][1] for n in summ], s=160, mark
 
 xs = [n['pos'][0] for n in N]
 xmin, xmax = min(xs) - 3, max(xs) + 3
-for b in d['bands']:
+for b in d['bandsUp' if UP else 'bands']:
     ax.axhline(b['h'], ls='--', c='#555', lw=0.7, zorder=1)
     ax.text(xmax - 0.2, b['h'] + 0.15, f"{b['h']}m · 통로 {b['n']}", ha='right', va='bottom', fontsize=10, color='#222',
             bbox=dict(fc='white', ec='none', alpha=0.8, pad=1))

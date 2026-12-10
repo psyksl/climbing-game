@@ -36,7 +36,7 @@ export function makeSim(rig, world, clips = null, acts = null) {
     else { poseProc(S.motion, S.body); if (S.clip) { S.clip.reach = S.climb.hands.map(h => h.st === 'reach'); poseClip(S.clip, S.motion, S.body, view, groundAt, dt); } outBlend(S, dt); torsoClear(S, dt); groundHands(S, dt); measure(S.motion, S.body); }
     afterPose(S);
   };
-  S.reset = o => { clearImpact(S); S.lastImpactGrab=null; S.body = o ? makeBody(new THREE.Vector3(...o.pos), o.yaw ?? 0) : makeBody(); viewAt = null; cull(); S.climb = makeClimb(); ground(); S.tick = 0; S.pjLast = null; S.pw = null; S.poleS = null; S.tc = null; S.fing = [0.3, 0.3]; S.pron = [1, 1]; S.gw = [0, 0]; pose(0); publishPose(); };
+  S.reset = o => { clearImpact(S); S.lastImpactGrab=null; S.body = o ? makeBody(new THREE.Vector3(...o.pos), o.yaw ?? 0) : makeBody(); viewAt = null; cull(); S.climb = makeClimb(); ground(); S.tick = 0; S.jPressK = null; S.jPrev = false; S.pjLast = null; S.pw = null; S.poleS = null; S.tc = null; S.fing = [0.3, 0.3]; S.pron = [1, 1]; S.gw = [0, 0]; pose(0); publishPose(); };
   S.step = inp => {
     if(S.impact){ S.body.t+=PHY.DT; S.climb.tick=S.tick; S.inp=inp; S.body.events.length=0; S.climb.events.length=0; cull(); if(impactGrabTick(S,inp)){stepClimb(S,inp,PHY.DT);pose(PHY.DT);fingStep(PHY.DT);}else stepImpact(S,PHY.DT); S.tick++; publishPose(); return; }
     const impactBefore=S.opt.impactPhysics?watchImpact(S):null;
