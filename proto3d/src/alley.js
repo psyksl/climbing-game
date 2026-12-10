@@ -12,7 +12,7 @@ const FEATURE_KIND = { curb: 'block', 'left-base-stone': 'foothold', sill: 'ledg
 const NO_FACE = /^(옆 건물|골목 화분|옆 화분|테라스 화분)/;
 export const isAlleyData = D => !!(D && D.map && Array.isArray(D.map.features) && D.coll && Array.isArray(D.coll.boxes));
 // 맵마다: 이름 · 몸 충돌 상자에 벽 방향을 줄지(골목은 한 면 — 모두 +z. 양수장은 여러 방향이라 주지 않고 벽 방향을 다가온 쪽에서 정한다 — climb.js boxFacing)
-const MAP_INFO = { 'seowon-repair-alley': { title: '골목', collFace: true }, 'pump-station-04': { title: '제4양수장', collFace: false }, 'quay-office-r5': { title: '부두 사무동', collFace: false } };
+const MAP_INFO = { 'seowon-repair-alley': { title: '골목', collFace: true }, 'pump-station-04': { title: '제4양수장', collFace: false }, 'quay-office': { title: '부두 사무동', collFace: false } };
 export function makeAlleyWorld(D, opt = {}) {
   const info = MAP_INFO[D.map.id] || { title: D.map.id, collFace: false };
   // 접촉 부위의 벽 방향 = 자료의 route 법선(Blender → 게임) — 없으면 +z(골목)

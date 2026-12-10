@@ -15,8 +15,9 @@ const sm = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
 const rotY = (p, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); return V(p.x * c + p.z * s, p.y, -p.x * s + p.z * c); };
 // ZC·XC = 동작 틀에서 배관 축(쉬기 손바닥 사이) · STEP = 한 번에 오르내리는 높이 · TOP_GAP = 꼭대기에서 손목 위 배관 여유 · NEAR = 붙는 거리(배관 축에서 사람 쪽 · 붙기 동작은 1.16m에서 뛴다)
 // SIDE = 옆 여유 · SLIDE = 붙기 동작에서 몸이 동작 자리로 미끄러져 드는 장면 수 · HANG = 꼭대기에서 건너 잡는 턱의 몸 가운데(배관 축에서 옆으로) · HAND_W = 두 손 사이 반 · TB_HANG = 건너 잡는 시간
+// SIDE_REACH = 배관 옆에 붙은 발판의 옆면까지 손이 닿는 거리(배관 축에서) · SIDE_DY = 그 발판 윗면과 배관 꼭대기의 높이 차 한도
 export const PL = { ENTER: 'UTA Pole_Climb_Enter', IDLE: 'UTA Pole_Climb_Idle', UP: 'UTA Pole_Climb_Up', DOWN: 'UTA Pole_Climb_Down', OFF: 'UTA Pole_Climb_Exit_StepBack',
-  ZC: 0.46, XC: 0.01, STEP: 0.65, TOP_GAP: 0.10, NEAR: [0.55, 1.7], SIDE: 0.35, SLIDE: 6, HANG: 0.48, HAND_W: 0.20, TB: 0.25, TB_LOOP: 0.06, TB_HANG: 0.6, RATE: 1.0 };
+  ZC: 0.46, XC: 0.01, STEP: 0.65, TOP_GAP: 0.10, NEAR: [0.55, 1.7], SIDE: 0.35, SLIDE: 6, HANG: 0.48, HAND_W: 0.20, TB: 0.25, TB_LOOP: 0.06, TB_HANG: 0.6, RATE: 1.0, SIDE_REACH: 0.6, SIDE_DY: 0.3 };
 export const poleOn = S => !!(S.acts && S.acts.clips && S.acts.clips[PL.UP] && S.acts.clips[PL.ENTER] && S.acts.clips[PL.IDLE]);
 
 // 맵 자료(traversal.json의 action 'pole_climb')에서 배관을 읽는다(맵마다 한 번)
@@ -74,6 +75,13 @@ function topHang(S, api, A) { const Lp = A.pole, n = Lp.n; if (!Lp.platform) ret
   for (const s of [1, -1]) { const c = Lp.axis.clone().addScaledVector(Lp.side, s * PL.HANG), edge = c.clone().addScaledVector(n, face - c.dot(n)).setY(y), grips = [];
     for (const e of [0, 1]) { const tg = edge.clone().addScaledVector(Lp.side, e ? PL.HAND_W : -PL.HAND_W), g = gripNear(S, api, tg, n, PK.R_HAND); if (!g || g.edge.box !== P) break; grips.push({ i: e, n: n.clone(), g, to: api.anchorAt(S, e, g) }); }
     if (grips.length === 2) { api.note(S, 'cc', null, 0, '배관에서 옆 발판 턱으로 건너 잡음', { side: s }); catchHang(S, api, grips, PL.TB_HANG); return null; } }
+  // p3d-0.22.3 (부두 R6 배수관 2): 발판이 배관 옆에 붙어 있으면(발판 옆면이 배관 쪽을 보고 SIDE_REACH 안) 그 옆 모서리를 두 손으로 잡는다 — 몸은 그 모서리 쪽으로 돈다
+  for (const s of [1, -1]) { const m = Lp.side.clone().multiplyScalar(s), fm = Math.max(P.min.x * m.x, P.max.x * m.x) + Math.max(P.min.z * m.z, P.max.z * m.z), dist = Lp.axis.dot(m) - fm;
+    if (dist < 0 || dist > PL.SIDE_REACH || Math.abs(y - Lp.top) > PL.SIDE_DY) continue;
+    // 몸의 오른쪽 = 앞(발판 쪽 −m) × 위
+    const c = Lp.axis.clone().addScaledVector(m, -dist).setY(y), r = V(m.z, 0, -m.x), grips = [];
+    for (const e of [0, 1]) { const tg = c.clone().addScaledVector(r, e ? PL.HAND_W : -PL.HAND_W), g = gripNear(S, api, tg, m, PK.R_HAND); if (!g || g.edge.box !== P) break; grips.push({ i: e, n: m.clone(), g, to: api.anchorAt(S, e, g) }); }
+    if (grips.length === 2) { api.note(S, 'cc', null, 0, '배관에서 옆 발판 옆 모서리를 잡음', { side: s, dist: +dist.toFixed(2) }); catchHang(S, api, grips, PL.TB_HANG); return null; } }
   return '배관 옆 발판 턱에 손이 들어갈 자리가 없음'; }
 
 // 걸음(ccStep이 넘긴다)

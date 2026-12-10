@@ -1,0 +1,180 @@
+{
+ "map": "quay-office",
+ "unit": "meter",
+ "coordinate_system": "Blender Z-up",
+ "routes": [
+  {
+   "id": "facade",
+   "label": "창고동 외벽 검토",
+   "stops": [
+    "street",
+    "dock",
+    "canopy",
+    "podium_drain",
+    "podium",
+    "sill1",
+    "r6_pier_1_1",
+    "head1",
+    "sill2",
+    "r6_pier_1_4",
+    "head2",
+    "rest_hoist",
+    "sill3",
+    "r6_pier_2_7",
+    "head3",
+    "sill4",
+    "r6_pier_2_10",
+    "head4",
+    "staff",
+    "sill5",
+    "r6_pier_3_13",
+    "head5",
+    "sill6",
+    "r6_pier_4_16",
+    "head6",
+    "loggia",
+    "sill7",
+    "r6_pier_4_19",
+    "head7",
+    "r6_pier_4_20",
+    "coping",
+    "office_roof"
+   ]
+  },
+  {
+   "id": "drain",
+   "label": "하부 배수관 검토",
+   "stops": [
+    "podium",
+    "loading_return",
+    "rest_hoist"
+   ]
+  },
+  {
+   "id": "return",
+   "label": "상부 측면 검토",
+   "stops": [
+    "staff",
+    "left_rail",
+    "upper_return",
+    "return_sill",
+    "return_head"
+   ]
+  },
+  {
+   "id": "gap",
+   "label": "신관 테라스 검토",
+   "stops": [
+    "launch",
+    "jump",
+    "receive"
+   ]
+  }
+ ],
+ "interactions": [
+  {
+   "id": "podium_drain",
+   "action": "pole_climb",
+   "label": "빗물 배수관 접촉",
+   "entry": [
+    -12.2,
+    -1.138,
+    3.3
+   ],
+   "target": [
+    -12.2,
+    -0.238,
+    6.41
+   ],
+   "geometry": {
+    "a": [
+     -12.2,
+     -0.238,
+     3.3
+    ],
+    "b": [
+     -12.2,
+     -0.238,
+     6.41
+    ],
+    "radius": 0.081,
+    "approach_normal": [
+     0,
+     -1,
+     0
+    ],
+    "exit_requires_mantle": true,
+    "upper_platform": "Quay plinth band"
+   }
+  },
+  {
+   "id": "loading_return",
+   "action": "pole_climb",
+   "label": "빗물 배수관 접촉",
+   "entry": [
+    -9.91,
+    1.71,
+    6.2
+   ],
+   "target": [
+    -9.91,
+    2.61,
+    11.86
+   ],
+   "geometry": {
+    "a": [
+     -9.91,
+     2.61,
+     6.2
+    ],
+    "b": [
+     -9.91,
+     2.61,
+     11.86
+    ],
+    "radius": 0.081,
+    "approach_normal": [
+     0,
+     -1,
+     0
+    ],
+    "exit_requires_mantle": true,
+    "upper_platform": "Former hoist landing"
+   }
+  },
+  {
+   "id": "upper_return",
+   "action": "pole_climb",
+   "label": "빗물 배수관 접촉",
+   "entry": [
+    -7.52,
+    1.69,
+    17.31
+   ],
+   "target": [
+    -7.52,
+    2.59,
+    22.01
+   ],
+   "geometry": {
+    "a": [
+     -7.52,
+     2.59,
+     17.31
+    ],
+    "b": [
+     -7.52,
+     2.59,
+     22.01
+    ],
+    "radius": 0.081,
+    "approach_normal": [
+     0,
+     -1,
+     0
+    ],
+    "exit_requires_mantle": true
+   }
+  }
+ ]
+}

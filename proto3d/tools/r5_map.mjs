@@ -3,7 +3,8 @@
 //   손발 접촉 = 이름으로 고른 구조면(창턱·돌 인방·띠·두겁·테라스 턱 …) = alley-map.json의 features(kind·hand·normal을 자료에 적음)
 //   경로 예시(routes)의 점 = route(디버그 표시) · 배수관(pole_climb) = traversal.json(세로 배관 pole.js와 같은 꼴)
 //   좌표: 자료 JSON = Blender Z-up · GLB = Y-up(게임 좌표 그대로) → 상자는 Blender로 되돌려 적는다(골목 자료와 같게 — alley.js가 (x,z,-y)로 바꿈).
-// 사용: node tools/r5_map.mjs <푼 R5 폴더의 building/> <출력 폴더>
+// p3d-0.22.3 R6(2026-12-10 인수 02_MAPS/Climbing_Maps_Claude_R6.zip)도 같은 도구로 옮긴다 — 맵 id는 개정 번호 없이 quay-office, 개정은 revision · GLB 이름에 붙임.
+// 사용: node tools/r5_map.mjs <푼 R5·R6 폴더의 building/> <출력 폴더>
 import fs from 'fs'; import path from 'path';
 const [SRC, OUT] = process.argv.slice(2); if (!SRC || !OUT) { console.error('사용: node tools/r5_map.mjs <building 폴더> <출력 폴더>'); process.exit(1); }
 const J = JSON.parse(fs.readFileSync(path.join(SRC, 'building.json'), 'utf8'));
@@ -43,7 +44,7 @@ for (const m of readGlb(path.join(SRC, 'building_Collision.glb'))) { const P = p
 // 경로 예시의 점 → route(가장 가까운 접촉 부위 · 손발) · 배수관 → traversal
 const dist = (p, f) => Math.hypot(...[0, 1, 2].map(k => Math.max(f.min[k] - p[k], 0, p[k] - f.max[k])));
 // p3d-0.22.2 배수관 꼭대기에서 건너 잡을 발판(pole.js topHang) — 배수관 1은 저층동 옥상 앞 띠(6.2) · 배수관 2·3은 아직(2는 하역 문 앞 발판을 뚫음 — README)
-const UPPER = { podium_drain: 'Quay plinth band' };
+const UPPER = { podium_drain: 'Quay plinth band', ...(J.revision >= 6 ? { loading_return: 'Former hoist landing' } : {}) };
 const route = [], inter = [], seen = new Set();
 for (const R of J.routes) for (const s of R.stops) { if (!s.p || seen.has(s.id)) continue; seen.add(s.id);
   if (s.action === 'pole_climb' && s.axis) { const [a, b] = s.axis, n = s.normal || FRONT;
@@ -54,12 +55,13 @@ for (const R of J.routes) for (const s of R.stops) { if (!s.p || seen.has(s.id))
 // 도착 = 창고동 옥상(goal_position)이 든 지붕 윗면 · 시작 = start_position
 const G = J.goal_position, roof = coll.find(c => c.min[0] <= G[0] && c.max[0] >= G[0] && c.min[1] <= G[1] && c.max[1] >= G[1] && Math.abs(c.max[2] - G[2]) < 0.05);
 if (!roof) throw new Error('도착 지붕 상자 없음');
-const map = { id: 'quay-office-r5', revision: String(J.revision), unit: 'meter', coordinate_system: 'Blender Z-up. GLB/game = (x,z,-y).', title: J.title,
-  source: 'GPT Climbing_Maps_Claude_R5 building (0.18.36 handoff 05_MAPS) — converted by tools/r5_map.mjs',
+const REV = 'R' + J.revision, GLBNAME = `Quay_Office_${REV}.glb`;
+const map = { id: 'quay-office', revision: String(J.revision), unit: 'meter', coordinate_system: 'Blender Z-up. GLB/game = (x,z,-y).', title: J.title,
+  source: `GPT Climbing_Maps_Claude_${REV} building — converted by tools/r5_map.mjs`, glb: GLBNAME,
   spawn: J.start_position, landing: { min: [roof.min[0] + 0.3, roof.min[1] + 0.3, roof.max[2]], max: [roof.max[0] - 0.3, roof.max[1] - 0.3, roof.max[2] + 0.02] }, features, route };
 fs.mkdirSync(OUT, { recursive: true });
 const w = (f, v) => fs.writeFileSync(path.join(OUT, f), JSON.stringify(v, null, 1));
-w('alley-map.json', map); w('alley-collision.json', { id: 'quay-office-r5-collision', coordinate_system: 'Blender Z-up', boxes: coll });
-w('traversal.json', { map: 'quay-office-r5', unit: 'meter', coordinate_system: 'Blender Z-up', routes: J.routes.map(r => ({ id: r.id, label: r.label, stops: r.stops.map(s => s.id) })), interactions: inter });
-fs.copyFileSync(path.join(SRC, 'building.glb'), path.join(OUT, 'Quay_Office_R5.glb'));
+w('alley-map.json', map); w('alley-collision.json', { id: 'quay-office-collision', coordinate_system: 'Blender Z-up', boxes: coll });
+w('traversal.json', { map: 'quay-office', unit: 'meter', coordinate_system: 'Blender Z-up', routes: J.routes.map(r => ({ id: r.id, label: r.label, stops: r.stops.map(s => s.id) })), interactions: inter });
+fs.copyFileSync(path.join(SRC, 'building.glb'), path.join(OUT, GLBNAME));
 console.log(`상자 ${nBox} · 어림 ${nApprox} · 몸 충돌 ${coll.length} · 접촉 ${features.length}(손 ${features.filter(f => f.hand).length}) · 경로 점 ${route.length} · 배관 ${inter.length} · 도착 지붕 ${roof.id} y ${roof.max[2]}`);

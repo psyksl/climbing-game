@@ -1,0 +1,3867 @@
+{
+ "id": "quay-office-collision",
+ "coordinate_system": "Blender Z-up",
+ "boxes": [
+  {
+   "id": "Quay pavement",
+   "kind": "block",
+   "min": [
+    -26,
+    -8,
+    -0.28
+   ],
+   "max": [
+    27,
+    17,
+    0
+   ]
+  },
+  {
+   "id": "Street",
+   "kind": "block",
+   "min": [
+    -26,
+    -15,
+    -0.39
+   ],
+   "max": [
+    27,
+    -8,
+    -0.14
+   ]
+  },
+  {
+   "id": "Cast dock bollard 1",
+   "kind": "block",
+   "min": [
+    -12.145,
+    -3.655,
+    0
+   ],
+   "max": [
+    -11.975,
+    -3.485,
+    0.83
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Cast dock bollard 2",
+   "kind": "block",
+   "min": [
+    -8.925,
+    -3.655,
+    0
+   ],
+   "max": [
+    -8.755,
+    -3.485,
+    0.83
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Cast dock bollard 3",
+   "kind": "block",
+   "min": [
+    -5.265,
+    -3.655,
+    0
+   ],
+   "max": [
+    -5.095,
+    -3.485,
+    0.83
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Site planter 1",
+   "kind": "block",
+   "min": [
+    -16.4,
+    -1.6,
+    0
+   ],
+   "max": [
+    -14.2,
+    -0.45,
+    0.63
+   ]
+  },
+  {
+   "id": "Site planter 2",
+   "kind": "block",
+   "min": [
+    14.3,
+    -0.9,
+    0
+   ],
+   "max": [
+    16.5,
+    0.25,
+    0.63
+   ]
+  },
+  {
+   "id": "Site planter 3",
+   "kind": "block",
+   "min": [
+    19.1,
+    3.4,
+    0
+   ],
+   "max": [
+    21.3,
+    4.55,
+    0.63
+   ]
+  },
+  {
+   "id": "Podium backing",
+   "kind": "block",
+   "min": [
+    -13.4,
+    0.28,
+    0
+   ],
+   "max": [
+    13.9,
+    10.8,
+    6.2
+   ]
+  },
+  {
+   "id": "Podium pier 1",
+   "kind": "block",
+   "min": [
+    -13.4,
+    -0.04,
+    0
+   ],
+   "max": [
+    -12.45,
+    0.31,
+    4.3
+   ]
+  },
+  {
+   "id": "Podium pier 2",
+   "kind": "block",
+   "min": [
+    -9.25,
+    -0.04,
+    0
+   ],
+   "max": [
+    -8.5,
+    0.31,
+    4.3
+   ]
+  },
+  {
+   "id": "Podium pier 3",
+   "kind": "block",
+   "min": [
+    -5.4,
+    -0.04,
+    0
+   ],
+   "max": [
+    -4.5,
+    0.31,
+    4.3
+   ]
+  },
+  {
+   "id": "Podium pier 4",
+   "kind": "block",
+   "min": [
+    -1.05,
+    -0.04,
+    0
+   ],
+   "max": [
+    -0.35,
+    0.31,
+    4.3
+   ]
+  },
+  {
+   "id": "Podium pier 5",
+   "kind": "block",
+   "min": [
+    4.52,
+    -0.04,
+    0
+   ],
+   "max": [
+    5.31,
+    0.31,
+    4.3
+   ]
+  },
+  {
+   "id": "Podium pier 6",
+   "kind": "block",
+   "min": [
+    10.76,
+    -0.04,
+    0
+   ],
+   "max": [
+    13.9,
+    0.31,
+    4.3
+   ]
+  },
+  {
+   "id": "Warehouse spandrel",
+   "kind": "block",
+   "min": [
+    -13.4,
+    -0.04,
+    4.3
+   ],
+   "max": [
+    13.9,
+    0.31,
+    6.2
+   ]
+  },
+  {
+   "id": "Canopy frame column 1",
+   "kind": "block",
+   "min": [
+    -12.361,
+    -2.641,
+    0.88
+   ],
+   "max": [
+    -12.219,
+    -2.499,
+    3.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Canopy frame column 2",
+   "kind": "block",
+   "min": [
+    -8.771,
+    -2.641,
+    0.88
+   ],
+   "max": [
+    -8.629,
+    -2.499,
+    3.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Canopy frame column 3",
+   "kind": "block",
+   "min": [
+    -5.561,
+    -2.641,
+    0.88
+   ],
+   "max": [
+    -5.419,
+    -2.499,
+    3.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Ground floor warehouse frontage glazed opening 1",
+   "kind": "block",
+   "min": [
+    -4.37,
+    0.13,
+    0.42
+   ],
+   "max": [
+    -1.21,
+    0.174,
+    3.85
+   ]
+  },
+  {
+   "id": "Ground floor warehouse frontage glazed opening 2",
+   "kind": "block",
+   "min": [
+    -0.23,
+    0.13,
+    0.42
+   ],
+   "max": [
+    4.36,
+    0.174,
+    3.85
+   ]
+  },
+  {
+   "id": "Ground floor warehouse frontage glazed opening 3",
+   "kind": "block",
+   "min": [
+    5.45,
+    0.13,
+    0.42
+   ],
+   "max": [
+    10.61,
+    0.174,
+    3.85
+   ]
+  },
+  {
+   "id": "Lobby entrance canopy",
+   "kind": "block",
+   "min": [
+    -0.38,
+    -1.4,
+    3.21
+   ],
+   "max": [
+    4.59,
+    0.07,
+    3.44
+   ]
+  },
+  {
+   "id": "Cast iron downpipe 1",
+   "kind": "block",
+   "min": [
+    -12.281,
+    -0.319,
+    3.3
+   ],
+   "max": [
+    -12.119,
+    -0.157,
+    6.41
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Cast iron downpipe 2",
+   "kind": "block",
+   "min": [
+    -9.991,
+    2.529,
+    6.2
+   ],
+   "max": [
+    -9.829,
+    2.691,
+    11.86
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Cast iron downpipe 3",
+   "kind": "block",
+   "min": [
+    -7.601,
+    2.509,
+    17.31
+   ],
+   "max": [
+    -7.439,
+    2.671,
+    22.01
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Warehouse west and rear walls",
+   "kind": "block",
+   "min": [
+    -10,
+    3.37,
+    6.2
+   ],
+   "max": [
+    2.7,
+    11.7,
+    26
+   ]
+  },
+  {
+   "id": "West end return",
+   "kind": "block",
+   "min": [
+    -10,
+    2.89,
+    6.2
+   ],
+   "max": [
+    -8.96,
+    3.4,
+    26
+   ]
+  },
+  {
+   "id": "Continuous brick pier 1",
+   "kind": "block",
+   "min": [
+    -8.96,
+    2.89,
+    6.2
+   ],
+   "max": [
+    -8.67,
+    3.41,
+    26
+   ]
+  },
+  {
+   "id": "Continuous brick pier 2",
+   "kind": "block",
+   "min": [
+    -6.96,
+    2.89,
+    6.2
+   ],
+   "max": [
+    -6.44,
+    3.41,
+    26
+   ]
+  },
+  {
+   "id": "Continuous brick pier 3",
+   "kind": "block",
+   "min": [
+    -4.62,
+    2.89,
+    6.2
+   ],
+   "max": [
+    -4.08,
+    3.41,
+    26
+   ]
+  },
+  {
+   "id": "Continuous brick pier 4",
+   "kind": "block",
+   "min": [
+    -2.1,
+    2.89,
+    6.2
+   ],
+   "max": [
+    -1.56,
+    3.41,
+    26
+   ]
+  },
+  {
+   "id": "Continuous brick pier 5",
+   "kind": "block",
+   "min": [
+    0.32,
+    2.89,
+    6.2
+   ],
+   "max": [
+    0.86,
+    3.41,
+    26
+   ]
+  },
+  {
+   "id": "Continuous brick pier 6",
+   "kind": "block",
+   "min": [
+    2.19,
+    2.89,
+    6.2
+   ],
+   "max": [
+    2.7,
+    3.41,
+    26
+   ]
+  },
+  {
+   "id": "Low window spandrel 1",
+   "kind": "block",
+   "min": [
+    -8.67,
+    2.89,
+    6.2
+   ],
+   "max": [
+    -6.96,
+    3.4,
+    6.725
+   ]
+  },
+  {
+   "id": "Low window spandrel 2",
+   "kind": "block",
+   "min": [
+    -6.44,
+    2.89,
+    6.2
+   ],
+   "max": [
+    -4.62,
+    3.4,
+    6.725
+   ]
+  },
+  {
+   "id": "Low window spandrel 3",
+   "kind": "block",
+   "min": [
+    -4.08,
+    2.89,
+    6.2
+   ],
+   "max": [
+    -2.1,
+    3.4,
+    6.725
+   ]
+  },
+  {
+   "id": "Low window spandrel 4",
+   "kind": "block",
+   "min": [
+    -1.56,
+    2.89,
+    6.2
+   ],
+   "max": [
+    0.32,
+    3.4,
+    6.725
+   ]
+  },
+  {
+   "id": "Low window spandrel 5",
+   "kind": "block",
+   "min": [
+    0.86,
+    2.89,
+    6.2
+   ],
+   "max": [
+    2.19,
+    3.4,
+    6.725
+   ]
+  },
+  {
+   "id": "Low window spandrel 6",
+   "kind": "block",
+   "min": [
+    -8.67,
+    2.89,
+    9
+   ],
+   "max": [
+    -6.96,
+    3.4,
+    9.525
+   ]
+  },
+  {
+   "id": "Low window spandrel 7",
+   "kind": "block",
+   "min": [
+    -6.44,
+    2.89,
+    9
+   ],
+   "max": [
+    -4.62,
+    3.4,
+    9.525
+   ]
+  },
+  {
+   "id": "Low window spandrel 8",
+   "kind": "block",
+   "min": [
+    -4.08,
+    2.89,
+    9
+   ],
+   "max": [
+    -2.1,
+    3.4,
+    9.525
+   ]
+  },
+  {
+   "id": "Low window spandrel 9",
+   "kind": "block",
+   "min": [
+    -1.56,
+    2.89,
+    9
+   ],
+   "max": [
+    0.32,
+    3.4,
+    9.525
+   ]
+  },
+  {
+   "id": "Low window spandrel 10",
+   "kind": "block",
+   "min": [
+    0.86,
+    2.89,
+    9
+   ],
+   "max": [
+    2.19,
+    3.4,
+    9.525
+   ]
+  },
+  {
+   "id": "Low window spandrel 11",
+   "kind": "block",
+   "min": [
+    -6.44,
+    2.89,
+    11.8
+   ],
+   "max": [
+    -4.62,
+    3.4,
+    12.325
+   ]
+  },
+  {
+   "id": "Low window spandrel 12",
+   "kind": "block",
+   "min": [
+    -4.08,
+    2.89,
+    11.8
+   ],
+   "max": [
+    -2.1,
+    3.4,
+    12.325
+   ]
+  },
+  {
+   "id": "Low window spandrel 13",
+   "kind": "block",
+   "min": [
+    -1.56,
+    2.89,
+    11.8
+   ],
+   "max": [
+    0.32,
+    3.4,
+    12.325
+   ]
+  },
+  {
+   "id": "Low window spandrel 14",
+   "kind": "block",
+   "min": [
+    0.86,
+    2.89,
+    11.8
+   ],
+   "max": [
+    2.19,
+    3.4,
+    12.325
+   ]
+  },
+  {
+   "id": "Low window spandrel 15",
+   "kind": "block",
+   "min": [
+    -8.67,
+    2.89,
+    14.6
+   ],
+   "max": [
+    -6.96,
+    3.4,
+    15.125
+   ]
+  },
+  {
+   "id": "Low window spandrel 16",
+   "kind": "block",
+   "min": [
+    -6.44,
+    2.89,
+    14.6
+   ],
+   "max": [
+    -4.62,
+    3.4,
+    15.125
+   ]
+  },
+  {
+   "id": "Low window spandrel 17",
+   "kind": "block",
+   "min": [
+    -4.08,
+    2.89,
+    14.6
+   ],
+   "max": [
+    -2.1,
+    3.4,
+    15.125
+   ]
+  },
+  {
+   "id": "Low window spandrel 18",
+   "kind": "block",
+   "min": [
+    -1.56,
+    2.89,
+    14.6
+   ],
+   "max": [
+    0.32,
+    3.4,
+    15.125
+   ]
+  },
+  {
+   "id": "Low window spandrel 19",
+   "kind": "block",
+   "min": [
+    0.86,
+    2.89,
+    14.6
+   ],
+   "max": [
+    2.19,
+    3.4,
+    15.125
+   ]
+  },
+  {
+   "id": "Low window spandrel 20",
+   "kind": "block",
+   "min": [
+    -8.67,
+    2.89,
+    17.4
+   ],
+   "max": [
+    -6.96,
+    3.4,
+    17.925
+   ]
+  },
+  {
+   "id": "Low window spandrel 21",
+   "kind": "block",
+   "min": [
+    -6.44,
+    2.89,
+    17.4
+   ],
+   "max": [
+    -4.62,
+    3.4,
+    17.925
+   ]
+  },
+  {
+   "id": "Low window spandrel 22",
+   "kind": "block",
+   "min": [
+    -4.08,
+    2.89,
+    17.4
+   ],
+   "max": [
+    -2.1,
+    3.4,
+    17.925
+   ]
+  },
+  {
+   "id": "Low window spandrel 23",
+   "kind": "block",
+   "min": [
+    0.86,
+    2.89,
+    17.4
+   ],
+   "max": [
+    2.19,
+    3.4,
+    17.925
+   ]
+  },
+  {
+   "id": "Low window spandrel 24",
+   "kind": "block",
+   "min": [
+    -8.67,
+    2.89,
+    20.2
+   ],
+   "max": [
+    -6.96,
+    3.4,
+    20.725
+   ]
+  },
+  {
+   "id": "Low window spandrel 25",
+   "kind": "block",
+   "min": [
+    -6.44,
+    2.89,
+    20.2
+   ],
+   "max": [
+    -4.62,
+    3.4,
+    20.725
+   ]
+  },
+  {
+   "id": "Low window spandrel 26",
+   "kind": "block",
+   "min": [
+    -4.08,
+    2.89,
+    20.2
+   ],
+   "max": [
+    -2.1,
+    3.4,
+    20.725
+   ]
+  },
+  {
+   "id": "Low window spandrel 27",
+   "kind": "block",
+   "min": [
+    -1.56,
+    2.89,
+    20.2
+   ],
+   "max": [
+    0.32,
+    3.4,
+    20.725
+   ]
+  },
+  {
+   "id": "Low window spandrel 28",
+   "kind": "block",
+   "min": [
+    0.86,
+    2.89,
+    20.2
+   ],
+   "max": [
+    2.19,
+    3.4,
+    20.725
+   ]
+  },
+  {
+   "id": "Low window spandrel 29",
+   "kind": "block",
+   "min": [
+    -8.67,
+    2.89,
+    23
+   ],
+   "max": [
+    -6.96,
+    3.4,
+    23.525
+   ]
+  },
+  {
+   "id": "Low window spandrel 30",
+   "kind": "block",
+   "min": [
+    -6.44,
+    2.89,
+    23
+   ],
+   "max": [
+    -4.62,
+    3.4,
+    23.525
+   ]
+  },
+  {
+   "id": "Low window spandrel 31",
+   "kind": "block",
+   "min": [
+    -4.08,
+    2.89,
+    23
+   ],
+   "max": [
+    -2.1,
+    3.4,
+    23.525
+   ]
+  },
+  {
+   "id": "Low window spandrel 32",
+   "kind": "block",
+   "min": [
+    -1.56,
+    2.89,
+    23
+   ],
+   "max": [
+    0.32,
+    3.4,
+    23.525
+   ]
+  },
+  {
+   "id": "Masonry above window 1",
+   "kind": "block",
+   "min": [
+    -8.67,
+    2.89,
+    8.59
+   ],
+   "max": [
+    -6.96,
+    3.4,
+    9
+   ]
+  },
+  {
+   "id": "Masonry above window 2",
+   "kind": "block",
+   "min": [
+    -6.44,
+    2.89,
+    8.59
+   ],
+   "max": [
+    -4.62,
+    3.4,
+    9
+   ]
+  },
+  {
+   "id": "Masonry above window 3",
+   "kind": "block",
+   "min": [
+    -4.08,
+    2.89,
+    8.59
+   ],
+   "max": [
+    -2.1,
+    3.4,
+    9
+   ]
+  },
+  {
+   "id": "Masonry above window 4",
+   "kind": "block",
+   "min": [
+    -1.56,
+    2.89,
+    8.59
+   ],
+   "max": [
+    0.32,
+    3.4,
+    9
+   ]
+  },
+  {
+   "id": "Masonry above window 5",
+   "kind": "block",
+   "min": [
+    0.86,
+    2.89,
+    8.59
+   ],
+   "max": [
+    2.19,
+    3.4,
+    9
+   ]
+  },
+  {
+   "id": "Masonry above window 6",
+   "kind": "block",
+   "min": [
+    -8.67,
+    2.89,
+    11.39
+   ],
+   "max": [
+    -6.96,
+    3.4,
+    11.8
+   ]
+  },
+  {
+   "id": "Masonry above window 7",
+   "kind": "block",
+   "min": [
+    -6.44,
+    2.89,
+    11.39
+   ],
+   "max": [
+    -4.62,
+    3.4,
+    11.8
+   ]
+  },
+  {
+   "id": "Masonry above window 8",
+   "kind": "block",
+   "min": [
+    -4.08,
+    2.89,
+    11.39
+   ],
+   "max": [
+    -2.1,
+    3.4,
+    11.8
+   ]
+  },
+  {
+   "id": "Masonry above window 9",
+   "kind": "block",
+   "min": [
+    -1.56,
+    2.89,
+    11.39
+   ],
+   "max": [
+    0.32,
+    3.4,
+    11.8
+   ]
+  },
+  {
+   "id": "Masonry above window 10",
+   "kind": "block",
+   "min": [
+    0.86,
+    2.89,
+    11.39
+   ],
+   "max": [
+    2.19,
+    3.4,
+    11.8
+   ]
+  },
+  {
+   "id": "Masonry above window 11",
+   "kind": "block",
+   "min": [
+    -8.67,
+    2.89,
+    14.19
+   ],
+   "max": [
+    -6.96,
+    3.4,
+    14.6
+   ]
+  },
+  {
+   "id": "Masonry above window 12",
+   "kind": "block",
+   "min": [
+    -6.44,
+    2.89,
+    14.19
+   ],
+   "max": [
+    -4.62,
+    3.4,
+    14.6
+   ]
+  },
+  {
+   "id": "Masonry above window 13",
+   "kind": "block",
+   "min": [
+    -4.08,
+    2.89,
+    14.19
+   ],
+   "max": [
+    -2.1,
+    3.4,
+    14.6
+   ]
+  },
+  {
+   "id": "Masonry above window 14",
+   "kind": "block",
+   "min": [
+    -1.56,
+    2.89,
+    14.19
+   ],
+   "max": [
+    0.32,
+    3.4,
+    14.6
+   ]
+  },
+  {
+   "id": "Masonry above window 15",
+   "kind": "block",
+   "min": [
+    0.86,
+    2.89,
+    14.19
+   ],
+   "max": [
+    2.19,
+    3.4,
+    14.6
+   ]
+  },
+  {
+   "id": "Masonry above window 16",
+   "kind": "block",
+   "min": [
+    -8.67,
+    2.89,
+    16.99
+   ],
+   "max": [
+    -6.96,
+    3.4,
+    17.4
+   ]
+  },
+  {
+   "id": "Masonry above window 17",
+   "kind": "block",
+   "min": [
+    -6.44,
+    2.89,
+    16.99
+   ],
+   "max": [
+    -4.62,
+    3.4,
+    17.4
+   ]
+  },
+  {
+   "id": "Masonry above window 18",
+   "kind": "block",
+   "min": [
+    -4.08,
+    2.89,
+    16.99
+   ],
+   "max": [
+    -2.1,
+    3.4,
+    17.4
+   ]
+  },
+  {
+   "id": "Masonry above window 19",
+   "kind": "block",
+   "min": [
+    -1.56,
+    2.89,
+    16.99
+   ],
+   "max": [
+    0.32,
+    3.4,
+    17.4
+   ]
+  },
+  {
+   "id": "Masonry above window 20",
+   "kind": "block",
+   "min": [
+    0.86,
+    2.89,
+    16.99
+   ],
+   "max": [
+    2.19,
+    3.4,
+    17.4
+   ]
+  },
+  {
+   "id": "Masonry above window 21",
+   "kind": "block",
+   "min": [
+    -8.67,
+    2.89,
+    19.79
+   ],
+   "max": [
+    -6.96,
+    3.4,
+    20.2
+   ]
+  },
+  {
+   "id": "Masonry above window 22",
+   "kind": "block",
+   "min": [
+    -6.44,
+    2.89,
+    19.79
+   ],
+   "max": [
+    -4.62,
+    3.4,
+    20.2
+   ]
+  },
+  {
+   "id": "Masonry above window 23",
+   "kind": "block",
+   "min": [
+    -4.08,
+    2.89,
+    19.79
+   ],
+   "max": [
+    -2.1,
+    3.4,
+    20.2
+   ]
+  },
+  {
+   "id": "Masonry above window 24",
+   "kind": "block",
+   "min": [
+    -1.56,
+    2.89,
+    19.79
+   ],
+   "max": [
+    0.32,
+    3.4,
+    20.2
+   ]
+  },
+  {
+   "id": "Masonry above window 25",
+   "kind": "block",
+   "min": [
+    0.86,
+    2.89,
+    19.79
+   ],
+   "max": [
+    2.19,
+    3.4,
+    20.2
+   ]
+  },
+  {
+   "id": "Masonry above window 26",
+   "kind": "block",
+   "min": [
+    -8.67,
+    2.89,
+    22.59
+   ],
+   "max": [
+    -6.96,
+    3.4,
+    23
+   ]
+  },
+  {
+   "id": "Masonry above window 27",
+   "kind": "block",
+   "min": [
+    -6.44,
+    2.89,
+    22.59
+   ],
+   "max": [
+    -4.62,
+    3.4,
+    23
+   ]
+  },
+  {
+   "id": "Masonry above window 28",
+   "kind": "block",
+   "min": [
+    -4.08,
+    2.89,
+    22.59
+   ],
+   "max": [
+    -2.1,
+    3.4,
+    23
+   ]
+  },
+  {
+   "id": "Masonry above window 29",
+   "kind": "block",
+   "min": [
+    -1.56,
+    2.89,
+    22.59
+   ],
+   "max": [
+    0.32,
+    3.4,
+    23
+   ]
+  },
+  {
+   "id": "Masonry above window 30",
+   "kind": "block",
+   "min": [
+    0.86,
+    2.89,
+    22.59
+   ],
+   "max": [
+    2.19,
+    3.4,
+    23
+   ]
+  },
+  {
+   "id": "Masonry above window 31",
+   "kind": "block",
+   "min": [
+    -8.67,
+    2.89,
+    25.39
+   ],
+   "max": [
+    -6.96,
+    3.4,
+    25.8
+   ]
+  },
+  {
+   "id": "Masonry above window 32",
+   "kind": "block",
+   "min": [
+    -6.44,
+    2.89,
+    25.39
+   ],
+   "max": [
+    -4.62,
+    3.4,
+    25.8
+   ]
+  },
+  {
+   "id": "Masonry above window 33",
+   "kind": "block",
+   "min": [
+    -4.08,
+    2.89,
+    25.39
+   ],
+   "max": [
+    -2.1,
+    3.4,
+    25.8
+   ]
+  },
+  {
+   "id": "Masonry above window 34",
+   "kind": "block",
+   "min": [
+    -1.56,
+    2.89,
+    25.39
+   ],
+   "max": [
+    0.32,
+    3.4,
+    25.8
+   ]
+  },
+  {
+   "id": "Masonry above window 35",
+   "kind": "block",
+   "min": [
+    0.86,
+    2.89,
+    25.39
+   ],
+   "max": [
+    2.19,
+    3.4,
+    25.8
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 1",
+   "kind": "block",
+   "min": [
+    -8.653,
+    3.2,
+    6.8
+   ],
+   "max": [
+    -6.977,
+    3.244,
+    8.48
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 2",
+   "kind": "block",
+   "min": [
+    -6.423,
+    3.2,
+    6.8
+   ],
+   "max": [
+    -4.637,
+    3.244,
+    8.48
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 3",
+   "kind": "block",
+   "min": [
+    -4.063,
+    3.2,
+    6.8
+   ],
+   "max": [
+    -2.117,
+    3.244,
+    8.48
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 4",
+   "kind": "block",
+   "min": [
+    -1.543,
+    3.2,
+    6.8
+   ],
+   "max": [
+    0.303,
+    3.244,
+    8.48
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 5",
+   "kind": "block",
+   "min": [
+    0.877,
+    3.2,
+    6.8
+   ],
+   "max": [
+    2.173,
+    3.244,
+    8.48
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 6",
+   "kind": "block",
+   "min": [
+    -8.653,
+    3.2,
+    9.6
+   ],
+   "max": [
+    -6.977,
+    3.244,
+    11.28
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 7",
+   "kind": "block",
+   "min": [
+    -6.423,
+    3.2,
+    9.6
+   ],
+   "max": [
+    -4.637,
+    3.244,
+    11.28
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 8",
+   "kind": "block",
+   "min": [
+    -4.063,
+    3.2,
+    9.6
+   ],
+   "max": [
+    -2.117,
+    3.244,
+    11.28
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 9",
+   "kind": "block",
+   "min": [
+    -1.543,
+    3.2,
+    9.6
+   ],
+   "max": [
+    0.303,
+    3.244,
+    11.28
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 10",
+   "kind": "block",
+   "min": [
+    0.877,
+    3.2,
+    9.6
+   ],
+   "max": [
+    2.173,
+    3.244,
+    11.28
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 11",
+   "kind": "block",
+   "min": [
+    -6.423,
+    3.2,
+    12.4
+   ],
+   "max": [
+    -4.637,
+    3.244,
+    14.08
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 12",
+   "kind": "block",
+   "min": [
+    -4.063,
+    3.2,
+    12.4
+   ],
+   "max": [
+    -2.117,
+    3.244,
+    14.08
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 13",
+   "kind": "block",
+   "min": [
+    -1.543,
+    3.2,
+    12.4
+   ],
+   "max": [
+    0.303,
+    3.244,
+    14.08
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 14",
+   "kind": "block",
+   "min": [
+    0.877,
+    3.2,
+    12.4
+   ],
+   "max": [
+    2.173,
+    3.244,
+    14.08
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 15",
+   "kind": "block",
+   "min": [
+    -8.653,
+    3.2,
+    15.2
+   ],
+   "max": [
+    -6.977,
+    3.244,
+    16.88
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 16",
+   "kind": "block",
+   "min": [
+    -6.423,
+    3.2,
+    15.2
+   ],
+   "max": [
+    -4.637,
+    3.244,
+    16.88
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 17",
+   "kind": "block",
+   "min": [
+    -4.063,
+    3.2,
+    15.2
+   ],
+   "max": [
+    -2.117,
+    3.244,
+    16.88
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 18",
+   "kind": "block",
+   "min": [
+    -1.543,
+    3.2,
+    15.2
+   ],
+   "max": [
+    0.303,
+    3.244,
+    16.88
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 19",
+   "kind": "block",
+   "min": [
+    0.877,
+    3.2,
+    15.2
+   ],
+   "max": [
+    2.173,
+    3.244,
+    16.88
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 20",
+   "kind": "block",
+   "min": [
+    -8.653,
+    3.2,
+    18
+   ],
+   "max": [
+    -6.977,
+    3.244,
+    19.68
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 21",
+   "kind": "block",
+   "min": [
+    -6.423,
+    3.2,
+    18
+   ],
+   "max": [
+    -4.637,
+    3.244,
+    19.68
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 22",
+   "kind": "block",
+   "min": [
+    -4.063,
+    3.2,
+    18
+   ],
+   "max": [
+    -2.117,
+    3.244,
+    19.68
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 23",
+   "kind": "block",
+   "min": [
+    0.877,
+    3.2,
+    18
+   ],
+   "max": [
+    2.173,
+    3.244,
+    19.68
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 24",
+   "kind": "block",
+   "min": [
+    -8.653,
+    3.2,
+    20.8
+   ],
+   "max": [
+    -6.977,
+    3.244,
+    22.48
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 25",
+   "kind": "block",
+   "min": [
+    -6.423,
+    3.2,
+    20.8
+   ],
+   "max": [
+    -4.637,
+    3.244,
+    22.48
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 26",
+   "kind": "block",
+   "min": [
+    -4.063,
+    3.2,
+    20.8
+   ],
+   "max": [
+    -2.117,
+    3.244,
+    22.48
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 27",
+   "kind": "block",
+   "min": [
+    -1.543,
+    3.2,
+    20.8
+   ],
+   "max": [
+    0.303,
+    3.244,
+    22.48
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 28",
+   "kind": "block",
+   "min": [
+    0.877,
+    3.2,
+    20.8
+   ],
+   "max": [
+    2.173,
+    3.244,
+    22.48
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 29",
+   "kind": "block",
+   "min": [
+    -8.653,
+    3.2,
+    23.6
+   ],
+   "max": [
+    -6.977,
+    3.244,
+    25.28
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 30",
+   "kind": "block",
+   "min": [
+    -6.423,
+    3.2,
+    23.6
+   ],
+   "max": [
+    -4.637,
+    3.244,
+    25.28
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 31",
+   "kind": "block",
+   "min": [
+    -4.063,
+    3.2,
+    23.6
+   ],
+   "max": [
+    -2.117,
+    3.244,
+    25.28
+   ]
+  },
+  {
+   "id": "Recessed office window glazed opening 32",
+   "kind": "block",
+   "min": [
+    -1.543,
+    3.2,
+    23.6
+   ],
+   "max": [
+    0.303,
+    3.244,
+    25.28
+   ]
+  },
+  {
+   "id": "Recessed terrace door glazed opening 1",
+   "kind": "block",
+   "min": [
+    -8.653,
+    3.2,
+    11.85
+   ],
+   "max": [
+    -6.977,
+    3.244,
+    14.08
+   ]
+  },
+  {
+   "id": "Recessed terrace door glazed opening 2",
+   "kind": "block",
+   "min": [
+    -1.543,
+    3.2,
+    17.45
+   ],
+   "max": [
+    0.303,
+    3.244,
+    19.68
+   ]
+  },
+  {
+   "id": "Recessed terrace door glazed opening 3",
+   "kind": "block",
+   "min": [
+    0.877,
+    3.2,
+    23.05
+   ],
+   "max": [
+    2.173,
+    3.244,
+    25.28
+   ]
+  },
+  {
+   "id": "Roof parapet brickwork",
+   "kind": "block",
+   "min": [
+    -10,
+    2.88,
+    25.8
+   ],
+   "max": [
+    2.7,
+    3.06,
+    26.51
+   ]
+  },
+  {
+   "id": "Coped rear parapet",
+   "kind": "block",
+   "min": [
+    -10,
+    11.49,
+    26
+   ],
+   "max": [
+    2.7,
+    11.72,
+    26.52
+   ]
+  },
+  {
+   "id": "Roof mechanical penthouse",
+   "kind": "block",
+   "min": [
+    -8.65,
+    8.55,
+    26
+   ],
+   "max": [
+    -5.12,
+    11.45,
+    27.52
+   ]
+  },
+  {
+   "id": "Annex concrete wall",
+   "kind": "block",
+   "min": [
+    4.37,
+    3.27,
+    6.2
+   ],
+   "max": [
+    11.97,
+    11.22,
+    21.42
+   ]
+  },
+  {
+   "id": "Annex metal spine 1",
+   "kind": "block",
+   "min": [
+    4.37,
+    2.88,
+    6.2
+   ],
+   "max": [
+    4.96,
+    3.28,
+    21.43
+   ]
+  },
+  {
+   "id": "Annex metal spine 2",
+   "kind": "block",
+   "min": [
+    7.18,
+    2.88,
+    6.2
+   ],
+   "max": [
+    7.83,
+    3.28,
+    21.43
+   ]
+  },
+  {
+   "id": "Annex metal spine 3",
+   "kind": "block",
+   "min": [
+    10.28,
+    2.88,
+    6.2
+   ],
+   "max": [
+    10.87,
+    3.28,
+    21.43
+   ]
+  },
+  {
+   "id": "Annex metal spine 4",
+   "kind": "block",
+   "min": [
+    11.61,
+    2.88,
+    6.2
+   ],
+   "max": [
+    11.97,
+    3.28,
+    21.43
+   ]
+  },
+  {
+   "id": "Annex curtain wall glazed opening 1",
+   "kind": "block",
+   "min": [
+    4.96,
+    3.07,
+    6.58
+   ],
+   "max": [
+    7.18,
+    3.114,
+    8.83
+   ]
+  },
+  {
+   "id": "Annex curtain wall glazed opening 2",
+   "kind": "block",
+   "min": [
+    7.83,
+    3.07,
+    6.58
+   ],
+   "max": [
+    10.28,
+    3.114,
+    8.83
+   ]
+  },
+  {
+   "id": "Annex curtain wall glazed opening 3",
+   "kind": "block",
+   "min": [
+    10.87,
+    3.07,
+    6.58
+   ],
+   "max": [
+    11.61,
+    3.114,
+    8.83
+   ]
+  },
+  {
+   "id": "Annex curtain wall glazed opening 4",
+   "kind": "block",
+   "min": [
+    4.96,
+    3.07,
+    9.36
+   ],
+   "max": [
+    7.18,
+    3.114,
+    11.61
+   ]
+  },
+  {
+   "id": "Annex curtain wall glazed opening 5",
+   "kind": "block",
+   "min": [
+    7.83,
+    3.07,
+    9.36
+   ],
+   "max": [
+    10.28,
+    3.114,
+    11.61
+   ]
+  },
+  {
+   "id": "Annex curtain wall glazed opening 6",
+   "kind": "block",
+   "min": [
+    10.87,
+    3.07,
+    9.36
+   ],
+   "max": [
+    11.61,
+    3.114,
+    11.61
+   ]
+  },
+  {
+   "id": "Annex curtain wall glazed opening 7",
+   "kind": "block",
+   "min": [
+    4.96,
+    3.07,
+    12.14
+   ],
+   "max": [
+    7.18,
+    3.114,
+    14.39
+   ]
+  },
+  {
+   "id": "Annex curtain wall glazed opening 8",
+   "kind": "block",
+   "min": [
+    7.83,
+    3.07,
+    12.14
+   ],
+   "max": [
+    10.28,
+    3.114,
+    14.39
+   ]
+  },
+  {
+   "id": "Annex curtain wall glazed opening 9",
+   "kind": "block",
+   "min": [
+    10.87,
+    3.07,
+    12.14
+   ],
+   "max": [
+    11.61,
+    3.114,
+    14.39
+   ]
+  },
+  {
+   "id": "Annex curtain wall glazed opening 10",
+   "kind": "block",
+   "min": [
+    4.96,
+    3.07,
+    14.92
+   ],
+   "max": [
+    7.18,
+    3.114,
+    17.17
+   ]
+  },
+  {
+   "id": "Annex curtain wall glazed opening 11",
+   "kind": "block",
+   "min": [
+    7.83,
+    3.07,
+    14.92
+   ],
+   "max": [
+    10.28,
+    3.114,
+    17.17
+   ]
+  },
+  {
+   "id": "Annex curtain wall glazed opening 12",
+   "kind": "block",
+   "min": [
+    10.87,
+    3.07,
+    14.92
+   ],
+   "max": [
+    11.61,
+    3.114,
+    17.17
+   ]
+  },
+  {
+   "id": "Annex curtain wall glazed opening 13",
+   "kind": "block",
+   "min": [
+    4.96,
+    3.07,
+    17.7
+   ],
+   "max": [
+    7.18,
+    3.114,
+    19.95
+   ]
+  },
+  {
+   "id": "Annex curtain wall glazed opening 14",
+   "kind": "block",
+   "min": [
+    10.87,
+    3.07,
+    17.7
+   ],
+   "max": [
+    11.61,
+    3.114,
+    19.95
+   ]
+  },
+  {
+   "id": "Annex terrace door glazed opening",
+   "kind": "block",
+   "min": [
+    7.83,
+    3.07,
+    17.45
+   ],
+   "max": [
+    10.28,
+    3.114,
+    19.95
+   ]
+  },
+  {
+   "id": "Annex setback roof structure",
+   "kind": "block",
+   "min": [
+    5.08,
+    3.84,
+    21.41
+   ],
+   "max": [
+    11.62,
+    10.93,
+    22.18
+   ]
+  },
+  {
+   "id": "Annex rooftop equipment 1",
+   "kind": "block",
+   "min": [
+    6.26,
+    7.66,
+    22.18
+   ],
+   "max": [
+    7.17,
+    8.76,
+    22.86
+   ]
+  },
+  {
+   "id": "Annex rooftop equipment 2",
+   "kind": "block",
+   "min": [
+    8.34,
+    7.66,
+    22.18
+   ],
+   "max": [
+    9.25,
+    8.76,
+    22.86
+   ]
+  },
+  {
+   "id": "Annex rooftop equipment 3",
+   "kind": "block",
+   "min": [
+    10.18,
+    7.66,
+    22.18
+   ],
+   "max": [
+    11.09,
+    8.76,
+    22.86
+   ]
+  },
+  {
+   "id": "Painted terrace rail 1",
+   "kind": "block",
+   "min": [
+    -9.433,
+    1.447,
+    11.85
+   ],
+   "max": [
+    -9.367,
+    1.513,
+    12.89
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 2",
+   "kind": "block",
+   "min": [
+    -8.833,
+    1.447,
+    11.85
+   ],
+   "max": [
+    -8.767,
+    1.513,
+    12.89
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 3",
+   "kind": "block",
+   "min": [
+    -8.083,
+    1.447,
+    11.85
+   ],
+   "max": [
+    -8.017,
+    1.513,
+    12.89
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 4",
+   "kind": "block",
+   "min": [
+    -6.956,
+    1.447,
+    11.85
+   ],
+   "max": [
+    -6.89,
+    1.513,
+    12.89
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 5",
+   "kind": "block",
+   "min": [
+    -5.83,
+    1.447,
+    11.85
+   ],
+   "max": [
+    -5.764,
+    1.513,
+    12.89
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 6",
+   "kind": "block",
+   "min": [
+    -4.703,
+    1.447,
+    11.85
+   ],
+   "max": [
+    -4.637,
+    1.513,
+    12.89
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 7",
+   "kind": "block",
+   "min": [
+    -9.4,
+    1.449,
+    12.329
+   ],
+   "max": [
+    -8.8,
+    1.511,
+    12.391
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 8",
+   "kind": "block",
+   "min": [
+    -8.05,
+    1.449,
+    12.329
+   ],
+   "max": [
+    -4.67,
+    1.511,
+    12.391
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 9",
+   "kind": "block",
+   "min": [
+    -9.4,
+    1.449,
+    12.859
+   ],
+   "max": [
+    -8.8,
+    1.511,
+    12.921
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 10",
+   "kind": "block",
+   "min": [
+    -8.05,
+    1.449,
+    12.859
+   ],
+   "max": [
+    -4.67,
+    1.511,
+    12.921
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 11",
+   "kind": "block",
+   "min": [
+    -7.233,
+    0.937,
+    17.45
+   ],
+   "max": [
+    -7.167,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 12",
+   "kind": "block",
+   "min": [
+    -6.473,
+    0.937,
+    17.45
+   ],
+   "max": [
+    -6.407,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 13",
+   "kind": "block",
+   "min": [
+    -5.653,
+    0.937,
+    17.45
+   ],
+   "max": [
+    -5.587,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 14",
+   "kind": "block",
+   "min": [
+    -4.479,
+    0.937,
+    17.45
+   ],
+   "max": [
+    -4.413,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 15",
+   "kind": "block",
+   "min": [
+    -3.304,
+    0.937,
+    17.45
+   ],
+   "max": [
+    -3.238,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 16",
+   "kind": "block",
+   "min": [
+    -2.13,
+    0.937,
+    17.45
+   ],
+   "max": [
+    -2.064,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 17",
+   "kind": "block",
+   "min": [
+    -0.956,
+    0.937,
+    17.45
+   ],
+   "max": [
+    -0.89,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 18",
+   "kind": "block",
+   "min": [
+    0.218,
+    0.937,
+    17.45
+   ],
+   "max": [
+    0.284,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 19",
+   "kind": "block",
+   "min": [
+    1.393,
+    0.937,
+    17.45
+   ],
+   "max": [
+    1.459,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 20",
+   "kind": "block",
+   "min": [
+    2.567,
+    0.937,
+    17.45
+   ],
+   "max": [
+    2.633,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 21",
+   "kind": "block",
+   "min": [
+    4.437,
+    0.937,
+    17.45
+   ],
+   "max": [
+    4.503,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 22",
+   "kind": "block",
+   "min": [
+    5.555,
+    0.937,
+    17.45
+   ],
+   "max": [
+    5.621,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 23",
+   "kind": "block",
+   "min": [
+    6.673,
+    0.937,
+    17.45
+   ],
+   "max": [
+    6.739,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 24",
+   "kind": "block",
+   "min": [
+    7.791,
+    0.937,
+    17.45
+   ],
+   "max": [
+    7.857,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 25",
+   "kind": "block",
+   "min": [
+    8.909,
+    0.937,
+    17.45
+   ],
+   "max": [
+    8.975,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 26",
+   "kind": "block",
+   "min": [
+    10.027,
+    0.937,
+    17.45
+   ],
+   "max": [
+    10.093,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 27",
+   "kind": "block",
+   "min": [
+    -7.2,
+    0.939,
+    17.929
+   ],
+   "max": [
+    -6.44,
+    1.001,
+    17.991
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 28",
+   "kind": "block",
+   "min": [
+    -5.62,
+    0.939,
+    17.929
+   ],
+   "max": [
+    2.6,
+    1.001,
+    17.991
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 29",
+   "kind": "block",
+   "min": [
+    4.47,
+    0.939,
+    17.929
+   ],
+   "max": [
+    10.06,
+    1.001,
+    17.991
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 30",
+   "kind": "block",
+   "min": [
+    -7.2,
+    0.939,
+    18.459
+   ],
+   "max": [
+    -6.44,
+    1.001,
+    18.521
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 31",
+   "kind": "block",
+   "min": [
+    -5.62,
+    0.939,
+    18.459
+   ],
+   "max": [
+    2.6,
+    1.001,
+    18.521
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 32",
+   "kind": "block",
+   "min": [
+    4.47,
+    0.939,
+    18.459
+   ],
+   "max": [
+    10.06,
+    1.001,
+    18.521
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 33",
+   "kind": "block",
+   "min": [
+    -2.533,
+    2.057,
+    22.85
+   ],
+   "max": [
+    -2.467,
+    2.123,
+    23.89
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 34",
+   "kind": "block",
+   "min": [
+    -1.418,
+    2.057,
+    22.85
+   ],
+   "max": [
+    -1.352,
+    2.123,
+    23.89
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 35",
+   "kind": "block",
+   "min": [
+    -0.303,
+    2.057,
+    22.85
+   ],
+   "max": [
+    -0.237,
+    2.123,
+    23.89
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 36",
+   "kind": "block",
+   "min": [
+    0.347,
+    2.057,
+    22.85
+   ],
+   "max": [
+    0.413,
+    2.123,
+    23.89
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 37",
+   "kind": "block",
+   "min": [
+    1.457,
+    2.057,
+    22.85
+   ],
+   "max": [
+    1.523,
+    2.123,
+    23.89
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 38",
+   "kind": "block",
+   "min": [
+    2.567,
+    2.057,
+    22.85
+   ],
+   "max": [
+    2.633,
+    2.123,
+    23.89
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 39",
+   "kind": "block",
+   "min": [
+    -2.5,
+    2.059,
+    23.329
+   ],
+   "max": [
+    -0.27,
+    2.121,
+    23.391
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 40",
+   "kind": "block",
+   "min": [
+    0.38,
+    2.059,
+    23.329
+   ],
+   "max": [
+    2.6,
+    2.121,
+    23.391
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 41",
+   "kind": "block",
+   "min": [
+    -2.5,
+    2.059,
+    23.859
+   ],
+   "max": [
+    -0.27,
+    2.121,
+    23.921
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted terrace rail 42",
+   "kind": "block",
+   "min": [
+    0.38,
+    2.059,
+    23.859
+   ],
+   "max": [
+    2.6,
+    2.121,
+    23.921
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 1",
+   "kind": "block",
+   "min": [
+    -9.453,
+    1.447,
+    11.85
+   ],
+   "max": [
+    -9.387,
+    1.513,
+    12.89
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 2",
+   "kind": "block",
+   "min": [
+    -9.453,
+    2.137,
+    11.85
+   ],
+   "max": [
+    -9.387,
+    2.203,
+    12.89
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 3",
+   "kind": "block",
+   "min": [
+    -9.453,
+    2.827,
+    11.85
+   ],
+   "max": [
+    -9.387,
+    2.893,
+    12.89
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 4",
+   "kind": "block",
+   "min": [
+    -9.451,
+    1.48,
+    12.329
+   ],
+   "max": [
+    -9.389,
+    2.86,
+    12.391
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 5",
+   "kind": "block",
+   "min": [
+    -9.451,
+    1.48,
+    12.859
+   ],
+   "max": [
+    -9.389,
+    2.86,
+    12.921
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 6",
+   "kind": "block",
+   "min": [
+    -7.253,
+    0.937,
+    17.45
+   ],
+   "max": [
+    -7.187,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 7",
+   "kind": "block",
+   "min": [
+    -7.253,
+    1.882,
+    17.45
+   ],
+   "max": [
+    -7.187,
+    1.948,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 8",
+   "kind": "block",
+   "min": [
+    -7.253,
+    2.827,
+    17.45
+   ],
+   "max": [
+    -7.187,
+    2.893,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 9",
+   "kind": "block",
+   "min": [
+    4.417,
+    0.937,
+    17.45
+   ],
+   "max": [
+    4.483,
+    1.003,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 10",
+   "kind": "block",
+   "min": [
+    4.417,
+    1.882,
+    17.45
+   ],
+   "max": [
+    4.483,
+    1.948,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 11",
+   "kind": "block",
+   "min": [
+    4.417,
+    2.827,
+    17.45
+   ],
+   "max": [
+    4.483,
+    2.893,
+    18.49
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 12",
+   "kind": "block",
+   "min": [
+    -7.251,
+    0.97,
+    17.929
+   ],
+   "max": [
+    -7.189,
+    2.86,
+    17.991
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 13",
+   "kind": "block",
+   "min": [
+    4.419,
+    0.97,
+    17.929
+   ],
+   "max": [
+    4.481,
+    2.86,
+    17.991
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 14",
+   "kind": "block",
+   "min": [
+    -7.251,
+    0.97,
+    18.459
+   ],
+   "max": [
+    -7.189,
+    2.86,
+    18.521
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 15",
+   "kind": "block",
+   "min": [
+    4.419,
+    0.97,
+    18.459
+   ],
+   "max": [
+    4.481,
+    2.86,
+    18.521
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 16",
+   "kind": "block",
+   "min": [
+    -2.553,
+    2.057,
+    22.85
+   ],
+   "max": [
+    -2.487,
+    2.123,
+    23.89
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 17",
+   "kind": "block",
+   "min": [
+    -2.553,
+    2.827,
+    22.85
+   ],
+   "max": [
+    -2.487,
+    2.893,
+    23.89
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 18",
+   "kind": "block",
+   "min": [
+    -2.551,
+    2.09,
+    23.329
+   ],
+   "max": [
+    -2.489,
+    2.86,
+    23.391
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Painted end rail 19",
+   "kind": "block",
+   "min": [
+    -2.551,
+    2.09,
+    23.859
+   ],
+   "max": [
+    -2.489,
+    2.86,
+    23.921
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Terrace support 1",
+   "kind": "block",
+   "min": [
+    -9.313,
+    1.486,
+    10.72
+   ],
+   "max": [
+    -9.147,
+    2.964,
+    11.73
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Terrace support 2",
+   "kind": "block",
+   "min": [
+    -4.973,
+    1.486,
+    10.72
+   ],
+   "max": [
+    -4.807,
+    2.964,
+    11.73
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Terrace support 3",
+   "kind": "block",
+   "min": [
+    -7.113,
+    0.985,
+    16.315
+   ],
+   "max": [
+    -6.947,
+    2.955,
+    17.335
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Terrace support 4",
+   "kind": "block",
+   "min": [
+    2.297,
+    0.985,
+    16.315
+   ],
+   "max": [
+    2.463,
+    2.955,
+    17.335
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Terrace support 5",
+   "kind": "block",
+   "min": [
+    4.557,
+    0.985,
+    16.315
+   ],
+   "max": [
+    4.723,
+    2.955,
+    17.335
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Terrace support 6",
+   "kind": "block",
+   "min": [
+    9.757,
+    0.985,
+    16.315
+   ],
+   "max": [
+    9.923,
+    2.955,
+    17.335
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Terrace support 7",
+   "kind": "block",
+   "min": [
+    -2.413,
+    2.078,
+    21.735
+   ],
+   "max": [
+    -2.247,
+    2.982,
+    22.715
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Terrace support 8",
+   "kind": "block",
+   "min": [
+    2.297,
+    2.078,
+    21.735
+   ],
+   "max": [
+    2.463,
+    2.982,
+    22.715
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Service bridge between properties",
+   "kind": "block",
+   "min": [
+    2.64,
+    7.01,
+    14.33
+   ],
+   "max": [
+    4.45,
+    8.99,
+    14.65
+   ]
+  },
+  {
+   "id": "Bridge railing 1",
+   "kind": "block",
+   "min": [
+    2.707,
+    7.067,
+    14.65
+   ],
+   "max": [
+    2.773,
+    7.133,
+    15.69
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Bridge railing 2",
+   "kind": "block",
+   "min": [
+    2.707,
+    8.867,
+    14.65
+   ],
+   "max": [
+    2.773,
+    8.933,
+    15.69
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Bridge railing 3",
+   "kind": "block",
+   "min": [
+    3.477,
+    7.067,
+    14.65
+   ],
+   "max": [
+    3.543,
+    7.133,
+    15.69
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Bridge railing 4",
+   "kind": "block",
+   "min": [
+    3.477,
+    8.867,
+    14.65
+   ],
+   "max": [
+    3.543,
+    8.933,
+    15.69
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Bridge railing 5",
+   "kind": "block",
+   "min": [
+    4.247,
+    7.067,
+    14.65
+   ],
+   "max": [
+    4.313,
+    7.133,
+    15.69
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Bridge railing 6",
+   "kind": "block",
+   "min": [
+    4.247,
+    8.867,
+    14.65
+   ],
+   "max": [
+    4.313,
+    8.933,
+    15.69
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Bridge railing 7",
+   "kind": "block",
+   "min": [
+    2.74,
+    7.069,
+    15.129
+   ],
+   "max": [
+    4.28,
+    7.131,
+    15.191
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Bridge railing 8",
+   "kind": "block",
+   "min": [
+    2.74,
+    8.869,
+    15.129
+   ],
+   "max": [
+    4.28,
+    8.931,
+    15.191
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Bridge railing 9",
+   "kind": "block",
+   "min": [
+    2.74,
+    7.069,
+    15.659
+   ],
+   "max": [
+    4.28,
+    7.131,
+    15.721
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Bridge railing 10",
+   "kind": "block",
+   "min": [
+    2.74,
+    8.869,
+    15.659
+   ],
+   "max": [
+    4.28,
+    8.931,
+    15.721
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Former freight hoist surround",
+   "kind": "block",
+   "min": [
+    -10.2,
+    3.07,
+    6.2
+   ],
+   "max": [
+    -9.98,
+    4.22,
+    15.43
+   ]
+  },
+  {
+   "id": "Galvanized rooftop housing 1",
+   "kind": "block",
+   "min": [
+    3.36,
+    8.9,
+    6.2
+   ],
+   "max": [
+    4.63,
+    9.63,
+    6.97
+   ]
+  },
+  {
+   "id": "Galvanized rooftop housing 2",
+   "kind": "block",
+   "min": [
+    -3.46,
+    8.45,
+    26
+   ],
+   "max": [
+    -2.19,
+    9.18,
+    26.77
+   ]
+  },
+  {
+   "id": "Galvanized rooftop housing 3",
+   "kind": "block",
+   "min": [
+    0.63,
+    7.31,
+    26
+   ],
+   "max": [
+    1.9,
+    8.04,
+    26.77
+   ]
+  },
+  {
+   "id": "Podium perimeter rail 1",
+   "kind": "block",
+   "min": [
+    -4.833,
+    0.107,
+    6.2
+   ],
+   "max": [
+    -4.767,
+    0.173,
+    7.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 2",
+   "kind": "block",
+   "min": [
+    -3.816,
+    0.107,
+    6.2
+   ],
+   "max": [
+    -3.75,
+    0.173,
+    7.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 3",
+   "kind": "block",
+   "min": [
+    -2.798,
+    0.107,
+    6.2
+   ],
+   "max": [
+    -2.732,
+    0.173,
+    7.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 4",
+   "kind": "block",
+   "min": [
+    -1.781,
+    0.107,
+    6.2
+   ],
+   "max": [
+    -1.715,
+    0.173,
+    7.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 5",
+   "kind": "block",
+   "min": [
+    -0.763,
+    0.107,
+    6.2
+   ],
+   "max": [
+    -0.697,
+    0.173,
+    7.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 6",
+   "kind": "block",
+   "min": [
+    1.947,
+    0.107,
+    6.2
+   ],
+   "max": [
+    2.013,
+    0.173,
+    7.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 7",
+   "kind": "block",
+   "min": [
+    3.155,
+    0.107,
+    6.2
+   ],
+   "max": [
+    3.221,
+    0.173,
+    7.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 8",
+   "kind": "block",
+   "min": [
+    4.363,
+    0.107,
+    6.2
+   ],
+   "max": [
+    4.429,
+    0.173,
+    7.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 9",
+   "kind": "block",
+   "min": [
+    5.57,
+    0.107,
+    6.2
+   ],
+   "max": [
+    5.636,
+    0.173,
+    7.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 10",
+   "kind": "block",
+   "min": [
+    6.778,
+    0.107,
+    6.2
+   ],
+   "max": [
+    6.844,
+    0.173,
+    7.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 11",
+   "kind": "block",
+   "min": [
+    7.986,
+    0.107,
+    6.2
+   ],
+   "max": [
+    8.052,
+    0.173,
+    7.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 12",
+   "kind": "block",
+   "min": [
+    9.194,
+    0.107,
+    6.2
+   ],
+   "max": [
+    9.26,
+    0.173,
+    7.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 13",
+   "kind": "block",
+   "min": [
+    10.401,
+    0.107,
+    6.2
+   ],
+   "max": [
+    10.467,
+    0.173,
+    7.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 14",
+   "kind": "block",
+   "min": [
+    11.609,
+    0.107,
+    6.2
+   ],
+   "max": [
+    11.675,
+    0.173,
+    7.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 15",
+   "kind": "block",
+   "min": [
+    12.817,
+    0.107,
+    6.2
+   ],
+   "max": [
+    12.883,
+    0.173,
+    7.24
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 16",
+   "kind": "block",
+   "min": [
+    -4.8,
+    0.109,
+    6.679
+   ],
+   "max": [
+    -0.73,
+    0.171,
+    6.741
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 17",
+   "kind": "block",
+   "min": [
+    1.98,
+    0.109,
+    6.679
+   ],
+   "max": [
+    12.85,
+    0.171,
+    6.741
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 18",
+   "kind": "block",
+   "min": [
+    -4.8,
+    0.109,
+    7.209
+   ],
+   "max": [
+    -0.73,
+    0.171,
+    7.271
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Podium perimeter rail 19",
+   "kind": "block",
+   "min": [
+    1.98,
+    0.109,
+    7.209
+   ],
+   "max": [
+    12.85,
+    0.171,
+    7.271
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Quay lamp upright 1",
+   "kind": "block",
+   "min": [
+    -18.674,
+    -6.524,
+    0
+   ],
+   "max": [
+    -18.526,
+    -6.376,
+    4.27
+   ],
+   "approx": "bounding box of non-box piece"
+  },
+  {
+   "id": "Quay lamp upright 2",
+   "kind": "block",
+   "min": [
+    16.526,
+    -6.524,
+    0
+   ],
+   "max": [
+    16.674,
+    -6.376,
+    4.27
+   ],
+   "approx": "bounding box of non-box piece"
+  }
+ ]
+}

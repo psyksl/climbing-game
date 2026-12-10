@@ -378,14 +378,17 @@ function fenceDy(pl, f) { const a = pl.dy, i = clamp(Math.floor(f), 0, a.length 
 function tryFence(S, api, A) { if (globalThis.OLDCCFENCE || S.opt.ccFence === false) return false; const g = A.g; if (!g[0] || !g[1] || !A.hw[0] || !A.hw[1]) return false;
   const no = why => { A.fenceWhy = why; return false; }, W = S.worldAll || S.world, n = A.n, y = Math.max(g[0].p.y, g[1].p.y);
   if (Math.abs(g[1].p.y - g[0].p.y) > 0.05) return no('두 손의 높이가 다름');
-  if (!globalThis.OLDCCLAZY && railCase(S, A, A.hw, A.fb)) return startLazy(S, api, A, W, y);
+  // p3d-0.22.3: 한 손 짚고 넘기(서서 넘는 낮은 난간)가 안 되면 매달려 넘기(FN)도 본다 — 벽에 디딘 채 지붕 갓돌 아래에 있으면 서서 넘는 동작의 무릎이 갓돌에 든다(부두 R6 지붕)
+  if (!globalThis.OLDCCLAZY && railCase(S, A, A.hw, A.fb) && startLazy(S, api, A, W, y)) return true;
   const P = actPrep(S.acts, FN.CLIP); if (!P || P.c.n <= FN.FC) return no('동작 자료 없음');
   const mid = g[0].p.clone().add(g[1].p).multiplyScalar(0.5); let floorY = null, box = null;
-  for (let d = FN.IN0; d <= FN.IN1 + 1e-6; d += 0.15) { const q = mid.clone().addScaledVector(n, -d); let hit = null;
+  // p3d-0.22.3 (부두 R6 지붕 난간 — 두께 36cm 갓돌): 잡은 턱의 두께(벽 쪽으로)만큼은 턱 몸이다 → 너머 바닥은 그 뒤부터 찾는다(얇은 난간은 전과 같이 IN0부터)
+  const rb = g[0].edge.box, rd = rb ? mid.dot(n) - (Math.min(rb.min.x * n.x, rb.max.x * n.x) + Math.min(rb.min.z * n.z, rb.max.z * n.z)) : 0, in0 = Math.max(FN.IN0, rd + 0.15), in1 = Math.max(FN.IN1, in0 + 0.3);
+  for (let d = in0; d <= in1 + 1e-6; d += 0.15) { const q = mid.clone().addScaledVector(n, -d); let hit = null;
     for (let h = FN.DROP_MIN; h <= FN.DROP_MAX + 1e-6; h += 0.02) { const x = solid(W, q.clone().setY(y - h)); if (x) { hit = x; break; } }
     if (!hit) return no('너머에 디딜 바닥이 없음'); if (hit.max.y > y - FN.DROP_MIN + 0.02) return no('턱이 두꺼움(난간이 아님)'); if (floorY === null) { floorY = hit.max.y; box = hit; } else if (Math.abs(hit.max.y - floorY) > 0.08) return no(namedBlocker(hit.max.y > floorY ? hit : box, '너머 바닥이 고르지 않음'));
     for (const hh of [0.3, 0.9, 1.5]) { const x = solid(W, q.clone().setY(floorY + hh)); if (x) return no(`너머가 막힘(${x.name || '지형'})`); } }
-  for (const d of [0, 0.15]) for (const hh of [0.25, 0.6]) { const x = solid(W, mid.clone().addScaledVector(n, -d).setY(y + hh)); if (x) return no(`턱 위가 막힘(${x.name || '지형'})`); }
+  for (let d = 0; d <= Math.max(0.15, rd) + 1e-6; d += 0.15) for (const hh of [0.25, 0.6]) { const x = solid(W, mid.clone().addScaledVector(n, -d).setY(y + hh)); if (x) return no(`턱 위가 막힘(${x.name || '지형'})`); }
   const F0 = P.F[FN.F0], wm = F0.wrist[0].clone().add(F0.wrist[1]).multiplyScalar(0.5), hm = A.hw[0].clone().add(A.hw[1]).multiplyScalar(0.5);
   const O0 = hm.sub(rotY(wm, A.yaw)); O0.y = y - FN.TOP;
   // 넘어간 뒤 동작 틀을 올리는 양(장면마다 · 앞 장면보다 작아지지 않게 · 끝은 동작의 바닥 = 실제 바닥)

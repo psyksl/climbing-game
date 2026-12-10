@@ -1,0 +1,5652 @@
+{
+ "id": "quay-office",
+ "revision": "6",
+ "unit": "meter",
+ "coordinate_system": "Blender Z-up. GLB/game = (x,z,-y).",
+ "title": "부두 사무동",
+ "source": "GPT Climbing_Maps_Claude_R6 building — converted by tools/r5_map.mjs",
+ "glb": "Quay_Office_R6.glb",
+ "spawn": [
+  -10.75,
+  -5.01,
+  0
+ ],
+ "landing": {
+  "min": [
+   -9.7,
+   3.67,
+   26
+  ],
+  "max": [
+   2.4000000000000004,
+   11.399999999999999,
+   26.02
+  ]
+ },
+ "features": [
+  {
+   "id": "Quay plinth band",
+   "material": "Quay plinth band",
+   "min": [
+    -13.48,
+    -0.12,
+    5.94
+   ],
+   "max": [
+    13.95,
+    0.04,
+    6.2
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Granite plinth",
+   "material": "Granite plinth",
+   "min": [
+    -13.48,
+    -0.11,
+    0
+   ],
+   "max": [
+    13.98,
+    -0.031,
+    0.35
+   ],
+   "kind": "block",
+   "hand": false,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Loading dock",
+   "material": "Loading dock",
+   "min": [
+    -12.45,
+    -3.16,
+    0
+   ],
+   "max": [
+    -5.27,
+    0.01,
+    0.88
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Loading canopy sheet",
+   "material": "Loading canopy sheet",
+   "min": [
+    -12.58,
+    -2.72,
+    3.17
+   ],
+   "max": [
+    -5.18,
+    0.02,
+    3.38
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Mechanical condenser",
+   "material": "Mechanical condenser",
+   "min": [
+    -12.01,
+    -1.68,
+    0.88
+   ],
+   "max": [
+    -10.94,
+    -0.47,
+    1.88
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 1",
+   "material": "Limestone window sill",
+   "min": [
+    -8.716,
+    2.67,
+    6.717
+   ],
+   "max": [
+    -6.915,
+    3.23,
+    6.8
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 2",
+   "material": "Limestone window sill",
+   "min": [
+    -6.486,
+    2.67,
+    6.717
+   ],
+   "max": [
+    -4.575,
+    3.23,
+    6.8
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 3",
+   "material": "Limestone window sill",
+   "min": [
+    -4.126,
+    2.67,
+    6.717
+   ],
+   "max": [
+    -2.055,
+    3.23,
+    6.8
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 4",
+   "material": "Limestone window sill",
+   "min": [
+    -1.606,
+    2.67,
+    6.717
+   ],
+   "max": [
+    0.365,
+    3.23,
+    6.8
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 5",
+   "material": "Limestone window sill",
+   "min": [
+    0.814,
+    2.67,
+    6.717
+   ],
+   "max": [
+    2.235,
+    3.23,
+    6.8
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 6",
+   "material": "Limestone window sill",
+   "min": [
+    -8.716,
+    2.67,
+    9.517
+   ],
+   "max": [
+    -6.915,
+    3.23,
+    9.6
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 7",
+   "material": "Limestone window sill",
+   "min": [
+    -6.486,
+    2.67,
+    9.517
+   ],
+   "max": [
+    -4.575,
+    3.23,
+    9.6
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 8",
+   "material": "Limestone window sill",
+   "min": [
+    -4.126,
+    2.67,
+    9.517
+   ],
+   "max": [
+    -2.055,
+    3.23,
+    9.6
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 9",
+   "material": "Limestone window sill",
+   "min": [
+    -1.606,
+    2.67,
+    9.517
+   ],
+   "max": [
+    0.365,
+    3.23,
+    9.6
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 10",
+   "material": "Limestone window sill",
+   "min": [
+    0.814,
+    2.67,
+    9.517
+   ],
+   "max": [
+    2.235,
+    3.23,
+    9.6
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 11",
+   "material": "Limestone window sill",
+   "min": [
+    -6.486,
+    2.67,
+    12.317
+   ],
+   "max": [
+    -4.575,
+    3.23,
+    12.4
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 12",
+   "material": "Limestone window sill",
+   "min": [
+    -4.126,
+    2.67,
+    12.317
+   ],
+   "max": [
+    -2.055,
+    3.23,
+    12.4
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 13",
+   "material": "Limestone window sill",
+   "min": [
+    -1.606,
+    2.67,
+    12.317
+   ],
+   "max": [
+    0.365,
+    3.23,
+    12.4
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 14",
+   "material": "Limestone window sill",
+   "min": [
+    0.814,
+    2.67,
+    12.317
+   ],
+   "max": [
+    2.235,
+    3.23,
+    12.4
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 15",
+   "material": "Limestone window sill",
+   "min": [
+    -8.716,
+    2.67,
+    15.117
+   ],
+   "max": [
+    -6.915,
+    3.23,
+    15.2
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 16",
+   "material": "Limestone window sill",
+   "min": [
+    -6.486,
+    2.67,
+    15.117
+   ],
+   "max": [
+    -4.575,
+    3.23,
+    15.2
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 17",
+   "material": "Limestone window sill",
+   "min": [
+    -4.126,
+    2.67,
+    15.117
+   ],
+   "max": [
+    -2.055,
+    3.23,
+    15.2
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 18",
+   "material": "Limestone window sill",
+   "min": [
+    -1.606,
+    2.67,
+    15.117
+   ],
+   "max": [
+    0.365,
+    3.23,
+    15.2
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 19",
+   "material": "Limestone window sill",
+   "min": [
+    0.814,
+    2.67,
+    15.117
+   ],
+   "max": [
+    2.235,
+    3.23,
+    15.2
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 20",
+   "material": "Limestone window sill",
+   "min": [
+    -8.716,
+    2.67,
+    17.917
+   ],
+   "max": [
+    -6.915,
+    3.23,
+    18
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 21",
+   "material": "Limestone window sill",
+   "min": [
+    -6.486,
+    2.67,
+    17.917
+   ],
+   "max": [
+    -4.575,
+    3.23,
+    18
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 22",
+   "material": "Limestone window sill",
+   "min": [
+    -4.126,
+    2.67,
+    17.917
+   ],
+   "max": [
+    -2.055,
+    3.23,
+    18
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 23",
+   "material": "Limestone window sill",
+   "min": [
+    0.814,
+    2.67,
+    17.917
+   ],
+   "max": [
+    2.235,
+    3.23,
+    18
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 24",
+   "material": "Limestone window sill",
+   "min": [
+    -8.716,
+    2.67,
+    20.717
+   ],
+   "max": [
+    -6.915,
+    3.23,
+    20.8
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 25",
+   "material": "Limestone window sill",
+   "min": [
+    -6.486,
+    2.67,
+    20.717
+   ],
+   "max": [
+    -4.575,
+    3.23,
+    20.8
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 26",
+   "material": "Limestone window sill",
+   "min": [
+    -4.126,
+    2.67,
+    20.717
+   ],
+   "max": [
+    -2.055,
+    3.23,
+    20.8
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 27",
+   "material": "Limestone window sill",
+   "min": [
+    -1.606,
+    2.67,
+    20.717
+   ],
+   "max": [
+    0.365,
+    3.23,
+    20.8
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 28",
+   "material": "Limestone window sill",
+   "min": [
+    0.814,
+    2.67,
+    20.717
+   ],
+   "max": [
+    2.235,
+    3.23,
+    20.8
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 29",
+   "material": "Limestone window sill",
+   "min": [
+    -8.716,
+    2.67,
+    23.517
+   ],
+   "max": [
+    -6.915,
+    3.23,
+    23.6
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 30",
+   "material": "Limestone window sill",
+   "min": [
+    -6.486,
+    2.67,
+    23.517
+   ],
+   "max": [
+    -4.575,
+    3.23,
+    23.6
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 31",
+   "material": "Limestone window sill",
+   "min": [
+    -4.126,
+    2.67,
+    23.517
+   ],
+   "max": [
+    -2.055,
+    3.23,
+    23.6
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Limestone window sill 32",
+   "material": "Limestone window sill",
+   "min": [
+    -1.606,
+    2.67,
+    23.517
+   ],
+   "max": [
+    0.365,
+    3.23,
+    23.6
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 1",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -8.757,
+    2.74,
+    8.48
+   ],
+   "max": [
+    -6.878,
+    3.27,
+    8.591
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 2",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -6.527,
+    2.74,
+    8.48
+   ],
+   "max": [
+    -4.538,
+    3.27,
+    8.591
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 3",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -4.167,
+    2.74,
+    8.48
+   ],
+   "max": [
+    -2.018,
+    3.27,
+    8.591
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 4",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -1.647,
+    2.74,
+    8.48
+   ],
+   "max": [
+    0.402,
+    3.27,
+    8.591
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 5",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    0.773,
+    2.74,
+    8.48
+   ],
+   "max": [
+    2.272,
+    3.27,
+    8.591
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 6",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -8.757,
+    2.74,
+    11.28
+   ],
+   "max": [
+    -6.878,
+    3.27,
+    11.391
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 7",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -6.527,
+    2.74,
+    11.28
+   ],
+   "max": [
+    -4.538,
+    3.27,
+    11.391
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 8",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -4.167,
+    2.74,
+    11.28
+   ],
+   "max": [
+    -2.018,
+    3.27,
+    11.391
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 9",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -1.647,
+    2.74,
+    11.28
+   ],
+   "max": [
+    0.402,
+    3.27,
+    11.391
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 10",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    0.773,
+    2.74,
+    11.28
+   ],
+   "max": [
+    2.272,
+    3.27,
+    11.391
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 11",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -8.757,
+    2.74,
+    14.08
+   ],
+   "max": [
+    -6.878,
+    3.27,
+    14.191
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 12",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -6.527,
+    2.74,
+    14.08
+   ],
+   "max": [
+    -4.538,
+    3.27,
+    14.191
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 13",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -4.167,
+    2.74,
+    14.08
+   ],
+   "max": [
+    -2.018,
+    3.27,
+    14.191
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 14",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -1.647,
+    2.74,
+    14.08
+   ],
+   "max": [
+    0.402,
+    3.27,
+    14.191
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 15",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    0.773,
+    2.74,
+    14.08
+   ],
+   "max": [
+    2.272,
+    3.27,
+    14.191
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 16",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -8.757,
+    2.74,
+    16.88
+   ],
+   "max": [
+    -6.878,
+    3.27,
+    16.991
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 17",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -6.527,
+    2.74,
+    16.88
+   ],
+   "max": [
+    -4.538,
+    3.27,
+    16.991
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 18",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -4.167,
+    2.74,
+    16.88
+   ],
+   "max": [
+    -2.018,
+    3.27,
+    16.991
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 19",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -1.647,
+    2.74,
+    16.88
+   ],
+   "max": [
+    0.402,
+    3.27,
+    16.991
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 20",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    0.773,
+    2.74,
+    16.88
+   ],
+   "max": [
+    2.272,
+    3.27,
+    16.991
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 21",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -8.757,
+    2.74,
+    19.68
+   ],
+   "max": [
+    -6.878,
+    3.27,
+    19.791
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 22",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -6.527,
+    2.74,
+    19.68
+   ],
+   "max": [
+    -4.538,
+    3.27,
+    19.791
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 23",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -4.167,
+    2.74,
+    19.68
+   ],
+   "max": [
+    -2.018,
+    3.27,
+    19.791
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 24",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -1.647,
+    2.74,
+    19.68
+   ],
+   "max": [
+    0.402,
+    3.27,
+    19.791
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 25",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    0.773,
+    2.74,
+    19.68
+   ],
+   "max": [
+    2.272,
+    3.27,
+    19.791
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 26",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -8.757,
+    2.74,
+    22.48
+   ],
+   "max": [
+    -6.878,
+    3.27,
+    22.591
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 27",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -6.527,
+    2.74,
+    22.48
+   ],
+   "max": [
+    -4.538,
+    3.27,
+    22.591
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 28",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -4.167,
+    2.74,
+    22.48
+   ],
+   "max": [
+    -2.018,
+    3.27,
+    22.591
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 29",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -1.647,
+    2.74,
+    22.48
+   ],
+   "max": [
+    0.402,
+    3.27,
+    22.591
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 30",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    0.773,
+    2.74,
+    22.48
+   ],
+   "max": [
+    2.272,
+    3.27,
+    22.591
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 31",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -8.757,
+    2.74,
+    25.28
+   ],
+   "max": [
+    -6.878,
+    3.27,
+    25.391
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 32",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -6.527,
+    2.74,
+    25.28
+   ],
+   "max": [
+    -4.538,
+    3.27,
+    25.391
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 33",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -4.167,
+    2.74,
+    25.28
+   ],
+   "max": [
+    -2.018,
+    3.27,
+    25.391
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 34",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    -1.647,
+    2.74,
+    25.28
+   ],
+   "max": [
+    0.402,
+    3.27,
+    25.391
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Stone lintel on brick piers 35",
+   "material": "Stone lintel on brick piers",
+   "min": [
+    0.773,
+    2.74,
+    25.28
+   ],
+   "max": [
+    2.272,
+    3.27,
+    25.391
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 1",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.03,
+    2.677,
+    6.34
+   ],
+   "max": [
+    2.74,
+    2.906,
+    6.465
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 2",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    6.65
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    6.75
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 3",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    6.65
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    6.75
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 4",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    6.65
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    6.75
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 5",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    6.65
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    6.75
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 6",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    6.65
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    6.75
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 7",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    6.65
+   ],
+   "max": [
+    0.88,
+    2.906,
+    6.75
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 8",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    6.65
+   ],
+   "max": [
+    2.72,
+    2.906,
+    6.75
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 9",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    7.6
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    7.7
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 10",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    7.6
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    7.7
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 11",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    7.6
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    7.7
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 12",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    7.6
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    7.7
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 13",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    7.6
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    7.7
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 14",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    7.6
+   ],
+   "max": [
+    0.88,
+    2.906,
+    7.7
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 15",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    7.6
+   ],
+   "max": [
+    2.72,
+    2.906,
+    7.7
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 16",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    8.55
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    8.65
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 17",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    8.55
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    8.65
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 18",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    8.55
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    8.65
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 19",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    8.55
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    8.65
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 20",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    8.55
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    8.65
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 21",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    8.55
+   ],
+   "max": [
+    0.88,
+    2.906,
+    8.65
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 22",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    8.55
+   ],
+   "max": [
+    2.72,
+    2.906,
+    8.65
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 23",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    9.5
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    9.6
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 24",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    9.5
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    9.6
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 25",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    9.5
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    9.6
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 26",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    9.5
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    9.6
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 27",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    9.5
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    9.6
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 28",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    9.5
+   ],
+   "max": [
+    0.88,
+    2.906,
+    9.6
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 29",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    9.5
+   ],
+   "max": [
+    2.72,
+    2.906,
+    9.6
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 30",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    10.45
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    10.55
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 31",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    10.45
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    10.55
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 32",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    10.45
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    10.55
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 33",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    10.45
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    10.55
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 34",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    10.45
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    10.55
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 35",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    10.45
+   ],
+   "max": [
+    0.88,
+    2.906,
+    10.55
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 36",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    10.45
+   ],
+   "max": [
+    2.72,
+    2.906,
+    10.55
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 37",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    11.4
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    11.5
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 38",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    11.4
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    11.5
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 39",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    11.4
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    11.5
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 40",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    11.4
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    11.5
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 41",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    11.4
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    11.5
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 42",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    11.4
+   ],
+   "max": [
+    0.88,
+    2.906,
+    11.5
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 43",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    11.4
+   ],
+   "max": [
+    2.72,
+    2.906,
+    11.5
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 44",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    12.35
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    12.45
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 45",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    12.35
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    12.45
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 46",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    12.35
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    12.45
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 47",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    12.35
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    12.45
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 48",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    12.35
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    12.45
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 49",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    12.35
+   ],
+   "max": [
+    0.88,
+    2.906,
+    12.45
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 50",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    12.35
+   ],
+   "max": [
+    2.72,
+    2.906,
+    12.45
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 51",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    13.3
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    13.4
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 52",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    13.3
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    13.4
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 53",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    13.3
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    13.4
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 54",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    13.3
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    13.4
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 55",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    13.3
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    13.4
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 56",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    13.3
+   ],
+   "max": [
+    0.88,
+    2.906,
+    13.4
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 57",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    13.3
+   ],
+   "max": [
+    2.72,
+    2.906,
+    13.4
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 58",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    14.25
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    14.35
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 59",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    14.25
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    14.35
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 60",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    14.25
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    14.35
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 61",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    14.25
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    14.35
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 62",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    14.25
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    14.35
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 63",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    14.25
+   ],
+   "max": [
+    0.88,
+    2.906,
+    14.35
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 64",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    14.25
+   ],
+   "max": [
+    2.72,
+    2.906,
+    14.35
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 65",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.03,
+    2.677,
+    14.74
+   ],
+   "max": [
+    2.74,
+    2.906,
+    14.865
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 66",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    15.2
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    15.3
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 67",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    15.2
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    15.3
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 68",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    15.2
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    15.3
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 69",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    15.2
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    15.3
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 70",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    15.2
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    15.3
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 71",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    15.2
+   ],
+   "max": [
+    0.88,
+    2.906,
+    15.3
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 72",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    15.2
+   ],
+   "max": [
+    2.72,
+    2.906,
+    15.3
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 73",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    16.15
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    16.25
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 74",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    16.15
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    16.25
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 75",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    16.15
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    16.25
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 76",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    16.15
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    16.25
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 77",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    16.15
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    16.25
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 78",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    16.15
+   ],
+   "max": [
+    0.88,
+    2.906,
+    16.25
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 79",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    16.15
+   ],
+   "max": [
+    2.72,
+    2.906,
+    16.25
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 80",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    17.1
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    17.2
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 81",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    17.1
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    17.2
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 82",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    17.1
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    17.2
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 83",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    17.1
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    17.2
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 84",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    17.1
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    17.2
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 85",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    17.1
+   ],
+   "max": [
+    0.88,
+    2.906,
+    17.2
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 86",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    17.1
+   ],
+   "max": [
+    2.72,
+    2.906,
+    17.2
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 87",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    18.05
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    18.15
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 88",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    18.05
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    18.15
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 89",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    18.05
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    18.15
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 90",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    18.05
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    18.15
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 91",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    18.05
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    18.15
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 92",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    18.05
+   ],
+   "max": [
+    0.88,
+    2.906,
+    18.15
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 93",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    18.05
+   ],
+   "max": [
+    2.72,
+    2.906,
+    18.15
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 94",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    19
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    19.1
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 95",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    19
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    19.1
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 96",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    19
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    19.1
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 97",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    19
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    19.1
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 98",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    19
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    19.1
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 99",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    19
+   ],
+   "max": [
+    0.88,
+    2.906,
+    19.1
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 100",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    19
+   ],
+   "max": [
+    2.72,
+    2.906,
+    19.1
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 101",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    19.95
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    20.05
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 102",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    19.95
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    20.05
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 103",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    19.95
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    20.05
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 104",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    19.95
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    20.05
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 105",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    19.95
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    20.05
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 106",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    19.95
+   ],
+   "max": [
+    0.88,
+    2.906,
+    20.05
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 107",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    19.95
+   ],
+   "max": [
+    2.72,
+    2.906,
+    20.05
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 108",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    20.9
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    21
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 109",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    20.9
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    21
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 110",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    20.9
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    21
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 111",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    20.9
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    21
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 112",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    20.9
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    21
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 113",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    20.9
+   ],
+   "max": [
+    0.88,
+    2.906,
+    21
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 114",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    20.9
+   ],
+   "max": [
+    2.72,
+    2.906,
+    21
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 115",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    21.85
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    21.95
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 116",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    21.85
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    21.95
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 117",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    21.85
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    21.95
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 118",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    21.85
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    21.95
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 119",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    21.85
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    21.95
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 120",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    21.85
+   ],
+   "max": [
+    0.88,
+    2.906,
+    21.95
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 121",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    21.85
+   ],
+   "max": [
+    2.72,
+    2.906,
+    21.95
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 122",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    22.8
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    22.9
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 123",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    22.8
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    22.9
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 124",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    22.8
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    22.9
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 125",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    22.8
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    22.9
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 126",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    22.8
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    22.9
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 127",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    22.8
+   ],
+   "max": [
+    0.88,
+    2.906,
+    22.9
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 128",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    22.8
+   ],
+   "max": [
+    2.72,
+    2.906,
+    22.9
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 129",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.03,
+    2.677,
+    23.14
+   ],
+   "max": [
+    2.74,
+    2.906,
+    23.265
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 130",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    23.75
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    23.85
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 131",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    23.75
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    23.85
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 132",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    23.75
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    23.85
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 133",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    23.75
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    23.85
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 134",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    23.75
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    23.85
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 135",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    23.75
+   ],
+   "max": [
+    0.88,
+    2.906,
+    23.85
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 136",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    23.75
+   ],
+   "max": [
+    2.72,
+    2.906,
+    23.85
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 137",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    24.7
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    24.8
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 138",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    24.7
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    24.8
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 139",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    24.7
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    24.8
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 140",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    24.7
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    24.8
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 141",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    24.7
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    24.8
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 142",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    24.7
+   ],
+   "max": [
+    0.88,
+    2.906,
+    24.8
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 143",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    24.7
+   ],
+   "max": [
+    2.72,
+    2.906,
+    24.8
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 144",
+   "material": "Structural stringcourse",
+   "min": [
+    -10.02,
+    2.81,
+    25.65
+   ],
+   "max": [
+    -8.94,
+    2.906,
+    25.75
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 145",
+   "material": "Structural stringcourse",
+   "min": [
+    -8.98,
+    2.81,
+    25.65
+   ],
+   "max": [
+    -8.65,
+    2.906,
+    25.75
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 146",
+   "material": "Structural stringcourse",
+   "min": [
+    -6.98,
+    2.81,
+    25.65
+   ],
+   "max": [
+    -6.42,
+    2.906,
+    25.75
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 147",
+   "material": "Structural stringcourse",
+   "min": [
+    -4.64,
+    2.81,
+    25.65
+   ],
+   "max": [
+    -4.06,
+    2.906,
+    25.75
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 148",
+   "material": "Structural stringcourse",
+   "min": [
+    -2.12,
+    2.81,
+    25.65
+   ],
+   "max": [
+    -1.54,
+    2.906,
+    25.75
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 149",
+   "material": "Structural stringcourse",
+   "min": [
+    0.3,
+    2.81,
+    25.65
+   ],
+   "max": [
+    0.88,
+    2.906,
+    25.75
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Structural stringcourse 150",
+   "material": "Structural stringcourse",
+   "min": [
+    2.17,
+    2.81,
+    25.65
+   ],
+   "max": [
+    2.72,
+    2.906,
+    25.75
+   ],
+   "kind": "ledge",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Coped warehouse parapet",
+   "material": "Coped warehouse parapet",
+   "min": [
+    -10.1,
+    2.759,
+    26.49
+   ],
+   "max": [
+    2.75,
+    3.12,
+    26.66
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Annex continuous floor band 1",
+   "material": "Annex continuous floor band",
+   "min": [
+    4.4,
+    2.75,
+    6.28
+   ],
+   "max": [
+    11.95,
+    3,
+    6.53
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Annex continuous floor band 2",
+   "material": "Annex continuous floor band",
+   "min": [
+    4.4,
+    2.75,
+    9.06
+   ],
+   "max": [
+    11.95,
+    3,
+    9.31
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Annex continuous floor band 3",
+   "material": "Annex continuous floor band",
+   "min": [
+    4.4,
+    2.75,
+    11.84
+   ],
+   "max": [
+    11.95,
+    3,
+    12.09
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Annex continuous floor band 4",
+   "material": "Annex continuous floor band",
+   "min": [
+    4.4,
+    2.75,
+    14.62
+   ],
+   "max": [
+    11.95,
+    3,
+    14.87
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Annex continuous floor band 5",
+   "material": "Annex continuous floor band",
+   "min": [
+    4.4,
+    2.75,
+    17.4
+   ],
+   "max": [
+    7.83,
+    3,
+    17.65
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Annex continuous floor band 6",
+   "material": "Annex continuous floor band",
+   "min": [
+    10.28,
+    2.75,
+    17.4
+   ],
+   "max": [
+    11.95,
+    3,
+    17.65
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Former hoist landing",
+   "material": "Former hoist landing",
+   "min": [
+    -9.5,
+    1.36,
+    11.61
+   ],
+   "max": [
+    -4.57,
+    2.95,
+    11.85
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Terrace edge coping 1",
+   "material": "Terrace edge coping",
+   "min": [
+    -9.5,
+    1.318,
+    11.758
+   ],
+   "max": [
+    -4.57,
+    1.406,
+    11.872
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Terrace edge coping 2",
+   "material": "Terrace edge coping",
+   "min": [
+    -7.3,
+    0.808,
+    17.358
+   ],
+   "max": [
+    2.7,
+    0.896,
+    17.472
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Terrace edge coping 3",
+   "material": "Terrace edge coping",
+   "min": [
+    4.37,
+    0.808,
+    17.358
+   ],
+   "max": [
+    10.16,
+    0.896,
+    17.472
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Terrace edge coping 4",
+   "material": "Terrace edge coping",
+   "min": [
+    -2.6,
+    1.928,
+    22.758
+   ],
+   "max": [
+    2.7,
+    2.016,
+    22.872
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "West office setback",
+   "material": "West office setback",
+   "min": [
+    -7.3,
+    0.85,
+    17.21
+   ],
+   "max": [
+    2.7,
+    2.95,
+    17.45
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Annex outside terrace",
+   "material": "Annex outside terrace",
+   "min": [
+    4.37,
+    0.85,
+    17.21
+   ],
+   "max": [
+    10.16,
+    2.95,
+    17.45
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  },
+  {
+   "id": "Upper service loggia",
+   "material": "Upper service loggia",
+   "min": [
+    -2.6,
+    1.97,
+    22.61
+   ],
+   "max": [
+    2.7,
+    2.95,
+    22.85
+   ],
+   "kind": "block",
+   "hand": true,
+   "normal": [
+    0,
+    -1,
+    0
+   ]
+  }
+ ],
+ "route": [
+  {
+   "id": "dock",
+   "label": "하역장 단차",
+   "feature": "Loading dock",
+   "limbs": [
+    "foot"
+   ],
+   "point": [
+    -11.57,
+    -2.8,
+    0.88
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "mode": "high_step"
+  },
+  {
+   "id": "canopy",
+   "label": "기존 하역 캐노피 앞 끝",
+   "feature": "Loading canopy sheet",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -11.9,
+    -2.72,
+    3.38
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "mode": "mantle"
+  },
+  {
+   "id": "sill1",
+   "label": "가장 서쪽 창 아래턱",
+   "feature": "Limestone window sill 1",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -8.13,
+    2.67,
+    6.8
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "mode": "high_step"
+  },
+  {
+   "id": "r6_pier_1_1",
+   "label": "기둥의 얕은 돌출 띠",
+   "feature": "Structural stringcourse 10",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -8.73,
+    2.81,
+    7.7
+   ],
+   "normal": [
+    0,
+    -1,
+    0
+   ],
+   "mode": "crimp"
+  },
+  {
+   "id": "head1",
+   "label": "첫 창 개구부 위쪽",
+   "feature": "Stone lintel on brick piers 1",
+   "limbs": [
+    "hand"
+   ],
+   "point": [
+    -7.92,
+    2.74,
+    8.591
+   ],
+   "normal": [
+    0,
+    -1,
+    0
+   ],
+   "mode": "crimp"
+  },
+  {
+   "id": "sill2",
+   "label": "두 번째 층 창 아래턱",
+   "feature": "Limestone window sill 6",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -8.12,
+    2.67,
+    9.6
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "mode": "high_step"
+  },
+  {
+   "id": "r6_pier_1_4",
+   "label": "기둥의 얕은 돌출 띠",
+   "feature": "Structural stringcourse 31",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -8.73,
+    2.81,
+    10.55
+   ],
+   "normal": [
+    0,
+    -1,
+    0
+   ],
+   "mode": "crimp"
+  },
+  {
+   "id": "head2",
+   "label": "두 번째 창 개구부 위쪽",
+   "feature": "Stone lintel on brick piers 6",
+   "limbs": [
+    "hand"
+   ],
+   "point": [
+    -7.56,
+    2.74,
+    11.391
+   ],
+   "normal": [
+    0,
+    -1,
+    0
+   ],
+   "mode": "crimp"
+  },
+  {
+   "id": "rest_hoist",
+   "label": "옛 하역용 문 앞",
+   "feature": "Former hoist landing",
+   "limbs": [
+    "foot"
+   ],
+   "point": [
+    -8.3,
+    1.81,
+    11.85
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "mode": "rest"
+  },
+  {
+   "id": "sill3",
+   "label": "중층 옆 창 아래턱",
+   "feature": "Limestone window sill 11",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -6.15,
+    2.67,
+    12.4
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "mode": "high_step"
+  },
+  {
+   "id": "r6_pier_2_7",
+   "label": "기둥의 얕은 돌출 띠",
+   "feature": "Structural stringcourse 53",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -6.74743,
+    2.81,
+    13.4
+   ],
+   "normal": [
+    0,
+    -1,
+    0
+   ],
+   "mode": "crimp"
+  },
+  {
+   "id": "head3",
+   "label": "중층 창 개구부 위쪽",
+   "feature": "Stone lintel on brick piers 11",
+   "limbs": [
+    "hand"
+   ],
+   "point": [
+    -7.22,
+    2.74,
+    14.191
+   ],
+   "normal": [
+    0,
+    -1,
+    0
+   ],
+   "mode": "crimp"
+  },
+  {
+   "id": "sill4",
+   "label": "옆 창 아래턱",
+   "feature": "Limestone window sill 16",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -6.14,
+    2.67,
+    15.2
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "mode": "high_step"
+  },
+  {
+   "id": "r6_pier_2_10",
+   "label": "기둥의 얕은 돌출 띠",
+   "feature": "Structural stringcourse 75",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -6.5,
+    2.81,
+    16.25
+   ],
+   "normal": [
+    0,
+    -1,
+    0
+   ],
+   "mode": "crimp"
+  },
+  {
+   "id": "head4",
+   "label": "테라스 아래 개구부",
+   "feature": "Stone lintel on brick piers 17",
+   "limbs": [
+    "hand"
+   ],
+   "point": [
+    -5.97,
+    2.74,
+    16.991
+   ],
+   "normal": [
+    0,
+    -1,
+    0
+   ],
+   "mode": "crimp"
+  },
+  {
+   "id": "staff",
+   "label": "직원 테라스",
+   "feature": "West office setback",
+   "limbs": [
+    "foot"
+   ],
+   "point": [
+    -5.93,
+    1.62,
+    17.45
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "mode": "rest"
+  },
+  {
+   "id": "sill5",
+   "label": "상층 테라스 위 창 아래턱",
+   "feature": "Limestone window sill 21",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -5.85,
+    2.67,
+    18
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "mode": "high_step"
+  },
+  {
+   "id": "r6_pier_3_13",
+   "label": "기둥의 얕은 돌출 띠",
+   "feature": "Structural stringcourse 97",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -4.56,
+    2.81,
+    19.1
+   ],
+   "normal": [
+    0,
+    -1,
+    0
+   ],
+   "mode": "crimp"
+  },
+  {
+   "id": "head5",
+   "label": "상층 개구부 위쪽",
+   "feature": "Stone lintel on brick piers 22",
+   "limbs": [
+    "hand"
+   ],
+   "point": [
+    -5.26,
+    2.74,
+    19.791
+   ],
+   "normal": [
+    0,
+    -1,
+    0
+   ],
+   "mode": "crimp"
+  },
+  {
+   "id": "sill6",
+   "label": "상층 옆 창 아래턱",
+   "feature": "Limestone window sill 26",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -3.6,
+    2.67,
+    20.8
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "mode": "high_step"
+  },
+  {
+   "id": "r6_pier_4_16",
+   "label": "기둥의 얕은 돌출 띠",
+   "feature": "Structural stringcourse 119",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -2.04,
+    2.81,
+    21.95
+   ],
+   "normal": [
+    0,
+    -1,
+    0
+   ],
+   "mode": "crimp"
+  },
+  {
+   "id": "head6",
+   "label": "창 위 구조재",
+   "feature": "Stone lintel on brick piers 28",
+   "limbs": [
+    "hand"
+   ],
+   "point": [
+    -2.23,
+    2.74,
+    22.591
+   ],
+   "normal": [
+    0,
+    -1,
+    0
+   ],
+   "mode": "crimp"
+  },
+  {
+   "id": "loggia",
+   "label": "기계실 쪽 통로",
+   "feature": "Upper service loggia",
+   "limbs": [
+    "foot"
+   ],
+   "point": [
+    -1.21,
+    2.36,
+    22.85
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "mode": "rest"
+  },
+  {
+   "id": "sill7",
+   "label": "마지막 층 창 아래턱",
+   "feature": "Limestone window sill 32",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -0.61,
+    2.67,
+    23.6
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "mode": "high_step"
+  },
+  {
+   "id": "r6_pier_4_19",
+   "label": "기둥의 얕은 돌출 띠",
+   "feature": "Structural stringcourse 141",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -1.62,
+    2.81,
+    24.8
+   ],
+   "normal": [
+    0,
+    -1,
+    0
+   ],
+   "mode": "crimp"
+  },
+  {
+   "id": "head7",
+   "label": "옥상 아래 개구부",
+   "feature": "Stone lintel on brick piers 34",
+   "limbs": [
+    "hand"
+   ],
+   "point": [
+    -0.63,
+    2.74,
+    25.391
+   ],
+   "normal": [
+    0,
+    -1,
+    0
+   ],
+   "mode": "crimp"
+  },
+  {
+   "id": "r6_pier_4_20",
+   "label": "기둥의 얕은 돌출 띠",
+   "feature": "Structural stringcourse 148",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -1.62,
+    2.81,
+    25.75
+   ],
+   "normal": [
+    0,
+    -1,
+    0
+   ],
+   "mode": "crimp"
+  },
+  {
+   "id": "coping",
+   "label": "옥상 파라펫 두겁",
+   "feature": "Coped warehouse parapet",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -0.63,
+    2.94,
+    26.66
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "mode": "mantle"
+  },
+  {
+   "id": "left_rail",
+   "label": "테라스 슬래브 옆면",
+   "feature": "West office setback",
+   "limbs": [
+    "hand"
+   ],
+   "point": [
+    -7.3,
+    2.36,
+    17.33
+   ],
+   "normal": [
+    -1,
+    0,
+    0
+   ],
+   "mode": "corner_transition"
+  },
+  {
+   "id": "return_sill",
+   "label": "상부 배수관 옆 창틀",
+   "feature": "Limestone window sill 24",
+   "limbs": [
+    "hand",
+    "foot"
+   ],
+   "point": [
+    -7.72,
+    2.67,
+    20.8
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "mode": "high_step"
+  },
+  {
+   "id": "return_head",
+   "label": "서쪽 끝 상부 창",
+   "feature": "Stone lintel on brick piers 26",
+   "limbs": [
+    "hand"
+   ],
+   "point": [
+    -7.08,
+    2.74,
+    22.591
+   ],
+   "normal": [
+    0,
+    -1,
+    0
+   ],
+   "mode": "crimp"
+  },
+  {
+   "id": "launch",
+   "label": "창고동 테라스 끝",
+   "feature": "West office setback",
+   "limbs": [
+    "foot"
+   ],
+   "point": [
+    2.48,
+    1.76,
+    17.45
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "mode": "launch"
+  },
+  {
+   "id": "receive",
+   "label": "신관 테라스 안쪽",
+   "feature": "Annex outside terrace",
+   "limbs": [
+    "foot"
+   ],
+   "point": [
+    4.67,
+    1.76,
+    17.45
+   ],
+   "normal": [
+    0,
+    0,
+    1
+   ],
+   "mode": "landing"
+  }
+ ]
+}

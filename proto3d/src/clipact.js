@@ -77,6 +77,8 @@ function legSegmentHits(a, b, radius, box) {
   return true;
 }
 const frontOf = (x, n) => Math.max(x.min.x * n.x, x.max.x * n.x) + Math.max(x.min.z * n.z, x.max.z * n.z); // 상자가 n 쪽으로 가장 멀리 나온 자리(n·p)
+// 상자가 벽 쪽(−n)으로 가장 들어온 자리(n·p) — 이보다 몸이 벽 쪽이면 그 상자는 등 뒤에 있다
+const backOf = (x, n) => Math.min(x.min.x * n.x, x.max.x * n.x) + Math.min(x.min.z * n.z, x.max.z * n.z);
 const TOP_FOOT = { pad: 0.017, approach: 0.095, backFade: 0.13, maxOut: 0.32, toeStep: 0.11, speed: 6.5 };
 // 가장 가까운 탈출 면을 매 순간 바꾸면 발이 턱의 위·아래·옆으로 튄다. 바깥 면 가까이에서는 같은 방향으로 미리 비킨다.
 function topFootClearance(normal, boxes, points) {
@@ -112,6 +114,8 @@ function legRootOut(p, box, n) {
   return room > 0 ? Math.max(0, Math.sqrt(room) - depth) : 0;
 }
 // 시작: ctx = { box(올라설 상자), n(모서리가 보는 쪽 — 벽 바깥), lipY, hipY(지금 골반 높이) }. 돌려주는 값: ''(시작함 — K.act) 또는 시작하지 못한 까닭
+// 뺀 양을 앞뒤 장면으로 넓히고(±4장의 가장 큰 값) 고르게 편다(±3장 평균)
+const smoothOut = out => { const wide = out.map((_, f) => Math.max(...out.slice(Math.max(0, f - 4), f + 5))); return wide.map((_, f) => { const a = wide.slice(Math.max(0, f - 3), f + 4); return a.reduce((s, v) => s + v, 0) / a.length; }); };
 export function actStart(S, ctx, api) { const G = S.acts, K = S.climb, b = S.body; if (!G || !G.clips) return '동작 자료 없음';
   const h0 = K.hands[0], h1 = K.hands[1], mid = h0.grip.clone().add(h1.grip).multiplyScalar(0.5), n = ctx.n.clone().setY(0).normalize(), fwd = n.clone().negate(), yawA = Math.atan2(fwd.x, fwd.z), yaw = b.yaw + Math.atan2(Math.sin(yawA - b.yaw), Math.cos(yawA - b.yaw)), W = S.worldAll || S.world;
   // 몸 아래의 바닥까지의 높이로 동작을 고른다: 발이 바닥에 닿는 낮은 턱 = 웅크린 매달림에서 뛰어오르는 동작, 그보다 높으면 매달린 자세에서 올라서는 동작
@@ -131,7 +135,8 @@ export function actStart(S, ctx, api) { const G = S.acts, K = S.climb, b = S.bod
     for (let f = f0; f < P.c.n && !why; f++) { const Fr = P.F[f], below = Fr.hips.y - P.ref.y < 0.05;
       for (const [p0, r, nm] of [[Fr.hips, ACT.R_HIP, '골반'], [Fr.chest, ACT.R_CHEST, '가슴'], [Fr.head, ACT.R_HEAD, '머리']]) { const p = toW(p0);
         for (const x of boxes) { if (x.kind === 'floor' || !hitBox(p, r, x)) continue; if (x === ctx.box && p.y > ctx.lipY - 0.02) continue;
-          const s = frontOf(x, n) + r - p.dot(n); if (below && s <= ACT.OUT_MAX) { if (s > out[f]) out[f] = s; } else if (x !== ctx.box || below) { why = `${nm}이(가) 지나갈 자리가 없음(${x.name || '지형'})`; break; } } if (why) break; }
+          // 등 뒤의 상자(벽 쪽 면이 몸 가운데보다 바깥)는 벽에서 빼면 더 든다 → 뺄 수 없다(막힘)
+          const s = frontOf(x, n) + r - p.dot(n), behind = x !== ctx.box && backOf(x, n) >= p.dot(n); if (below && !behind && s <= ACT.OUT_MAX) { if (s > out[f]) out[f] = s; } else if (x !== ctx.box || below) { why = `${nm}이(가) 지나갈 자리가 없음(${x.name || '지형'})`; break; } } if (why) break; }
       for (const e of [0, 1]) {
         for (const [p0, r] of [[Fr.ank[e], ACT.R_ANK], [Fr.knee[e], ACT.R_KNEE]]) { const p = toW(p0); if (boxes.some(x => x.kind !== 'floor' && x !== ctx.box && hitBox(p, r, x))) legHit++; }
         // 허벅지 뿌리가 모서리를 지날 여유를 계획에 더한다. 무릎을 돌려도 뿌리는 그대로다.
@@ -141,9 +146,7 @@ export function actStart(S, ctx, api) { const G = S.acts, K = S.climb, b = S.bod
     if (!pick || legHit < pick.legHit) pick = { P, name, O0, f0, out, legHit }; } }
   if (!pick) return whyAll || '동작 없음';
   const { P, name, O0, f0, out } = pick, fps = P.c.fps;
-  // 뺀 양을 앞뒤 장면으로 넓히고(±4장의 가장 큰 값) 고르게 편다(±3장 평균)
-  const wide = out.map((_, f) => Math.max(...out.slice(Math.max(0, f - 4), f + 5))), outS = wide.map((_, f) => { const a = wide.slice(Math.max(0, f - 3), f + 4); return a.reduce((s, v) => s + v, 0) / a.length; });
-  const B = S.rig.bones;
+  const outS = smoothOut(out), B = S.rig.bones;
   K.act = { kind: 'top', P, name, t: f0 / fps, t0: f0 / fps, yaw, n, mid, O0, lipY: ctx.lipY, box: ctx.box, floorY, out: outS, w: 0, commit: false, grip: [h0.grip.clone(), h1.grip.clone()], hw: [1, 1], fix: V(), O: O0.clone(), pos0: b.pos.clone(), yaw0: b.yaw, legHit: pick.legHit,
     hipW0: worldPos(B.hips), q0: S.rig.list.map(x => x.quaternion.clone()), off0: worldPos(B.hips).y - b.pos.y, started: K.tick };
   api.note(S, 'mantle', null, 0, '올라서기 시작(받은 동작)', { box: ctx.box.name, clip: name, from: f0 }); return ''; }
