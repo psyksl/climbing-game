@@ -1,0 +1,780 @@
+{
+  "title": "북릉 설산",
+  "subtitle": "눈사면 · 암릉 · 정상 능선",
+  "height": 37.2,
+  "byline": "눈사면과 골의 가장자리를 걷고, 노출 바위를 잡아 능선으로 넘어갑니다.",
+  "routes": [
+    {
+      "id": "ice",
+      "label": "빙설 홈 경로",
+      "stops": [
+        {
+          "id": "camp",
+          "label": "하단 베이스캠프",
+          "p": [
+            -7.7,
+            -18.4,
+            0
+          ],
+          "action": "start",
+          "normal": [
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "snow_in",
+          "label": "눈사면 지그재그",
+          "p": [
+            -6.95642,
+            -10.13034,
+            3.89214
+          ],
+          "action": "snow_traverse",
+          "contact_kind": "foot",
+          "surface": "snow",
+          "normal": [
+            -0.04055,
+            -0.71602,
+            0.6969
+          ]
+        },
+        {
+          "id": "bench",
+          "label": "첫 휴식 선반",
+          "p": [
+            -7.33553,
+            -7.53522,
+            7.1008
+          ],
+          "action": "rest",
+          "normal": [
+            -0.02198,
+            -0.80649,
+            0.59085
+          ]
+        },
+        {
+          "id": "ice_in",
+          "label": "눈이 쌓인 골 가장자리",
+          "p": [
+            5.04522,
+            -0.11979,
+            12.91066
+          ],
+          "action": "snow_traverse",
+          "contact_kind": "foot",
+          "surface": "snow",
+          "normal": [
+            0.32491,
+            -0.73564,
+            0.59436
+          ]
+        },
+        {
+          "id": "ice_high",
+          "label": "빙설 골 옆 바위 단면",
+          "p": [
+            4.8159,
+            3.61514,
+            16.77213
+          ],
+          "action": "sidepull",
+          "contact_kind": "hand",
+          "normal": [
+            0.30019,
+            -0.59765,
+            0.74344
+          ],
+          "validation_status": "deferred_lower_snow_scramble_unchanged"
+        },
+        {
+          "id": "mid_ledge",
+          "label": "중간 대피 선반",
+          "p": [
+            5.97658,
+            7.21466,
+            18.64011
+          ],
+          "action": "rest",
+          "normal": [
+            0.33956,
+            -0.61255,
+            0.71378
+          ]
+        },
+        {
+          "id": "rock_out",
+          "label": "눈 위로 드러난 암릉 경계",
+          "p": [
+            3.39791,
+            11.95985,
+            23.33355
+          ],
+          "action": "crimp",
+          "contact_kind": "hand",
+          "normal": [
+            -0.30922,
+            -0.46685,
+            0.82851
+          ],
+          "validation_status": "deferred_lower_snow_scramble_unchanged"
+        },
+        {
+          "id": "r5_upper_lip_0",
+          "label": "상부 노출 바위턱 1",
+          "p": [
+            2.61683,
+            13.8311,
+            26.1481
+          ],
+          "action": "crimp",
+          "contact_kind": "hand",
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending",
+          "normal": [
+            -0.7047,
+            -0.7095,
+            0.0
+          ]
+        },
+        {
+          "id": "r5_upper_lip_1",
+          "label": "상부 노출 바위턱 2",
+          "p": [
+            2.28308,
+            15.22634,
+            27.30726
+          ],
+          "action": "crimp",
+          "contact_kind": "hand",
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending",
+          "normal": [
+            0.03995,
+            -0.9992,
+            0.0
+          ]
+        },
+        {
+          "id": "r5_upper_lip_2",
+          "label": "상부 노출 바위턱 3",
+          "p": [
+            3.6151,
+            17.3816,
+            28.45065
+          ],
+          "action": "crimp",
+          "contact_kind": "hand",
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending",
+          "normal": [
+            -0.58445,
+            -0.81143,
+            0.0
+          ]
+        },
+        {
+          "id": "ridge_shelf",
+          "label": "능선 진입 확보",
+          "p": [
+            2.60312,
+            17.74323,
+            28.47676
+          ],
+          "action": "rope_anchor",
+          "normal": [
+            0.10357,
+            -0.43132,
+            0.89623
+          ]
+        },
+        {
+          "id": "r5_upper_lip_3",
+          "label": "상부 노출 바위턱 4",
+          "p": [
+            2.90246,
+            18.49088,
+            29.11645
+          ],
+          "action": "crimp",
+          "contact_kind": "hand",
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending",
+          "normal": [
+            -0.54311,
+            -0.83966,
+            0.0
+          ]
+        },
+        {
+          "id": "r5_upper_lip_4",
+          "label": "상부 노출 바위턱 5",
+          "p": [
+            2.67015,
+            18.9578,
+            29.82748
+          ],
+          "action": "crimp",
+          "contact_kind": "hand",
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending",
+          "normal": [
+            -0.80068,
+            -0.59909,
+            0.0
+          ]
+        },
+        {
+          "id": "r5_upper_lip_5",
+          "label": "상부 노출 바위턱 6",
+          "p": [
+            2.61849,
+            19.08633,
+            30.51925
+          ],
+          "action": "crimp",
+          "contact_kind": "hand",
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending",
+          "normal": [
+            -0.52539,
+            -0.85086,
+            0.0
+          ]
+        },
+        {
+          "id": "r5_upper_lip_6",
+          "label": "상부 노출 바위턱 7",
+          "p": [
+            2.51458,
+            19.71289,
+            31.54044
+          ],
+          "action": "crimp",
+          "contact_kind": "hand",
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending",
+          "normal": [
+            0.51428,
+            -0.85762,
+            0.0
+          ]
+        },
+        {
+          "id": "r5_upper_lip_7",
+          "label": "상부 노출 바위턱 8",
+          "p": [
+            2.6251,
+            20.38985,
+            32.18762
+          ],
+          "action": "crimp",
+          "contact_kind": "hand",
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending",
+          "normal": [
+            0.57268,
+            -0.81978,
+            0.0
+          ]
+        },
+        {
+          "id": "r5_upper_lip_8",
+          "label": "상부 노출 바위턱 9",
+          "p": [
+            2.14664,
+            20.60746,
+            33.33057
+          ],
+          "action": "crimp",
+          "contact_kind": "hand",
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending",
+          "normal": [
+            0.78325,
+            -0.62171,
+            0.0
+          ]
+        },
+        {
+          "id": "r5_upper_lip_9",
+          "label": "상부 노출 바위턱 10",
+          "p": [
+            2.73508,
+            21.65544,
+            34.14295
+          ],
+          "action": "crimp",
+          "contact_kind": "hand",
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending",
+          "normal": [
+            0.81819,
+            -0.57495,
+            0.0
+          ]
+        },
+        {
+          "id": "r5_upper_lip_10",
+          "label": "상부 노출 바위턱 11",
+          "p": [
+            2.71156,
+            22.00333,
+            34.8924
+          ],
+          "action": "crimp",
+          "contact_kind": "hand",
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending",
+          "normal": [
+            0.74646,
+            -0.66543,
+            0.0
+          ]
+        },
+        {
+          "id": "ridge",
+          "label": "바람받이 능선",
+          "p": [
+            2.53577,
+            21.98363,
+            35.1055
+          ],
+          "action": "ridge_traverse",
+          "normal": [
+            0.67037,
+            -0.66442,
+            0.33037
+          ]
+        },
+        {
+          "id": "r5_upper_lip_11",
+          "label": "상부 노출 바위턱 12",
+          "p": [
+            2.82399,
+            22.59105,
+            35.76237
+          ],
+          "action": "crimp",
+          "contact_kind": "hand",
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending",
+          "normal": [
+            0.7265,
+            -0.68717,
+            0.0
+          ]
+        },
+        {
+          "id": "summit",
+          "label": "정상 설대",
+          "p": [
+            2.75208,
+            23.55952,
+            37.09628
+          ],
+          "action": "finish",
+          "normal": [
+            0.63634,
+            -0.5715,
+            0.51814
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "start": "camp",
+          "end": "snow_in",
+          "mode": "snow_traverse"
+        },
+        {
+          "start": "snow_in",
+          "end": "bench",
+          "mode": "rest"
+        },
+        {
+          "start": "bench",
+          "end": "ice_in",
+          "mode": "snow_traverse"
+        },
+        {
+          "start": "ice_in",
+          "end": "ice_high",
+          "mode": "sidepull"
+        },
+        {
+          "start": "ice_high",
+          "end": "mid_ledge",
+          "mode": "rest"
+        },
+        {
+          "start": "mid_ledge",
+          "end": "rock_out",
+          "mode": "crimp"
+        },
+        {
+          "start": "rock_out",
+          "end": "r5_upper_lip_0",
+          "mode": "crimp"
+        },
+        {
+          "start": "r5_upper_lip_0",
+          "end": "r5_upper_lip_1",
+          "mode": "crimp"
+        },
+        {
+          "start": "r5_upper_lip_1",
+          "end": "r5_upper_lip_2",
+          "mode": "crimp"
+        },
+        {
+          "start": "r5_upper_lip_2",
+          "end": "ridge_shelf",
+          "mode": "rope_anchor"
+        },
+        {
+          "start": "ridge_shelf",
+          "end": "r5_upper_lip_3",
+          "mode": "crimp"
+        },
+        {
+          "start": "r5_upper_lip_3",
+          "end": "r5_upper_lip_4",
+          "mode": "crimp"
+        },
+        {
+          "start": "r5_upper_lip_4",
+          "end": "r5_upper_lip_5",
+          "mode": "crimp"
+        },
+        {
+          "start": "r5_upper_lip_5",
+          "end": "r5_upper_lip_6",
+          "mode": "crimp"
+        },
+        {
+          "start": "r5_upper_lip_6",
+          "end": "r5_upper_lip_7",
+          "mode": "crimp"
+        },
+        {
+          "start": "r5_upper_lip_7",
+          "end": "r5_upper_lip_8",
+          "mode": "crimp"
+        },
+        {
+          "start": "r5_upper_lip_8",
+          "end": "r5_upper_lip_9",
+          "mode": "crimp"
+        },
+        {
+          "start": "r5_upper_lip_9",
+          "end": "r5_upper_lip_10",
+          "mode": "crimp"
+        },
+        {
+          "start": "r5_upper_lip_10",
+          "end": "ridge",
+          "mode": "ridge_traverse"
+        },
+        {
+          "start": "ridge",
+          "end": "r5_upper_lip_11",
+          "mode": "crimp"
+        },
+        {
+          "start": "r5_upper_lip_11",
+          "end": "summit",
+          "mode": "finish"
+        }
+      ]
+    },
+    {
+      "id": "mixed",
+      "label": "서쪽 혼합 경로",
+      "stops": [
+        {
+          "id": "left_bench",
+          "label": "하단 서쪽 선반",
+          "p": [
+            -11.62827,
+            -7.29305,
+            6.84782
+          ],
+          "action": "start",
+          "normal": [
+            -0.29353,
+            -0.58907,
+            0.75288
+          ]
+        },
+        {
+          "id": "left_face",
+          "label": "서쪽 노출 암반",
+          "p": [
+            -9.82262,
+            -2.40823,
+            11.65803
+          ],
+          "action": "mixed_climb",
+          "normal": [
+            -0.32621,
+            -0.61307,
+            0.71953
+          ]
+        },
+        {
+          "id": "left_safe",
+          "label": "서쪽 확보",
+          "p": [
+            -7.88935,
+            2.82377,
+            16.51985
+          ],
+          "action": "rope_anchor",
+          "normal": [
+            -0.56703,
+            -0.42737,
+            0.70416
+          ]
+        },
+        {
+          "id": "left_merge",
+          "label": "능선으로 합류",
+          "p": [
+            -1.09517,
+            13.21503,
+            27.78861
+          ],
+          "action": "rest",
+          "normal": [
+            -0.2958,
+            -0.5997,
+            0.74355
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "start": "left_bench",
+          "end": "left_face",
+          "mode": "mixed_climb"
+        },
+        {
+          "start": "left_face",
+          "end": "left_safe",
+          "mode": "rope_anchor"
+        },
+        {
+          "start": "left_safe",
+          "end": "left_merge",
+          "mode": "rest"
+        }
+      ]
+    }
+  ],
+  "start_position": [
+    -7.7,
+    -18.4,
+    0
+  ],
+  "goal_position": [
+    2.75208,
+    23.55952,
+    37.09628
+  ],
+  "center": [
+    0,
+    6.5,
+    19.2
+  ],
+  "camera": [
+    34,
+    -48,
+    44
+  ],
+  "scale": 78,
+  "zones": [
+    {
+      "id": "blue-runout",
+      "behavior": "slide",
+      "min": [
+        1.5,
+        -7,
+        5.6
+      ],
+      "max": [
+        16,
+        11,
+        25.9
+      ]
+    }
+  ],
+  "surface_revision": {
+    "base_revision": 4,
+    "revision": 5,
+    "sculpted_lips": 141,
+    "integrated_in_existing_shell": true,
+    "depth_range_m": [
+      0.038,
+      0.078
+    ],
+    "matches": {
+      "collision": 141,
+      "visible": 141
+    },
+    "protected_below_height": 25.9,
+    "hand_target_changes": [
+      {
+        "route": "ice",
+        "id": "ice_high",
+        "status": "unchanged below protected snow height",
+        "p": [
+          4.8159,
+          3.61514,
+          16.77213
+        ]
+      },
+      {
+        "route": "ice",
+        "id": "rock_out",
+        "status": "unchanged below protected snow height",
+        "p": [
+          3.39791,
+          11.95985,
+          23.33355
+        ]
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_0",
+        "to_p": [
+          2.61683,
+          13.8311,
+          26.1481
+        ],
+        "status": "added upper hand target on new lip"
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_1",
+        "to_p": [
+          2.28308,
+          15.22634,
+          27.30726
+        ],
+        "status": "added upper hand target on new lip"
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_2",
+        "to_p": [
+          3.6151,
+          17.3816,
+          28.45065
+        ],
+        "status": "added upper hand target on new lip"
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_3",
+        "to_p": [
+          2.90246,
+          18.49088,
+          29.11645
+        ],
+        "status": "added upper hand target on new lip"
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_4",
+        "to_p": [
+          2.67015,
+          18.9578,
+          29.82748
+        ],
+        "status": "added upper hand target on new lip"
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_5",
+        "to_p": [
+          2.61849,
+          19.08633,
+          30.51925
+        ],
+        "status": "added upper hand target on new lip"
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_6",
+        "to_p": [
+          2.51458,
+          19.71289,
+          31.54044
+        ],
+        "status": "added upper hand target on new lip"
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_7",
+        "to_p": [
+          2.6251,
+          20.38985,
+          32.18762
+        ],
+        "status": "added upper hand target on new lip"
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_8",
+        "to_p": [
+          2.14664,
+          20.60746,
+          33.33057
+        ],
+        "status": "added upper hand target on new lip"
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_9",
+        "to_p": [
+          2.73508,
+          21.65544,
+          34.14295
+        ],
+        "status": "added upper hand target on new lip"
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_10",
+        "to_p": [
+          2.71156,
+          22.00333,
+          34.8924
+        ],
+        "status": "added upper hand target on new lip"
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_11",
+        "to_p": [
+          2.82399,
+          22.59105,
+          35.76237
+        ],
+        "status": "added upper hand target on new lip"
+      }
+    ]
+  },
+  "id": "snow",
+  "revision": 5,
+  "unit": "m",
+  "coordinate_system": "Blender Z-up. Three.js and exported GLB use (x,z,-y).",
+  "asset": "snow.glb",
+  "collision": "snow_Collision.glb",
+  "status": "geometry_and_motion_targets",
+  "contact_source": "continuous_terrain_mesh"
+}

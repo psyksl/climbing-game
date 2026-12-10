@@ -1,0 +1,434 @@
+{
+  "title": "해안 층리절벽",
+  "subtitle": "파식대 · 횡단 · 로프 확보",
+  "height": 28.5,
+  "byline": "좁은 침식 턱을 따라 수평으로 이동하고, 선반에서 다음 구간을 준비합니다.",
+  "routes": [
+    {
+      "id": "headland",
+      "label": "곶 정상 경로",
+      "stops": [
+        {
+          "id": "beach",
+          "label": "물가 진입",
+          "p": [
+            -8.3,
+            -4.3,
+            0
+          ],
+          "action": "start",
+          "normal": [
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "talus",
+          "label": "아래 바위턱",
+          "p": [
+            -7.49515,
+            0.30216,
+            1.35484
+          ],
+          "action": "rock_climb",
+          "normal": [
+            0.32572,
+            -0.8456,
+            0.42292
+          ]
+        },
+        {
+          "id": "narrow",
+          "label": "침식 홈 왼쪽 경사면",
+          "p": [
+            -6.49733,
+            2.11031,
+            3.16202
+          ],
+          "action": "ledge_traverse",
+          "contact_kind": "foot",
+          "normal": [
+            0.36104,
+            -0.50459,
+            0.78424
+          ]
+        },
+        {
+          "id": "edge",
+          "label": "침식 홈의 단면",
+          "p": [
+            -4.84869,
+            1.87356,
+            5.32457
+          ],
+          "action": "crimp",
+          "contact_kind": "hand",
+          "normal": [
+            0.14044,
+            -0.99009,
+            0.0
+          ],
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending"
+        },
+        {
+          "id": "left_slot",
+          "label": "침식 홈",
+          "p": [
+            -2.84693,
+            2.59806,
+            8.69195
+          ],
+          "action": "rock_climb",
+          "normal": [
+            0.23902,
+            -0.83046,
+            0.5032
+          ]
+        },
+        {
+          "id": "belay_1",
+          "label": "하단 확보 선반",
+          "p": [
+            -0.51724,
+            2.62052,
+            9.53063
+          ],
+          "action": "rope_anchor",
+          "normal": [
+            -0.39417,
+            -0.88964,
+            -0.23059
+          ]
+        },
+        {
+          "id": "corner",
+          "label": "끊어진 층리 옆면",
+          "p": [
+            3.58108,
+            6.74985,
+            13.56372
+          ],
+          "action": "sidepull",
+          "contact_kind": "hand",
+          "normal": [
+            0.61334,
+            -0.78982,
+            0.0
+          ],
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending"
+        },
+        {
+          "id": "belay_2",
+          "label": "중간 대피 선반",
+          "p": [
+            3.97563,
+            8.20992,
+            14.75198
+          ],
+          "action": "rope_anchor",
+          "normal": [
+            -0.41226,
+            -0.59682,
+            0.68837
+          ]
+        },
+        {
+          "id": "roof_lip",
+          "label": "침식골 아래쪽 면",
+          "p": [
+            2.72487,
+            5.81617,
+            19.93964
+          ],
+          "action": "undercling",
+          "contact_kind": "hand",
+          "normal": [
+            -0.2694,
+            -0.96303,
+            0.0
+          ],
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending"
+        },
+        {
+          "id": "shelf",
+          "label": "상단 확보 선반",
+          "p": [
+            0.95504,
+            7.83009,
+            22.45636
+          ],
+          "action": "rope_anchor",
+          "normal": [
+            -0.72158,
+            -0.67692,
+            0.14523
+          ]
+        },
+        {
+          "id": "headland",
+          "label": "곶 꼭대기",
+          "p": [
+            3.40826,
+            7.31952,
+            26.80559
+          ],
+          "action": "finish",
+          "normal": [
+            -0.11047,
+            -0.72176,
+            0.68327
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "start": "beach",
+          "end": "talus",
+          "mode": "rock_climb"
+        },
+        {
+          "start": "talus",
+          "end": "narrow",
+          "mode": "ledge_traverse"
+        },
+        {
+          "start": "narrow",
+          "end": "edge",
+          "mode": "crimp"
+        },
+        {
+          "start": "edge",
+          "end": "left_slot",
+          "mode": "rock_climb"
+        },
+        {
+          "start": "left_slot",
+          "end": "belay_1",
+          "mode": "rope_anchor"
+        },
+        {
+          "start": "belay_1",
+          "end": "corner",
+          "mode": "sidepull"
+        },
+        {
+          "start": "corner",
+          "end": "belay_2",
+          "mode": "rope_anchor"
+        },
+        {
+          "start": "belay_2",
+          "end": "roof_lip",
+          "mode": "undercling"
+        },
+        {
+          "start": "roof_lip",
+          "end": "shelf",
+          "mode": "rope_anchor"
+        },
+        {
+          "start": "shelf",
+          "end": "headland",
+          "mode": "finish"
+        }
+      ]
+    },
+    {
+      "id": "west",
+      "label": "서쪽 우회 경로",
+      "stops": [
+        {
+          "id": "left_reentry",
+          "label": "서쪽 아래 선반",
+          "p": [
+            -10.33484,
+            0.25218,
+            3.87657
+          ],
+          "action": "start",
+          "normal": [
+            0.16554,
+            -0.46008,
+            -0.87231
+          ]
+        },
+        {
+          "id": "west_line",
+          "label": "넓은 서쪽 벽",
+          "p": [
+            -10.76613,
+            0.61959,
+            8.29788
+          ],
+          "action": "rock_climb",
+          "normal": [
+            -0.11681,
+            -0.90734,
+            0.40384
+          ]
+        },
+        {
+          "id": "west_anchor",
+          "label": "서쪽 확보 지점",
+          "p": [
+            -7.78161,
+            1.02821,
+            8.79385
+          ],
+          "action": "rope_anchor",
+          "normal": [
+            0.18963,
+            -0.96378,
+            -0.18751
+          ]
+        },
+        {
+          "id": "merge",
+          "label": "중간 합류 선반",
+          "p": [
+            0.80228,
+            5.7688,
+            14.45848
+          ],
+          "action": "rest",
+          "normal": [
+            0.23371,
+            -0.44415,
+            0.86493
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "start": "left_reentry",
+          "end": "west_line",
+          "mode": "rock_climb"
+        },
+        {
+          "start": "west_line",
+          "end": "west_anchor",
+          "mode": "rope_anchor"
+        },
+        {
+          "start": "west_anchor",
+          "end": "merge",
+          "mode": "rest"
+        }
+      ]
+    }
+  ],
+  "start_position": [
+    -8.3,
+    -4.3,
+    0
+  ],
+  "goal_position": [
+    3.40826,
+    7.31952,
+    26.80559
+  ],
+  "center": [
+    0,
+    4.5,
+    14
+  ],
+  "camera": [
+    25,
+    -38,
+    32
+  ],
+  "scale": 60,
+  "zones": [
+    {
+      "id": "tide",
+      "behavior": "recover",
+      "min": [
+        -31,
+        -17.8,
+        -0.35
+      ],
+      "max": [
+        31,
+        -6.0,
+        0.1
+      ]
+    }
+  ],
+  "surface_revision": {
+    "base_revision": 4,
+    "revision": 5,
+    "sculpted_lips": 1167,
+    "integrated_in_existing_shell": true,
+    "depth_range_m": [
+      0.038,
+      0.079
+    ],
+    "matches": {
+      "collision": 1167,
+      "visible": 1167
+    },
+    "protected_below_height": null,
+    "hand_target_changes": [
+      {
+        "route": "headland",
+        "id": "edge",
+        "from_p": [
+          -4.78804,
+          1.95571,
+          5.42742
+        ],
+        "to_p": [
+          -4.84869,
+          1.87356,
+          5.32457
+        ],
+        "distance": 0.14493,
+        "status": "new lip edge"
+      },
+      {
+        "route": "headland",
+        "id": "corner",
+        "from_p": [
+          3.33188,
+          6.94969,
+          13.88182
+        ],
+        "to_p": [
+          3.58108,
+          6.74985,
+          13.56372
+        ],
+        "distance": 0.4508,
+        "status": "new lip edge"
+      },
+      {
+        "route": "headland",
+        "id": "roof_lip",
+        "from_p": [
+          2.35691,
+          5.93288,
+          20.25192
+        ],
+        "to_p": [
+          2.72487,
+          5.81617,
+          19.93964
+        ],
+        "distance": 0.49652,
+        "status": "new lip edge"
+      }
+    ]
+  },
+  "id": "cliff",
+  "revision": 5,
+  "unit": "m",
+  "coordinate_system": "Blender Z-up. Three.js and exported GLB use (x,z,-y).",
+  "asset": "cliff.glb",
+  "collision": "cliff_Collision.glb",
+  "status": "geometry_and_motion_targets",
+  "contact_source": "continuous_terrain_mesh"
+}

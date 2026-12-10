@@ -1,0 +1,454 @@
+{
+  "title": "화강암 암벽",
+  "subtitle": "슬랩 · 균열 · 돌출부",
+  "height": 21,
+  "byline": "밝은 사선 바위층을 따라 발 마찰과 손끝 접촉을 번갈아 씁니다.",
+  "routes": [
+    {
+      "id": "technical",
+      "label": "균열 기술 경로",
+      "stops": [
+        {
+          "id": "clearing",
+          "label": "암벽 아래 공터",
+          "p": [
+            -5.0,
+            -4.2,
+            0
+          ],
+          "action": "start",
+          "normal": [
+            0,
+            0,
+            1
+          ]
+        },
+        {
+          "id": "smear",
+          "label": "낮은 슬랩 발 마찰",
+          "p": [
+            -5.88151,
+            4.12822,
+            2.7241
+          ],
+          "action": "smear",
+          "contact_kind": "foot",
+          "normal": [
+            -0.57863,
+            -0.70688,
+            0.40682
+          ]
+        },
+        {
+          "id": "edge_1",
+          "label": "절리 끝의 얕은 면",
+          "p": [
+            -3.55543,
+            3.19574,
+            4.51817
+          ],
+          "action": "crimp",
+          "contact_kind": "hand",
+          "normal": [
+            -0.34864,
+            -0.93726,
+            0.0
+          ],
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending"
+        },
+        {
+          "id": "seam",
+          "label": "사선 균열 옆면",
+          "p": [
+            -1.27902,
+            3.8676,
+            8.14555
+          ],
+          "action": "sidepull",
+          "contact_kind": "hand",
+          "normal": [
+            -0.34596,
+            -0.93825,
+            0.0
+          ],
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending"
+        },
+        {
+          "id": "rest",
+          "label": "첫 확보 단",
+          "p": [
+            -0.98855,
+            4.30806,
+            9.02712
+          ],
+          "action": "rope_anchor",
+          "normal": [
+            -0.38091,
+            -0.74331,
+            0.5499
+          ]
+        },
+        {
+          "id": "reach",
+          "label": "사선 절리의 틈",
+          "p": [
+            3.20839,
+            3.85678,
+            11.3863
+          ],
+          "action": "dynamic_reach",
+          "normal": [
+            -0.15719,
+            -0.93008,
+            0.33201
+          ]
+        },
+        {
+          "id": "under",
+          "label": "절리가 움푹 꺾인 면",
+          "p": [
+            2.86946,
+            5.03678,
+            13.38707
+          ],
+          "action": "undercling",
+          "contact_kind": "hand",
+          "normal": [
+            -0.25808,
+            -0.96612,
+            0.0
+          ],
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending"
+        },
+        {
+          "id": "heel",
+          "label": "뒤꿈치를 걸 수 있는 실제 선반",
+          "p": [
+            3.68087,
+            5.23781,
+            13.89191
+          ],
+          "action": "heel_hook",
+          "contact_kind": "foot",
+          "normal": [
+            0.1051,
+            -0.63139,
+            0.76831
+          ]
+        },
+        {
+          "id": "upper",
+          "label": "상부 슬랩",
+          "p": [
+            4.65616,
+            7.94699,
+            17.66976
+          ],
+          "action": "smear",
+          "normal": [
+            -0.45941,
+            -0.82677,
+            0.32465
+          ]
+        },
+        {
+          "id": "granite_top",
+          "label": "마지막 바위턱",
+          "p": [
+            2.96104,
+            7.2956,
+            20.57309
+          ],
+          "action": "finish",
+          "normal": [
+            -0.52622,
+            -0.6939,
+            0.49152
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "start": "clearing",
+          "end": "smear",
+          "mode": "smear"
+        },
+        {
+          "start": "smear",
+          "end": "edge_1",
+          "mode": "crimp"
+        },
+        {
+          "start": "edge_1",
+          "end": "seam",
+          "mode": "sidepull"
+        },
+        {
+          "start": "seam",
+          "end": "rest",
+          "mode": "rope_anchor"
+        },
+        {
+          "start": "rest",
+          "end": "reach",
+          "mode": "dynamic_reach"
+        },
+        {
+          "start": "reach",
+          "end": "under",
+          "mode": "undercling"
+        },
+        {
+          "start": "under",
+          "end": "heel",
+          "mode": "heel_hook"
+        },
+        {
+          "start": "heel",
+          "end": "upper",
+          "mode": "smear"
+        },
+        {
+          "start": "upper",
+          "end": "granite_top",
+          "mode": "finish"
+        }
+      ]
+    },
+    {
+      "id": "slab",
+      "label": "서쪽 슬랩 경로",
+      "stops": [
+        {
+          "id": "slab_alt",
+          "label": "서쪽 슬랩 진입",
+          "p": [
+            -9.75683,
+            3.90527,
+            2.52897
+          ],
+          "action": "start",
+          "normal": [
+            0.32711,
+            -0.92618,
+            0.1876
+          ]
+        },
+        {
+          "id": "smear_alt",
+          "label": "얕은 턱 발 마찰",
+          "p": [
+            -6.77793,
+            6.74063,
+            6.51252
+          ],
+          "action": "smear",
+          "normal": [
+            0.06798,
+            -0.89909,
+            0.43246
+          ]
+        },
+        {
+          "id": "pinch",
+          "label": "서쪽 갈라진 암릉",
+          "p": [
+            -6.07043,
+            7.13581,
+            8.72171
+          ],
+          "action": "sidepull",
+          "contact_kind": "hand",
+          "normal": [
+            -0.07359,
+            -0.99729,
+            0.0
+          ],
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending"
+        },
+        {
+          "id": "traverse",
+          "label": "상부 경사 횡단",
+          "p": [
+            -2.95415,
+            6.24542,
+            12.95856
+          ],
+          "action": "ledge_traverse",
+          "normal": [
+            -0.13104,
+            -0.88296,
+            0.45079
+          ]
+        },
+        {
+          "id": "top_alt",
+          "label": "상부 합류",
+          "p": [
+            1.01309,
+            8.21958,
+            20.48009
+          ],
+          "action": "finish",
+          "normal": [
+            -0.22534,
+            -0.8239,
+            0.52001
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "start": "slab_alt",
+          "end": "smear_alt",
+          "mode": "smear"
+        },
+        {
+          "start": "smear_alt",
+          "end": "pinch",
+          "mode": "sidepull"
+        },
+        {
+          "start": "pinch",
+          "end": "traverse",
+          "mode": "ledge_traverse"
+        },
+        {
+          "start": "traverse",
+          "end": "top_alt",
+          "mode": "finish"
+        }
+      ]
+    }
+  ],
+  "start_position": [
+    -5.0,
+    -4.2,
+    0
+  ],
+  "goal_position": [
+    2.96104,
+    7.2956,
+    20.57309
+  ],
+  "center": [
+    0,
+    5.1,
+    11.4
+  ],
+  "camera": [
+    23,
+    -36,
+    26
+  ],
+  "scale": 52,
+  "zones": [
+    {
+      "id": "rock-base",
+      "behavior": "fall",
+      "min": [
+        -17,
+        -2,
+        0
+      ],
+      "max": [
+        17,
+        11,
+        21
+      ]
+    }
+  ],
+  "surface_revision": {
+    "base_revision": 4,
+    "revision": 5,
+    "sculpted_lips": 601,
+    "integrated_in_existing_shell": true,
+    "depth_range_m": [
+      0.038,
+      0.078
+    ],
+    "matches": {
+      "collision": 601,
+      "visible": 601
+    },
+    "protected_below_height": null,
+    "hand_target_changes": [
+      {
+        "route": "technical",
+        "id": "edge_1",
+        "from_p": [
+          -4.22013,
+          3.20438,
+          4.15457
+        ],
+        "to_p": [
+          -3.55543,
+          3.19574,
+          4.51817
+        ],
+        "distance": 0.75769,
+        "status": "new lip edge"
+      },
+      {
+        "route": "technical",
+        "id": "seam",
+        "from_p": [
+          -1.21417,
+          4.01751,
+          8.36155
+        ],
+        "to_p": [
+          -1.27902,
+          3.8676,
+          8.14555
+        ],
+        "distance": 0.27081,
+        "status": "new lip edge"
+      },
+      {
+        "route": "technical",
+        "id": "under",
+        "from_p": [
+          3.08442,
+          5.1084,
+          13.42014
+        ],
+        "to_p": [
+          2.86946,
+          5.03678,
+          13.38707
+        ],
+        "distance": 0.22898,
+        "status": "new lip edge"
+      },
+      {
+        "route": "slab",
+        "id": "pinch",
+        "from_p": [
+          -5.66573,
+          7.37553,
+          8.99448
+        ],
+        "to_p": [
+          -6.07043,
+          7.13581,
+          8.72171
+        ],
+        "distance": 0.54374,
+        "status": "new lip edge"
+      }
+    ]
+  },
+  "id": "rock",
+  "revision": 5,
+  "unit": "m",
+  "coordinate_system": "Blender Z-up. Three.js and exported GLB use (x,z,-y).",
+  "asset": "rock.glb",
+  "collision": "rock_Collision.glb",
+  "status": "geometry_and_motion_targets",
+  "contact_source": "continuous_terrain_mesh"
+}

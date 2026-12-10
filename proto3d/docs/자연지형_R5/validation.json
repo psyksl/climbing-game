@@ -1,0 +1,412 @@
+{
+  "rock": {
+    "revision": 5,
+    "before_lips": 293,
+    "after_lips": 896,
+    "sculpted_lips": 601,
+    "fixed_original_routes": [
+      {
+        "route": "technical",
+        "samples": 148,
+        "hold_height_count": 128,
+        "max_gap_m": 0.7800000000000011,
+        "gaps_over_1p2m": []
+      },
+      {
+        "route": "slab",
+        "samples": 94,
+        "hold_height_count": 90,
+        "max_gap_m": 0.7899999999999991,
+        "gaps_over_1p2m": []
+      }
+    ],
+    "revised_routes": [
+      {
+        "route": "technical",
+        "samples": 149,
+        "hold_height_count": 132,
+        "max_gap_m": 0.7800000000000011,
+        "gaps_over_1p2m": []
+      },
+      {
+        "route": "slab",
+        "samples": 94,
+        "hold_height_count": 90,
+        "max_gap_m": 0.7899999999999991,
+        "gaps_over_1p2m": []
+      }
+    ],
+    "before_fixed_routes": [
+      {
+        "route": "technical",
+        "samples": 148,
+        "hold_height_count": 28,
+        "max_gap_m": 4.17,
+        "gaps_over_1p2m": [
+          {
+            "from": 0,
+            "to": 4.1,
+            "gap": 4.1
+          },
+          {
+            "from": 5.15,
+            "to": 9.32,
+            "gap": 4.17
+          },
+          {
+            "from": 11.07,
+            "to": 12.53,
+            "gap": 1.46
+          },
+          {
+            "from": 15.83,
+            "to": 17.21,
+            "gap": 1.38
+          },
+          {
+            "from": 18.31,
+            "to": 21.0,
+            "gap": 2.69
+          }
+        ]
+      },
+      {
+        "route": "slab",
+        "samples": 94,
+        "hold_height_count": 14,
+        "max_gap_m": 8.110000000000001,
+        "gaps_over_1p2m": [
+          {
+            "from": 2.529,
+            "to": 7.7,
+            "gap": 5.171
+          },
+          {
+            "from": 9.19,
+            "to": 17.3,
+            "gap": 8.11
+          },
+          {
+            "from": 18.75,
+            "to": 20.95,
+            "gap": 2.2
+          }
+        ]
+      }
+    ],
+    "closed_main": {
+      "edges": 57552,
+      "edges_not_two": 0,
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0
+    },
+    "finger_clearance": {
+      "checked_lips": 601,
+      "rays_per_lip": 6,
+      "minimum_required_m": 0.15,
+      "blocked_count": 0,
+      "blocked": [],
+      "minimum_clearance_or_cap_m": 0.15
+    },
+    "hand_target_distances": [
+      {
+        "route": "technical",
+        "id": "edge_1",
+        "distance_to_extracted_lip_m": 0.0002758409694219384
+      },
+      {
+        "route": "technical",
+        "id": "seam",
+        "distance_to_extracted_lip_m": 0.0005310959491901355
+      },
+      {
+        "route": "technical",
+        "id": "under",
+        "distance_to_extracted_lip_m": 0.00023450878386360196
+      },
+      {
+        "route": "slab",
+        "id": "pinch",
+        "distance_to_extracted_lip_m": 0.0002900708822875615
+      }
+    ],
+    "deferred_lower_snow_targets": [],
+    "visible_and_collision_main_equal": true
+  },
+  "cliff": {
+    "revision": 5,
+    "before_lips": 506,
+    "after_lips": 1672,
+    "sculpted_lips": 1167,
+    "fixed_original_routes": [
+      {
+        "route": "headland",
+        "samples": 174,
+        "hold_height_count": 162,
+        "max_gap_m": 0.9700000000000002,
+        "gaps_over_1p2m": []
+      },
+      {
+        "route": "west",
+        "samples": 80,
+        "hold_height_count": 72,
+        "max_gap_m": 1.1900000000000013,
+        "gaps_over_1p2m": []
+      }
+    ],
+    "revised_routes": [
+      {
+        "route": "headland",
+        "samples": 175,
+        "hold_height_count": 166,
+        "max_gap_m": 0.9700000000000002,
+        "gaps_over_1p2m": []
+      },
+      {
+        "route": "west",
+        "samples": 80,
+        "hold_height_count": 72,
+        "max_gap_m": 1.1900000000000013,
+        "gaps_over_1p2m": []
+      }
+    ],
+    "before_fixed_routes": [
+      {
+        "route": "headland",
+        "samples": 174,
+        "hold_height_count": 19,
+        "max_gap_m": 5.459999999999999,
+        "gaps_over_1p2m": [
+          {
+            "from": 0,
+            "to": 2.44,
+            "gap": 2.44
+          },
+          {
+            "from": 2.51,
+            "to": 7.96,
+            "gap": 5.45
+          },
+          {
+            "from": 8.3,
+            "to": 13.6,
+            "gap": 5.3
+          },
+          {
+            "from": 13.6,
+            "to": 19.06,
+            "gap": 5.46
+          },
+          {
+            "from": 19.06,
+            "to": 23.0,
+            "gap": 3.94
+          },
+          {
+            "from": 23.03,
+            "to": 24.91,
+            "gap": 1.88
+          }
+        ]
+      },
+      {
+        "route": "west",
+        "samples": 80,
+        "hold_height_count": 4,
+        "max_gap_m": 6.82,
+        "gaps_over_1p2m": [
+          {
+            "from": 3.02,
+            "to": 9.84,
+            "gap": 6.82
+          },
+          {
+            "from": 9.84,
+            "to": 11.91,
+            "gap": 2.07
+          },
+          {
+            "from": 12.0,
+            "to": 14.458,
+            "gap": 2.458
+          }
+        ]
+      }
+    ],
+    "closed_main": {
+      "edges": 95832,
+      "edges_not_two": 0,
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0
+    },
+    "finger_clearance": {
+      "checked_lips": 1167,
+      "rays_per_lip": 6,
+      "minimum_required_m": 0.15,
+      "blocked_count": 0,
+      "blocked": [],
+      "minimum_clearance_or_cap_m": 0.15
+    },
+    "hand_target_distances": [
+      {
+        "route": "headland",
+        "id": "edge",
+        "distance_to_extracted_lip_m": 0.0005166981471549277
+      },
+      {
+        "route": "headland",
+        "id": "corner",
+        "distance_to_extracted_lip_m": 0.0003112580701941059
+      },
+      {
+        "route": "headland",
+        "id": "roof_lip",
+        "distance_to_extracted_lip_m": 0.0005755992877516023
+      }
+    ],
+    "deferred_lower_snow_targets": [],
+    "visible_and_collision_main_equal": true
+  },
+  "snow": {
+    "revision": 5,
+    "before_lips": 406,
+    "after_lips": 546,
+    "sculpted_lips": 141,
+    "fixed_original_routes": [
+      {
+        "route": "ice",
+        "samples": 269,
+        "hold_height_count": 59,
+        "max_gap_m": 0.8099999999999987,
+        "gaps_over_1p2m": []
+      },
+      {
+        "route": "mixed",
+        "samples": 130,
+        "hold_height_count": 7,
+        "max_gap_m": 0.38000000000000256,
+        "gaps_over_1p2m": []
+      }
+    ],
+    "revised_routes": [
+      {
+        "route": "ice",
+        "samples": 295,
+        "hold_height_count": 63,
+        "max_gap_m": 0.8099999999999987,
+        "gaps_over_1p2m": []
+      },
+      {
+        "route": "mixed",
+        "samples": 130,
+        "hold_height_count": 7,
+        "max_gap_m": 0.38000000000000256,
+        "gaps_over_1p2m": []
+      }
+    ],
+    "before_fixed_routes": [
+      {
+        "route": "ice",
+        "samples": 269,
+        "hold_height_count": 8,
+        "max_gap_m": 11.300000000000004,
+        "gaps_over_1p2m": [
+          {
+            "from": 25.9,
+            "to": 37.2,
+            "gap": 11.3
+          }
+        ]
+      },
+      {
+        "route": "mixed",
+        "samples": 130,
+        "hold_height_count": 1,
+        "max_gap_m": 1.0600000000000023,
+        "gaps_over_1p2m": []
+      }
+    ],
+    "closed_main": {
+      "edges": 87000,
+      "edges_not_two": 0,
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0
+    },
+    "finger_clearance": {
+      "checked_lips": 141,
+      "rays_per_lip": 6,
+      "minimum_required_m": 0.15,
+      "blocked_count": 0,
+      "blocked": [],
+      "minimum_clearance_or_cap_m": 0.15
+    },
+    "hand_target_distances": [
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_0",
+        "distance_to_extracted_lip_m": 0.0004158870258494816
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_1",
+        "distance_to_extracted_lip_m": 0.00030701780199142464
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_2",
+        "distance_to_extracted_lip_m": 0.00037680263579001214
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_3",
+        "distance_to_extracted_lip_m": 0.00046638745575294403
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_4",
+        "distance_to_extracted_lip_m": 0.00047999999999959186
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_5",
+        "distance_to_extracted_lip_m": 0.0002914232399925545
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_6",
+        "distance_to_extracted_lip_m": 0.0004565374799396996
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_7",
+        "distance_to_extracted_lip_m": 0.0004442646950232639
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_8",
+        "distance_to_extracted_lip_m": 0.0005009542443918172
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_9",
+        "distance_to_extracted_lip_m": 0.0001117587516074379
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_10",
+        "distance_to_extracted_lip_m": 0.00042986273460761274
+      },
+      {
+        "route": "ice",
+        "id": "r5_upper_lip_11",
+        "distance_to_extracted_lip_m": 0.0003723364776007871
+      }
+    ],
+    "deferred_lower_snow_targets": [
+      "ice_high",
+      "rock_out"
+    ],
+    "visible_and_collision_main_equal": true,
+    "below_25p9m_triangles_unchanged": true
+  }
+}
