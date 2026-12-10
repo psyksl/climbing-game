@@ -127,12 +127,17 @@ if (E.REPLAY) {
     cmp(snap0, cur, ''); console.log(`[DIFFSNAP ${name}] 첫 판과 다른 곳 ${out.length}${out.length ? '\n  ' + out.join('\n  ') : ''}`); };
   const RUNS = (E.VIA || '').split('|').filter(Boolean).map(r => { const [name, ...vv] = r.split(':'); return { name, vias: vv.join(':').split(';').filter(Boolean).map(s => s.split(',').map(Number)) }; });
   const res = [];
-  for (const R of RUNS) { const P = pathVia(R.vias); if (!P) { console.log(`${R.name}: 그 자리를 지나 정상까지 이어진 길이 검사 결과에 없음`); res.push({ name: R.name, ok: false, why: '길 없음' }); continue; }
+  // p3d-0.22.12 길 앞머리에서 땅(바닥)에 도로 내려선 이동(헛뛴 점프·못 오른 단)은 걷기 하나로 바꿈 — 그 끝자리가 판마다 몇 cm 달라 다음 먼 점프가 빗나감(입구 5)
+  const groundLead = P => { let j = 0; while (j < P.length && N[P[j].b].kind === 'stand' && N[P[j].b].box === '바닥') j++; if (j < 1) return P; const g = N[P[j - 1].b];
+    return [{ a: 0, b: g.id, type: 'walk', mv: { type: 'walk', to: [g.pos[0], g.pos[2]] }, alt: P.slice(0, j) }, ...P.slice(j)]; };
+  for (const R of RUNS) { const P0 = pathVia(R.vias), P = P0 && groundLead(P0); if (!P) { console.log(`${R.name}: 그 자리를 지나 정상까지 이어진 길이 검사 결과에 없음`); res.push({ name: R.name, ok: false, why: '길 없음' }); continue; }
     sim.reset(world.spawn); Object.assign(sim.opt, OPT); run(30); steps = 0; if (E.DIFFSNAP) diffSnap(R.name); const chosen = []; let fail = null, k = 0;
     for (const e of P) { k++; const tgt = N[e.b], cand = e.mv ? [e.mv] : [];
       if (!cand.length) { const D = describe(), ms = D && D.kind === 'wall' ? wallMoves(D) : standMoves(D); for (const m of ms) if (same(m, e)) cand.push(m); if (e.type === 'hand' || e.type === 'foot') cand.unshift({ type: e.type, i: e.i, p: e.p, tier: e.tier }); }
       const s0 = sim.save(), st0 = steps; let pick = null, best = null;
       for (const m of cand) { sim.load(s0); steps = st0; const why = doMove(m), d = why ? null : describe(); if (!d) continue; const sc = d.key === tgt.key ? 3 : d.cell === tgt.cell ? 2 : (d.summit || d.y > N[e.a].y - 0.3) && d.key !== N[e.a].key ? 1 : 0; if (sc > (best ? best.sc : 0)) best = { m, sc }; if (sc === 3) break; }
+      // 걷기로 못 가면(벽에 붙은 땅 자리 등) 원래 이동들로
+      if (!best && e.alt) { sim.load(s0); steps = st0; P.splice(k, 0, ...e.alt); continue; }
       if (!best) { fail = { k, at: N[e.a].pos, want: e.type, ev: evs.slice(-3) }; break; }
       sim.load(s0); steps = st0; doMove(best.m); chosen.push(best.m); if (describe() && describe().summit) break; }
     const t1 = steps / 120; let ok2 = false, t2 = 0;
