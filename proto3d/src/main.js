@@ -230,9 +230,9 @@ function readCommands() {
     //   붙어 있지 않은 손은 전처럼 누르는 동안 뻗고 떼면 잡는다. 붙은 손인지는 누르는 순간에 정한다. 취소(시점 보기·창을 벗어남·포커스)는 아무 명령도 내지 않는다. 일부러 놓기는 Q·E 그대로. OLDHOLD2 = 전처럼(누르는 순간 놓음)
     const pickNow = hold && !tapOnly && input.wasPressed(id) && sim.climb.hands[i].st === 'hold' && !globalThis.OLDHOLD2;
     if (pickNow) { aim.pick[i] = true; if (gest.open[i]) gest.open[i].pick = true; }
-    else if (tapOnly ? input.tapped(id) : input.wasPressed(id)) { pending.push({ type: foot ? 'foot' : 'hand', i, p: p(foot, i), hold }); aim.held[i] = hold; if (gest.open[i]) gest.open[i].issued++; }
+    else if (tapOnly ? input.tapped(id) : input.wasPressed(id)) { pending.push({ type: foot ? 'foot' : 'hand', i, p: p(foot, i), w: aim.world ? aim.world.toArray() : null, hold }); aim.held[i] = hold; if (gest.open[i]) gest.open[i].issued++; }
     if (aim.held[i] && (input.wasReleased(id) || !input.isDown(id))) { aim.held[i] = null; pending.push({ type: 'handUp', i }); }
-    if (aim.pick[i] && !pickNow && (input.wasReleased(id) || !input.isDown(id))) { aim.pick[i] = false; pending.push({ type: 'hand', i, p: p(false), pick: true }); if (gest.open[i]) gest.open[i].issued++; }
+    if (aim.pick[i] && !pickNow && (input.wasReleased(id) || !input.isDown(id))) { aim.pick[i] = false; pending.push({ type: 'hand', i, p: p(false), w: aim.world ? aim.world.toArray() : null, pick: true }); if (gest.open[i]) gest.open[i].issued++; }
   }
   for (const [id, i] of [['relL', 0], ['relR', 1]]) if (input.wasPressed(id)) pending.push({ type: 'release', limb: input.pressedWith(id, ground ? 'footGround' : 'footMod') ? 'foot' : 'hand', i });
 }

@@ -39,6 +39,10 @@ const walkTo = (x, z, tol = 0.08, tag) => { let best = 1e9, still = 0;
 const ride = (k, test, sec = 20) => { let on = false; for (let t = 0; t < sec * 120; t++) { run(1, k); if (test()) on = true; if (on && mode() === 'ground') break; } run(60); return on; };
 const A = () => K.act || {};
 
+// p3d-0.22.5: 배관은 눌러서 붙는다 — 가장 가까운 배관의 가슴 높이를 오른손으로 누름
+const { poles } = await imp('pole.js');
+const poleClick = () => { const b = sim.body, L = poles(world).reduce((a, x) => Math.hypot(x.axis.x - b.pos.x, x.axis.z - b.pos.z) < Math.hypot(a.axis.x - b.pos.x, a.axis.z - b.pos.z) ? x : a), p = [L.axis.x, b.pos.y + 1.3, L.axis.z]; run(1, { cmd: [{ type: 'hand', i: 1, p, w: p }] }); };
+
 // AT=x,y,z = 시험용 시작 자리(게임 좌표 — 구간만 볼 때)
 const tryHand = (i, p, tag) => { const r = cmd('hand', i, p); rep(`${r.ok ? '' : '✗ '}손${i} ${tag} ${r.why}`); return r.ok; };
 const tryFoot = (i, p, tag) => { const r = cmd('foot', i, p); rep(`${r.ok ? '' : '✗ '}발${i} ${tag} ${r.why}`); return r.ok; };
@@ -73,7 +77,10 @@ const STEPS = {
   canopy: () => { walkTo(-10.5, 3.0, 0.06, '캐노피 앞 끝 밑'); run(10, { mz: -1 }); run(30); if (!jumpHand(0, [-10.8, 3.38, 2.72], '캐노피 앞 끝')) return false; run(90); tryHand(1, [-10.3, 3.38, 2.72], '캐노피 앞 끝');
     holdKey({ cy: 1, mz: -1 }, 2.5); run(240); return mode() === 'ground' && Math.abs(sim.body.pos.y - 3.38) < 0.05; },
   // 캐노피 위(3.38)에서 배수관 1(x -12.2 · z 0.24)에 붙어 오름 → 꼭대기에서 저층동 옥상 앞 띠(6.2)로 건너 잡고 올라섬
-  pipe1: () => { walkTo(-12.2, 1.2, 0.08, '배수관 1 앞'); const ok = ride({ mz: -1, cy: 1 }, () => !!A().pole); return ok && Math.abs(sim.body.pos.y - 6.2) < 0.05; },
+  //   p3d-0.22.5: 배관을 눌러 붙음 · 꼭대기에서 양쪽 다 건널 수 있으면 멈춰 기다림 → A(왼쪽 — PIPE1=right면 D)로 고름
+  pipe1: () => { walkTo(-12.2, 1.2, 0.08, '배수관 1 앞'); poleClick(); let on = false, wait = 0; const cx = E.PIPE1 === 'right' ? 1 : -1;
+    for (let t = 0; t < 20 * 120; t++) { const top = !!(A().pole && A().topWhy); if (top) wait++; run(1, top ? { cx } : { cy: 1 }); if (A().pole) on = true; if (on && mode() === 'ground') break; }
+    run(60); rep(`배수관 1 꼭대기에서 고르기를 기다린 걸음 ${wait} · ${cx < 0 ? 'A' : 'D'}`); return on && Math.abs(sim.body.pos.y - 6.2) < 0.05; },
   // 창 1 왼쪽 기둥(R6 새 띠 — 윗면 6.75 + 0.95n · 벽에서 8cm · x -10.02~-8.65 이어짐): 저층동 옥상에서 띠를 사다리처럼 — 손 두 칸(1.9m) 위 · 발을 한 칸씩
   //   x -9.5부터 옛 하역 문 앞 발판(11.61~11.85 · 벽에서 1.6m)이 덮음 → 손발은 x -9.95~-9.6(발판 옆)으로 올라 11.5 · 12.45 띠까지
   // 창 기둥(R6 — 띠 147개 · 윗면 6.75 + 0.95n · 벽에서 8cm): 띠 간격 0.95m는 한 걸음에 발을 못 올린다(발 한 걸음 한도 약 0.6m — 0.60 됨 · 0.75 안 됨, 스크립트로 잼)
@@ -83,7 +90,7 @@ const STEPS = {
   upper: () => { walkTo(-9.15, -2.3, 0.06, '발판 위 기둥 1 앞'); run(10, { mz: -1 }); run(30); const top = climbPier(7, [-9.35, -9.0], 99); console.log(`       창 기둥 1(발판 위): 손 가장 높이 ${top.toFixed(2)}m`);
     holdKey({ cy: 1, mz: -1 }, 2.5); run(240); return R.phase === 'done' && Math.abs(sim.body.pos.y - 26.0) < 0.05; },
   // 배수관 2(R6 — x -9.91 · 6.2~11.86 · 옛 하역 문 앞 발판 옆면에서 관 표면까지 0.33m): 저층동 옥상에서 붙어 오름 → 꼭대기에서 발판 옆 모서리를 잡음 → 발판(11.85)으로 올라섬
-  drain2: () => { walkTo(-9.91, -1.75, 0.08, '배수관 2 앞'); const ok = ride({ mz: -1, cy: 1 }, () => !!A().pole); rep(`배수관 2 ${ok ? '붙음' : '못 붙음'}`); if (!ok) return false;
+  drain2: () => { walkTo(-9.91, -1.75, 0.08, '배수관 2 앞'); const ok = (poleClick(), ride({ cy: 1 }, () => !!A().pole)); rep(`배수관 2 ${ok ? '붙음' : '못 붙음'}`); if (!ok) return false;
     holdKey({ cy: 1, mz: -1 }, 2.5); run(120); return mode() === 'ground' && Math.abs(sim.body.pos.y - 11.85) < 0.05; },
 
   // R7: 저층동 옥상(6.2)에서 기둥 0 띠(6.75 + 0.95n) + 중간 발 띠(7.225 + 0.95n · 깊이 6cm)를 한 번에 → 지붕 갓돌(26.66) 넘기 → 지붕(26.0) 도착

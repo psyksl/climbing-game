@@ -2,13 +2,13 @@
 //   받은 동작 UTA Pole_Climb 다섯(붙기 · 쉬기 · 오르기 · 내려가기 · 뒤로 내려서기)을 배관 자리에 놓고 손발을 배관에 둔다(사다리 ladder.js와 같은 틀 — clipclimb.js ccPose가 A.O·A.ht·A.ft를 읽는다).
 //   동작 안 배관 축 = 쉬기 손바닥 사이(ZC 앞 · XC 옆). 오르기·내려가기 동작은 한 번에 1.29m를 네 손발이 함께 떨어지며 뛰어오른다 — 한 번에 STEP까지로 줄여 쓴다(골반이 오른 몫에 비례해 동작 틀 높이를 맞춤).
 //   꼭대기: 배관 끝이 발판보다 0.74m 위라 몸이 배관을 지나 발판으로 갈 수 없다(배관이 몸과 발판 사이) → 맨 위에서 W = 배관 옆 발판 턱으로 건너 잡음(동작 중심 등반의 공중 잡기와 같은 매달림) · 그 뒤 W = 보통 올라서기.
-//   조작(기획 — 플레이해 보고 바꾼다): 땅에서 배관 앞(NEAR)에서 배관 쪽으로 걸으면 붙음 · W 오르기(누르고 있으면 이어서) · S 내려가기(맨 아래에서 S = 땅으로) · Space = 손 놓기.
+//   조작(기획 — 플레이해 보고 바꾼다): 땅에서 배관 앞(NEAR)에서 배관을 누르면 붙음(손발 고르기 끔이면 배관 쪽으로 걸으면) · W 오르기(누르고 있으면 이어서) · S 내려가기(맨 아래에서 S = 땅으로) · Space = 손 놓기.
 //   값은 실험값.
 import * as THREE from 'three';
 import { DIM } from './rig.js';
 import { actPrep } from './clipact.js';
 import { blenderToGame } from './alley.js';
-import { begin, lerpF, phases, limbAt, gripNear, catchHang, PK } from './clipclimb.js';
+import { begin, lerpF, phases, limbAt, gripNear, catchHang, PK, ccPickOn } from './clipclimb.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
 const sm = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
@@ -17,7 +17,7 @@ const rotY = (p, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); return V(
 // SIDE = 옆 여유 · SLIDE = 붙기 동작에서 몸이 동작 자리로 미끄러져 드는 장면 수 · HANG = 꼭대기에서 건너 잡는 턱의 몸 가운데(배관 축에서 옆으로) · HAND_W = 두 손 사이 반 · TB_HANG = 건너 잡는 시간
 // SIDE_REACH = 배관 옆에 붙은 발판의 옆면까지 손이 닿는 거리(배관 축에서) · SIDE_DY = 그 발판 윗면과 배관 꼭대기의 높이 차 한도
 export const PL = { ENTER: 'UTA Pole_Climb_Enter', IDLE: 'UTA Pole_Climb_Idle', UP: 'UTA Pole_Climb_Up', DOWN: 'UTA Pole_Climb_Down', OFF: 'UTA Pole_Climb_Exit_StepBack',
-  ZC: 0.46, XC: 0.01, STEP: 0.65, TOP_GAP: 0.10, NEAR: [0.55, 1.7], SIDE: 0.35, SLIDE: 6, HANG: 0.48, HAND_W: 0.20, TB: 0.25, TB_LOOP: 0.06, TB_HANG: 0.6, RATE: 1.0, SIDE_REACH: 0.6, SIDE_DY: 0.3 };
+  ZC: 0.46, XC: 0.01, STEP: 0.65, TOP_GAP: 0.10, NEAR: [0.55, 1.7], SIDE: 0.35, SLIDE: 6, HANG: 0.48, HAND_W: 0.20, TB: 0.25, TB_LOOP: 0.06, TB_HANG: 0.6, RATE: 1.0, SIDE_REACH: 0.6, SIDE_DY: 0.3, CLICK_R: 0.2 };
 export const poleOn = S => !!(S.acts && S.acts.clips && S.acts.clips[PL.UP] && S.acts.clips[PL.ENTER] && S.acts.clips[PL.IDLE]);
 
 // 맵 자료(traversal.json의 action 'pole_climb')에서 배관을 읽는다(맵마다 한 번)
@@ -55,11 +55,18 @@ function segStart(S, api, A, kind, tb = PL.TB) { const Lp = A.pole, I = actPrep(
   A.seg = kind; if (kind !== 'idle') api.note(S, 'cc', null, 0, `배관: ${{ start: '붙음', up: '오름', down: '내려감', off: '땅으로' }[kind]}`, { oy: +cur.toFixed(2), to: +g.to.toFixed(2) });
   return true; }
 
-// 땅에서 붙기: 배관 앞에서 배관 쪽으로 걸음
+// 땅에서 붙기. 손발 고르기(ccPick): 배관을 누름(손 — 누른 자리가 배관 축에서 CLICK_R 안) · 서 있는 자리는 전과 같은 NEAR·SIDE 안.
+//   p3d-0.22.5 사용자 플레이 "w키만 눌렀는데 갑자기 잡았는데 기둥을 잡는 방법이 필요" — 걸어 붙기는 손발 고르기를 끈 때만(벽 붙기와 같은 규칙).
 export function poleEnter(S, inp, api) { if (!poleOn(S)) return false; const b = S.body, K = S.climb; if (!b.onGround || inp.auto) return false;
-  const m = V(inp.mx || 0, 0, inp.mz || 0); if (m.length() < 0.3) return false; m.normalize();
+  const pick = ccPickOn(S), c = pick ? K.ccClick : null; let m = null;
+  if (pick) { if (!c || c.type !== 'hand') return false; }
+  else { m = V(inp.mx || 0, 0, inp.mz || 0); if (m.length() < 0.3) return false; m.normalize(); }
   for (const Lp of poles(S.worldAll || S.world)) { const d = b.pos.clone().sub(Lp.axis), out = d.dot(Lp.n), lat = d.dot(Lp.side);
-    if (m.dot(Lp.n) > -0.6 || out < PL.NEAR[0] || out > PL.NEAR[1] || Math.abs(lat) > PL.SIDE || Math.abs(b.pos.y - Lp.floorY) > 0.1) continue;
+    if (pick) { const q = c.w || c.p, hd = Math.hypot(q.x - Lp.axis.x, q.z - Lp.axis.z); if (hd > Lp.rad + PL.CLICK_R || q.y < Lp.bottom - 0.1 || q.y > Lp.top + 0.1) continue;
+      K.ccClick = null;
+      const why = Math.abs(b.pos.y - Lp.floorY) > 0.1 ? '배관 아래 땅에서 누르세요' : out < PL.NEAR[0] ? '배관에서 조금 물러서서 누르세요' : out > PL.NEAR[1] || Math.abs(lat) > PL.SIDE ? '배관 앞으로 가서 누르세요' : '';
+      if (why) { K.ccWhy = why; api.note(S, 'cc', null, 0, `배관: ${why}`, { out: +out.toFixed(2), lat: +lat.toFixed(2) }); return false; } }
+    else if (m.dot(Lp.n) > -0.6 || out < PL.NEAR[0] || out > PL.NEAR[1] || Math.abs(lat) > PL.SIDE || Math.abs(b.pos.y - Lp.floorY) > 0.1) continue;
     K.on = true; K.exited = false; K.mt = null; K.pj = null; K.push = null; K.blend = null; b.onGround = false; b.vel.set(0, 0, 0); b.push = null; b.charging = false; b.charge = 0;
     for (const F of K.feet) { F.st = 'free'; F.load = 0; } for (const H of K.hands) { H.st = 'free'; H.edge = null; }
     const A = K.act = { kind: 'cc', pick: false, pole: Lp, oy: Lp.floorY, yaw: Lp.yaw, n: Lp.n.clone(), hw: [null, null], g: [null, null], fb: [null, null], ht: [null, null], ft: [null, null], O: V(), w: 0, lead: 0, out: 0, floorY: Lp.floorY, hw1: null };
@@ -67,22 +74,28 @@ export function poleEnter(S, inp, api) { if (!poleOn(S)) return false; const b =
     K.ccWhy = null; return true; }
   return false; }
 
-// 꼭대기에서 배관 옆 발판 턱으로 건너 잡기(양손 · 배관 축에서 옆 HANG) — 잡을 곳이 없으면 까닭 글
-function topHang(S, api, A) { const Lp = A.pole, n = Lp.n; if (!Lp.platform) return '배관 위에 건너갈 발판이 없음';
+// 꼭대기에서 배관 옆 발판 턱으로 건너 잡기(양손 · 배관 축에서 옆 HANG) — 잡을 곳이 없으면 까닭 글.
+//   pref = 고른 쪽(Lp.side 기준 1·−1 · 0 = 고르지 않음). Lp.side는 몸의 왼쪽이다(몸이 −n을 봄).
+//   p3d-0.22.5 사용자 플레이 "기둥 끝에서 올라갈때 무조건 왼쪽 … 왼쪽이 낭떠러지인 맵이면 문제": 전에는 왼쪽을 먼저 보았다 → 양쪽 다 되면 A·D로 고를 때까지 기다린다 · 한쪽만 되면 W만으로 그쪽.
+function topHang(S, api, A, pref = 0) { const Lp = A.pole, n = Lp.n; if (!Lp.platform) return '배관 위에 건너갈 발판이 없음';
   const W = S.worldAll || S.world, P = W.boxes.find(x => x.name === Lp.platform); if (!P) return '배관 위에 건너갈 발판이 없음';
-  // 발판의 사람 쪽 윗모서리(배관 너머) · 옆은 발판 안에서 먼저 오른쪽
+  const cand = [];
+  // 발판의 사람 쪽 윗모서리(배관 너머)
   const face = Math.max(P.min.x * n.x, P.max.x * n.x) + Math.max(P.min.z * n.z, P.max.z * n.z), y = P.max.y;
   for (const s of [1, -1]) { const c = Lp.axis.clone().addScaledVector(Lp.side, s * PL.HANG), edge = c.clone().addScaledVector(n, face - c.dot(n)).setY(y), grips = [];
     for (const e of [0, 1]) { const tg = edge.clone().addScaledVector(Lp.side, e ? PL.HAND_W : -PL.HAND_W), g = gripNear(S, api, tg, n, PK.R_HAND); if (!g || g.edge.box !== P) break; grips.push({ i: e, n: n.clone(), g, to: api.anchorAt(S, e, g) }); }
-    if (grips.length === 2) { api.note(S, 'cc', null, 0, '배관에서 옆 발판 턱으로 건너 잡음', { side: s }); catchHang(S, api, grips, PL.TB_HANG); return null; } }
+    if (grips.length === 2) cand.push({ s, grips, msg: '배관에서 옆 발판 턱으로 건너 잡음', d: {} }); }
   // p3d-0.22.3 (부두 R6 배수관 2): 발판이 배관 옆에 붙어 있으면(발판 옆면이 배관 쪽을 보고 SIDE_REACH 안) 그 옆 모서리를 두 손으로 잡는다 — 몸은 그 모서리 쪽으로 돈다
-  for (const s of [1, -1]) { const m = Lp.side.clone().multiplyScalar(s), fm = Math.max(P.min.x * m.x, P.max.x * m.x) + Math.max(P.min.z * m.z, P.max.z * m.z), dist = Lp.axis.dot(m) - fm;
+  for (const s of [1, -1]) { if (cand.some(k => k.s === s)) continue; const m = Lp.side.clone().multiplyScalar(s), fm = Math.max(P.min.x * m.x, P.max.x * m.x) + Math.max(P.min.z * m.z, P.max.z * m.z), dist = Lp.axis.dot(m) - fm;
     if (dist < 0 || dist > PL.SIDE_REACH || Math.abs(y - Lp.top) > PL.SIDE_DY) continue;
     // 몸의 오른쪽 = 앞(발판 쪽 −m) × 위
     const c = Lp.axis.clone().addScaledVector(m, -dist).setY(y), r = V(m.z, 0, -m.x), grips = [];
     for (const e of [0, 1]) { const tg = c.clone().addScaledVector(r, e ? PL.HAND_W : -PL.HAND_W), g = gripNear(S, api, tg, m, PK.R_HAND); if (!g || g.edge.box !== P) break; grips.push({ i: e, n: m.clone(), g, to: api.anchorAt(S, e, g) }); }
-    if (grips.length === 2) { api.note(S, 'cc', null, 0, '배관에서 옆 발판 옆 모서리를 잡음', { side: s, dist: +dist.toFixed(2) }); catchHang(S, api, grips, PL.TB_HANG); return null; } }
-  return '배관 옆 발판 턱에 손이 들어갈 자리가 없음'; }
+    if (grips.length === 2) cand.push({ s, grips, msg: '배관에서 옆 발판 옆 모서리를 잡음', d: { dist: +dist.toFixed(2) } }); }
+  if (!cand.length) return '배관 옆 발판 턱에 손이 들어갈 자리가 없음';
+  const k = pref ? cand.find(x => x.s === pref) : cand.length === 1 ? cand[0] : null;
+  if (!k) return pref ? `${pref > 0 ? '왼' : '오른'}쪽에는 건너갈 턱이 없음` : '건너갈 쪽을 A·D로 고르세요';
+  api.note(S, 'cc', null, 0, k.msg, { side: k.s, ...k.d }); catchHang(S, api, k.grips, PL.TB_HANG); return null; }
 
 // 걸음(ccStep이 넘긴다)
 export function poleStep(S, inp, dt, api) { const K = S.climb, b = S.body, A = K.act, Lp = A.pole, g = A.plan, P = A.P, n = P.c.n, fps = P.c.fps;
@@ -103,7 +116,9 @@ export function poleStep(S, inp, dt, api) { const K = S.climb, b = S.body, A = K
   if (g.kind !== 'idle' && !done) return;
   if (done) A.oy = g.to;
   const [lo, hi] = range(S, Lp), up = (inp.cy || 0) > 0 && !inp.auto, dn = (inp.cy || 0) < 0 && !inp.auto, tb = done ? PL.TB_LOOP : PL.TB;
-  if (up && A.oy >= hi - 1e-3) { if (A.topWhy === undefined || !A.topTried) { A.topTried = true; const why = topHang(S, api, A); if (!why) return; A.topWhy = why; api.note(S, 'cc', null, 0, `배관 꼭대기: ${why}`); K.ccWhy = why; } }
+  // 꼭대기: W·A·D — A·D = 그쪽으로 건너기(화면에 보이는 쪽 · 벽 동작과 같은 cxSign). 고른 쪽이 바뀌면 다시 본다
+  const cxs = (inp.auto ? 0 : inp.cx || 0) * (inp.cxSign || 1), pref = cxs > 0 ? -1 : cxs < 0 ? 1 : 0;
+  if ((up || pref) && A.oy >= hi - 1e-3) { if (!A.topTried || A.topPref !== pref) { A.topTried = true; A.topPref = pref; const why = topHang(S, api, A, pref); if (!why) return; A.topWhy = why; api.note(S, 'cc', null, 0, `배관 꼭대기: ${why}`); K.ccWhy = why; } if (!up) return; }
   else if (up) { A.topTried = false; segStart(S, api, A, 'up', tb); }
   else if (dn && A.oy > lo + 1e-3) { A.topTried = false; segStart(S, api, A, 'down', tb); }
   else if (dn) segStart(S, api, A, 'off');

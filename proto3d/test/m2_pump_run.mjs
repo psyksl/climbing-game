@@ -33,12 +33,16 @@ const walkTo = (x, z, tol = 0.08, tag) => { let best = 1e9, still = 0;
   run(40); return true; };
 // 들어가 끝날 때까지 키를 누르고 있음(기구 — 사다리·배관·철봉·덕트) → 땅에 서면 끝
 const ride = (k, test, sec = 20) => { let on = false; for (let t = 0; t < sec * 120; t++) { run(1, k); if (test()) on = true; if (on && mode() === 'ground') break; } run(60); return on; };
+
+// p3d-0.22.5: 배관은 눌러서 붙는다 — 가장 가까운 배관의 가슴 높이를 오른손으로 누름
+const { poles } = await imp('pole.js');
+const poleClick = () => { const b = sim.body, L = poles(world).reduce((a, x) => Math.hypot(x.axis.x - b.pos.x, x.axis.z - b.pos.z) < Math.hypot(a.axis.x - b.pos.x, a.axis.z - b.pos.z) ? x : a), p = [L.axis.x, b.pos.y + 1.3, L.axis.z]; run(1, { cmd: [{ type: 'hand', i: 1, p, w: p }] }); };
 const A = () => K.act || {};
 const STEPS = {
   ladder: () => { walkTo(-6.15, 3.6, 0.1, '사다리 앞'); const ok = ride({ mz: -1, cy: 1 }, () => !!A().lad); return ok && Math.abs(sim.body.pos.y - 3.42) < 0.05; },
   bars: () => { walkTo(-4.6, 1.89, 0.1, '철봉 앞'); const ok = ride({ mx: 1, cy: 1 }, () => !!A().bars); return ok && Math.abs(sim.body.pos.y - 3.42) < 0.05 && sim.body.pos.x > 0.97; },
   vault: () => { walkTo(1.9, 1.75, 0.08, '화물 난간 앞'); const a = cmd('hand', 0, [2.67, 4.34, 1.75]); run(120); if (E.VERB) console.log('       ' + a.why); return sim.body.pos.x > 2.8 && Math.abs(sim.body.pos.y - 3.42) < 0.05; },
-  shaft: () => { walkTo(4.92, 4.7, 0.1, '배관 앞'); const ok = ride({ mz: -1, cy: 1 }, () => !!A().pole); return ok && Math.abs(sim.body.pos.y - 3.42) < 0.05; },
+  shaft: () => { walkTo(4.92, 4.7, 0.1, '배관 앞'); const ok = (poleClick(), ride({ cy: 1 }, () => !!A().pole)); return ok && Math.abs(sim.body.pos.y - 3.42) < 0.05; },
   step: () => { if (sim.body.pos.z < 2.2) walkTo(sim.body.pos.x, 2.35, 0.08); walkTo(5.62, 2.3, 0.06, '섬 턱 앞'); run(6, { mz: -1 }); run(40);
     for (const [t, i, id] of [['hand', 0, 'service-step-left'], ['hand', 1, 'service-step-right'], ['foot', 0, 'service-step-foothold']]) { const r = cmd(t, i, P(id)); if (!r.ok) { rep(`✗ ${id} ${r.why}`); return false; } }
     holdKey({ cy: 1, mz: -1 }, 2.5); run(240); return mode() === 'ground' && Math.abs(sim.body.pos.y - 4.72) < 0.05; },
@@ -49,7 +53,7 @@ const STEPS = {
 };
 // FALL=bars|shaft|ladder: 그 기구 중간에서 Space로 놓아 떨어뜨린다 → 떨어짐 1 · 떨어진 자리에서 그대로(옮기지 않음 — 골목과 같은 규칙)
 const FALLS = { ladder: ['사다리 앞', -6.15, 3.6, { mz: -1, cy: 1 }, () => A().lad && sim.body.pos.y > 1.5], shaft: ['배관 앞', 4.92, 4.7, { mz: -1, cy: 1 }, () => A().pole && sim.body.pos.y > 1.8], bars: ['철봉 앞', -4.6, 1.89, { mx: 1, cy: 1 }, () => A().bars && A().i >= 1] };
-const fallAt = s => { const [tag, x, z, k, at] = FALLS[s]; walkTo(x, z, 0.1, tag); let t = 0; while (!at() && t++ < 2400) run(1, k); if (!at()) return false;
+const fallAt = s => { const [tag, x, z, k, at] = FALLS[s]; walkTo(x, z, 0.1, tag); if (s === 'shaft') poleClick(); let t = 0; while (!at() && t++ < 2400) run(1, k); if (!at()) return false;
   const p0 = sim.body.pos.clone(); run(1, { jump: true }); run(5 * 120); const p1 = sim.body.pos; rep(`놓음(${f2(p0.y)}m) → 떨어짐 ${R.falls}`);
   return R.falls === 1 && mode() === 'ground' && Math.hypot(p1.x - p0.x, p1.z - p0.z) < 2.5; };
 if (E.FALL) { if (!FALLS[E.FALL]) { console.log('FALL = ladder|shaft|bars'); process.exit(2); } run(30); const pre = E.FALL === 'bars' ? STEPS.ladder() : true, ok = pre && fallAt(E.FALL);

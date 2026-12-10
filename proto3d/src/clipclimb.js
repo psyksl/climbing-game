@@ -130,11 +130,12 @@ function toIdle(S, api, A, tb = CC.TB) { if (A.pick) return pickIdle(S, api, A, 
 // 바닥에서 붙기: 벽 쪽으로 걷다(W·이동 방향이 벽을 향함) 벽이 앞 WALL_REACH 안이면 붙는 동작을 놓아 본다. 시작하면 true
 export function ccEnterTick(S, inp, api) { if (!ccOn(S)) return false; const K = S.climb, b = S.body; if (K.on) { K.ccClick = null; K.ccAirClicks = null; return false; }
   if (K.ccAirClicks && airClicksTick(S, inp, api)) return true;
+  // p3d-0.22.5 배관: 손발 고르기에서는 배관을 누르면 붙는다(누름을 홀드보다 먼저 본다 — 배관 누름이면 여기서 쓴다)
+  if (poleEnter(S, inp, api)) return true;
   // p3d-0.18.5: 누른 홀드로 붙기 · 공중에서 잡기(clickTick) — 손발 고르기(ccPick)에서만
   if (K.ccClick && clickTick(S, inp, api)) return true;
   // p3d-0.21.0 사다리: 사다리 앞에서 사다리 쪽으로 걸으면 붙는다(손발 고르기에서도 — 홀드가 아닌 기구)
   if (ladderEnter(S, inp, api)) return true;
-  if (poleEnter(S, inp, api)) return true;
   if (barEnter(S, inp, api)) return true;
   if (duckEnter(S, inp, api)) return true;
   if (stepEnter(S, inp, api)) return true;
@@ -698,7 +699,7 @@ export function ccCommand(S, c) { const K = S.climb, A = K.act;
   }
   // p3d-0.18.5: 벽에 붙기 전(바닥·공중)에 누른 손·발 = 그 홀드로 붙기 · 뛰어 잡기(이 걸음의 ccEnterTick → clickTick이 본다). OLDCCCLICK = 전처럼(아무것도 안 함)
   if (!K.on && ccPickOn(S) && !globalThis.OLDCCCLICK && c.p && c.p[1] > -50 && (c.type === 'hand' || c.type === 'foot')) {
-    const click = { type: c.type, i: c.i, p: V(...c.p), t: K.tick };
+    const click = { type: c.type, i: c.i, p: V(...c.p), t: K.tick, w: c.w ? V(...c.w) : null };
     if (!globalThis.OLDCCTWOCATCH && !S.body.onGround && c.type === 'hand') { K.ccAirClicks ||= [null, null]; K.ccAirClicks[c.i] = click; }
     else K.ccClick = click;
     K.ccWhy = null; return true;
