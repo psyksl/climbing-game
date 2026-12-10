@@ -40,8 +40,8 @@ function addNode(d, via) { let n = byKey.get(d.key); if (n) return { n, fresh: f
   n = { id: nodes.length, ...d, snap: sim.save(), via }; nodes.push(n); byKey.set(d.key, n); c.push(n); cellN.set(d.cell, c); if (!d.summit) queue.push(n); return { n, fresh: true }; }
 // ---- 이동 후보
 const TIER = { direct: 0, body: 1, wasd: 2, jump: 3, ground: 1, walk: 0, up: 1, pole: 1, step: 1 };
-const edgePts = (filter, step) => { const out = []; for (const e of reachProbe.edges(sim)) { const ab = e.b.clone().sub(e.a), L = ab.length(); if (L < 0.08) continue; const m = Math.min(0.06, L / 2), k = Math.max(1, Math.floor((L - 2 * m) / step));
-  for (let j = 0; j <= k; j++) { const p = e.a.clone().addScaledVector(ab, (m + (L - 2 * m) * (k ? j / k : 0.5)) / L); if (filter(p, e)) out.push({ p, e }); } } return out; };
+const edgePts = (filter, step, mid = false) => { const out = []; for (const e of reachProbe.edges(sim)) { const ab = e.b.clone().sub(e.a), L = ab.length(); if (L < 0.08) continue; const m = Math.min(0.06, L / 2), k = Math.max(1, Math.floor((L - 2 * m) / step));
+  for (const t of [...Array(k + 1).keys()].map(j => (k ? j / k : 0.5)).concat(mid && k ? [0.5] : [])) { const p = e.a.clone().addScaledVector(ab, (m + (L - 2 * m) * t) / L); if (filter(p, e)) out.push({ p, e }); } } return out; };
 function wallMoves(n) { { const A = K().act; if (E.VERB > 1) console.log(`  벽 자세 ${n.id} n ${A.n.toArray().map(f2)} hw ${JSON.stringify(n.hw)} 모서리 ${reachProbe.edges(sim).length}`); } const A = K().act, sh = ['L', 'R'].map(s => rig.bones[`upperArm.${s}`].getWorldPosition(V(0, 0, 0))), out = [], hy = Math.min(...A.hw.filter(Boolean).map(p => p.y)), hip = sim.body.pos;
   // 손: 어깨에서 팔 + 0.8m 안의 모서리 점(0.35m 간격) → 클릭 판정(ccReach)이 그냥·몸인 것 · 손마다 위 셋(가로로 퍼지게) · 옆 둘(왼·오른)
   for (const i of [0, 1]) { const C = [];
@@ -58,11 +58,27 @@ function wallMoves(n) { { const A = K().act; if (E.VERB > 1) console.log(`  벽 
     for (const c of pick) out.push({ type: 'foot', i, p: c.p.toArray(), tier: c.tier }); }
   out.push({ type: 'W', tier: 'up' }); return out; }
 const standOk = (x, z, s) => { const g = groundWalk(world, x, z, s + 0.3); if (!g.box || Math.abs(g.y - s) > 0.35) return false; for (const y of [s + 0.5, s + 1.2]) if (world.boxes.some(b => b.kind !== 'floor' && x > b.min.x - 0.2 && x < b.max.x + 0.2 && z > b.min.z - 0.2 && z < b.max.z + 0.2 && y > b.min.y && y < b.max.y)) return false; return true; };
+// p3d-0.22.12 같은 높이 면을 따라 걷기(부두 R8 22.8m 가운데 착지 → 연결부 → 앞 다리 → 서쪽 착지처럼 꺾인 길) — 곧은 길이 막히면 0.25m 칸으로 길을 찾아 칸마다 걸어감
+const flatC = new Map(), flat = (x, z, s) => { const k = `${q(x, 0.25)},${q(z, 0.25)},${q(s, 0.05)}`; let v = flatC.get(k);
+  if (v === undefined) { v = standOk(x, z, s) && [[0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]].every(([a, c]) => { const g = groundWalk(world, x + a, z + c, s + 0.3); return g.box && Math.abs(g.y - s) < 0.06; }); flatC.set(k, v); } return v; };
+function goTo(x, z, tol = 0.1) { const b = sim.body.pos, s = b.y, L = Math.hypot(x - b.x, z - b.z), n = Math.ceil(L / 0.25);
+  let straight = true; for (let i = 1; i <= n && straight; i++) straight = flat(b.x + (x - b.x) * i / n, b.z + (z - b.z) * i / n, s);
+  if (straight || !flat(x, z, s)) return walkTo(x, z, tol);
+  const G = 0.25, x0 = Math.min(b.x, x) - 6, z0 = Math.min(b.z, z) - 6, W = Math.ceil((Math.max(b.x, x) + 6 - x0) / G), H = Math.ceil((Math.max(b.z, z) + 6 - z0) / G), id = (i, j) => i * H + j;
+  const si = Math.round((b.x - x0) / G), sj = Math.round((b.z - z0) / G), ti = Math.round((x - x0) / G), tj = Math.round((z - z0) / G), prev = new Map([[id(si, sj), -1]]), Q = [[si, sj]];
+  while (Q.length && !prev.has(id(ti, tj))) { const [i, j] = Q.shift(); for (const [a, c] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + c; if (u < 0 || v < 0 || u >= W || v >= H || prev.has(id(u, v)) || !flat(x0 + u * G, z0 + v * G, s)) continue; prev.set(id(u, v), id(i, j)); Q.push([u, v]); } }
+  if (!prev.has(id(ti, tj))) return false;
+  const path = []; for (let c = id(ti, tj); c !== -1; c = prev.get(c)) path.unshift([x0 + Math.floor(c / H) * G, z0 + (c % H) * G]);
+  // 꺾이는 칸만 거쳐 감
+  const way = path.filter((p, k) => k === path.length - 1 || (k > 0 && (p[0] - path[k - 1][0]) * (path[k + 1][1] - p[1]) !== (p[1] - path[k - 1][1]) * (path[k + 1][0] - p[0])));
+  for (const [wx, wz] of way.slice(0, -1)) if (!walkTo(wx, wz, 0.2)) return false; return walkTo(x, z, tol); }
 function standMoves(n) { const b = sim.body.pos.clone(), s = b.y, out = [], R = 9;
   // 땅에서 손 잡기(클릭 — 다가가 붙음) · 높은 턱은 Space 모았다 뛰어 잡기 — 2m 칸마다 하나
-  //   p3d-0.22.12 뛰어 잡기는 턱 앞 0.3m에서 뜀(0.5m면 2.7m 턱에 못 닿음 — 부두 R8 20.1m 섬 → 22.8m 받침. 0.25~0.35m에서 잡힘)
+  //   p3d-0.22.12 턱 점은 0.5m 간격 + 가운데(1m 간격이면 2m 턱의 양 끝 모서리만 봄 — 두 손이 다 들어가는 가운데가 빠짐) · 뛰어 잡기는 턱 앞 0.3m에서 뜀(0.5m면 2.7m 턱에 못 닿음 — 부두 R8 20.1m 섬 → 22.8m 받침. 0.25~0.35m에서 잡힘)
   //   다가설 자리(턱 앞 0.5m)가 지금 면과 같은 높이로 걸어 닿는 땅이고 몸이 들어갈 틈이 있을 때만(아니면 걸어 보지 않음)
-  const seen = new Set(); for (const { p, e } of edgePts((p, e) => Math.abs(e.n.y) < 0.5 && p.y > s + 1.1 && p.y < s + 3.3 && Math.hypot(p.x - b.x, p.z - b.z) < R && standOk(p.x + e.n.x * 0.5, p.z + e.n.z * 0.5, s), 1.0).sort((u, v) => Math.hypot(u.p.x - b.x, u.p.z - b.z) - Math.hypot(v.p.x - b.x, v.p.z - b.z))) { const k = `${q(p.x, 2)},${q(p.y - s, 1)},${q(p.z, 2)},${e.n.x},${e.n.z}`; if (seen.has(k)) continue; seen.add(k);
+  //   칸 안에서는 가까운 점 — 턱 끝 0.35m 안(다른 손이 들어갈 자리 없음)은 1m 멀게 침
+  const gk = o => Math.hypot(o.p.x - b.x, o.p.z - b.z) + (Math.min(o.p.distanceTo(o.e.a), o.p.distanceTo(o.e.b)) < 0.35 ? 1 : 0);
+  const seen = new Set(); for (const { p, e } of edgePts((p, e) => Math.abs(e.n.y) < 0.5 && p.y > s + 1.1 && p.y < s + 3.3 && Math.hypot(p.x - b.x, p.z - b.z) < R && standOk(p.x + e.n.x * 0.5, p.z + e.n.z * 0.5, s), 0.5, true).sort((u, v) => gk(u) - gk(v))) { const k = `${q(p.x, 2)},${q(p.y - s, 1)},${q(p.z, 2)},${e.n.x},${e.n.z}`; if (seen.has(k)) continue; seen.add(k);
     out.push({ type: p.y < s + 2.35 ? 'grab' : 'jumpgrab', p: p.toArray(), n: [e.n.x, e.n.z], tier: p.y < s + 2.35 ? 'ground' : 'jump' }); }
   // 낮은 단 올라서기 · 이어진 다른 면: 설 수 있는 윗면 s+0.1~1.05 · 가로 R 안 — 상자마다 가까운 점으로 걸어 들어감
   for (const x of world.boxes) { if (x.kind === 'floor' || !walkable(x) || x.max.y < s + 0.1 || x.max.y > s + 1.05 || (x.max.x - x.min.x) < 0.5 || (x.max.z - x.min.z) < 0.5) continue; const cx = THREE.MathUtils.clamp(b.x, x.min.x + 0.3, x.max.x - 0.3), cz = THREE.MathUtils.clamp(b.z, x.min.z + 0.3, x.max.z - 0.3);
@@ -70,17 +86,20 @@ function standMoves(n) { const b = sim.body.pos.clone(), s = b.y, out = [], R = 
   // 배관(세로 물체): 붙어 오름 → 꼭대기에서 A·D
   for (const L of poles(world)) if (Math.hypot(L.axis.x - b.x, L.axis.z - b.z) < R && L.bottom < s + 1.5 && L.top > s + 1.8) for (const cx of [-1, 1]) out.push({ type: 'pole', id: L.id || 'pole', ax: [L.axis.x, L.axis.z], n: [L.n.x, L.n.z], cx, tier: 'pole' });
   // 같은 면의 다른 곳으로 걷기(6m 간격 — 면이 넓을 때)
+  // p3d-0.22.12 같은 높이로 이어진 다른 면(연결부·다리)으로 걷기 — 면마다 가까운 점
+  { const cur = standBox(); for (const x of world.boxes) { if (x === cur || x.kind === 'floor' || !walkable(x) || Math.abs(x.max.y - s) > 0.05 || (x.max.x - x.min.x) < 0.5 || (x.max.z - x.min.z) < 0.5) continue;
+    const cx = THREE.MathUtils.clamp(b.x, x.min.x + 0.3, x.max.x - 0.3), cz = THREE.MathUtils.clamp(b.z, x.min.z + 0.3, x.max.z - 0.3); if (Math.hypot(cx - b.x, cz - b.z) < 15 && flat(cx, cz, s)) out.push({ type: 'walk', to: [cx, cz], box: x.name, tier: 'walk' }); } }
   const sb = standBox(); if (sb && sb.kind === 'floor') for (const [dx, dz] of [[6, 0], [-6, 0], [0, 6], [0, -6]]) if (standOk(b.x + dx, b.z + dz, s)) out.push({ type: 'walk', to: [b.x + dx, b.z + dz], tier: 'walk' });
   return out; }
 // ---- 이동 해 보기(그 자세의 저장에서)
 function doMove(m) { evs = [];
   if (m.type === 'hand' || m.type === 'foot') cmd(m.type, m.i, m.p);
   else if (m.type === 'W') holdKey({ cy: 1, mz: -1 }, 2.5);
-  else if (m.type === 'grab' || m.type === 'jumpgrab') { const [nx, nz] = m.n, ap = m.type === 'grab' ? 0.5 : 0.3; if (!walkTo(m.p[0] + nx * ap, m.p[2] + nz * ap)) return '못 걸어감'; run(10, { mx: -nx, mz: -nz }); run(20);
+  else if (m.type === 'grab' || m.type === 'jumpgrab') { const [nx, nz] = m.n, ap = m.type === 'grab' ? 0.5 : 0.3; if (!goTo(m.p[0] + nx * ap, m.p[2] + nz * ap)) return '못 걸어감'; run(10, { mx: -nx, mz: -nz }); run(20);
     if (m.type === 'grab') cmd('hand', 0, m.p); else { run(40, { jump: true, look: m.p }); run(1, { jump: true, look: m.p, cmd: [{ type: 'hand', i: 0, p: m.p, hold: true }] }); run(60, { jump: true, look: m.p }); run(1, { jump: false }); let w = 0; while (w++ < 240 && !(K().act && K().act.kind === 'cc' && mode() !== 'ground')) run(1); settle(); } }
   else if (m.type === 'step') { if (!walkTo(m.to[0], m.to[1])) { for (let t = 0; t < 360 && !(K().act && K().act.step); t++) { const b = sim.body.pos, dx = m.to[0] - b.x, dz = m.to[1] - b.z, d = Math.hypot(dx, dz) || 1; run(1, { mx: dx / d, mz: dz / d }); } settle(); run(30); } }
-  else if (m.type === 'walk') { walkTo(m.to[0], m.to[1], 0.3); }
-  else if (m.type === 'pole') { const [ax, az] = m.ax, [nx, nz] = m.n; if (!walkTo(ax + nx * 0.6, az + nz * 0.6)) return '못 걸어감'; const p = [ax, sim.body.pos.y + 1.3, az]; run(1, { cmd: [{ type: 'hand', i: 1, p, w: p }] });
+  else if (m.type === 'walk') { if (!goTo(m.to[0], m.to[1], 0.3)) return '못 걸어감'; }
+  else if (m.type === 'pole') { const [ax, az] = m.ax, [nx, nz] = m.n; if (!goTo(ax + nx * 0.6, az + nz * 0.6)) return '못 걸어감'; const p = [ax, sim.body.pos.y + 1.3, az]; run(1, { cmd: [{ type: 'hand', i: 1, p, w: p }] });
     let on = false; for (let t = 0; t < 20 * 120; t++) { const A = K().act || {}; const top = !!(A.pole && A.topWhy); run(1, top ? { cx: m.cx } : { cy: 1 }); if ((K().act || {}).pole) on = true; if (on && mode() === 'ground') break; } settle(); run(60); if (!on) return '배관에 못 붙음'; }
   return null; }
 // ---- 다시 틀기(REPLAY=결과.json): 검사기가 찾은 길을 처음 자리부터 이어서 넣는다(저장 자세로 건너뛰지 않음)
