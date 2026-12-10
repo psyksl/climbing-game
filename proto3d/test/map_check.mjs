@@ -85,11 +85,13 @@ function doMove(m) { evs = [];
 // ---- 탐색
 const t0 = Date.now(), MAXN = +(E.MAXN || 2500), MAXT = +(E.MAXT || 1800); run(30);
 addNode(describe(), null);
-const failWhy = new Map(), probeMiss = [];
+const failWhy = new Map(), probeMiss = []; let nSame = 0, nSameP = 0;
 while (queue.length && nodes.length < MAXN && (Date.now() - t0) / 1000 < MAXT) { const n = queue.shift(); sim.load(n.snap); nExp++; n.done = true;
   const moves = n.kind === 'wall' ? wallMoves(n) : standMoves(n); n.tried = moves.length; n.ok = 0;
   for (const m of moves) { sim.load(n.snap); const why = doMove(m), d = why ? null : describe();
-    if (!d || d.key === n.key) { const w = why || evs.filter(e => /못|없음|닿지|거부|막/.test(e)).slice(-1)[0] || (d ? '그대로' : `끝 상태 ${mode()}`); { const k = `${m.type}: ${w}`.replace(/\(\d+cm\)|\d+cm/g, ''); failWhy.set(k, (failWhy.get(k) || 0) + 1); } if (m.tier === 'direct' || m.tier === 'body') probeMiss.push({ n: n.id, m, w }); (n.fails || (n.fails = [])).push(`${m.type}: ${w}`.slice(0, 80)); continue; }
+    // 같은 자세 칸으로 끝났는데 실패 문구가 없으면 된 것(발이 같은 높이 칸 안에서 옮겨짐 등) — 실패로 세지 않음
+    if (d && d.key === n.key && !why && !evs.some(e => /못|없음|닿지|거부|막/.test(e))) { nSame++; if (m.tier === 'direct' || m.tier === 'body') nSameP++; continue; }
+    if (!d || d.key === n.key) { const w = why || evs.filter(e => /못|없음|닿지|거부|막/.test(e)).slice(-1)[0] || `끝 상태 ${mode()}`; { const k = `${m.type}: ${w}`.replace(/\(\d+cm\)|\d+cm/g, ''); failWhy.set(k, (failWhy.get(k) || 0) + 1); } if (m.tier === 'direct' || m.tier === 'body') probeMiss.push({ n: n.id, m, w }); (n.fails || (n.fails = [])).push(`${m.type}: ${w}`.slice(0, 80)); continue; }
     if (d.kind === 'stand' && d.y < n.y - 0.5 && n.kind === 'wall') { (n.fails || (n.fails = [])).push(`${m.type}: 떨어짐`); failWhy.set('떨어짐', (failWhy.get('떨어짐') || 0) + 1); continue; }
     const r = addNode(d, { from: n.id, m }); edges.push({ a: n.id, b: r.n.id, type: m.type, tier: m.tier, merged: !!r.merged }); n.ok++;
     if (r.fresh && r.n.summit) console.log(`  정상 도착 자세 ${r.n.id} (${((Date.now() - t0) / 1000).toFixed(0)}초 · 자세 ${nodes.length})`); }
@@ -121,6 +123,6 @@ console.log(`합류점(서는 면): ${merges.join(' · ') || '없음'}`);
 const dead = nodes.filter(n => n.done && !live.has(n.id)).sort((a, b) => b.top - a.top).slice(0, 8);
 console.log(`막다른 곳(높은 순): ${dead.map(n => `\n  ${n.kind === 'wall' ? '벽' : '섬'} 손 ${f2(n.top)}m 몸 ${n.pos.map(f2).join(',')} · 해 본 ${n.tried} 된 ${n.ok} · ${(n.fails || []).slice(0, 3).join(' / ')}`).join('')}`);
 const tc = {}; for (const e of edges.filter(e => live.has(e.a) && live.has(e.b))) tc[e.tier] = (tc[e.tier] || 0) + 1;
-console.log(`클릭 판정은 됨인데 실제로 안 된 이동 ${probeMiss.length} / 판정 됨 ${edges.filter(e => e.tier === 'direct' || e.tier === 'body').length + probeMiss.length}: ${[...probeMiss.reduce((M, x) => M.set(x.w, (M.get(x.w) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+console.log(`된 이동인데 같은 자세 칸으로 끝남 ${nSame} · 클릭 판정은 됨인데 실제로 안 된 이동 ${probeMiss.length} / 판정 됨 ${edges.filter(e => e.tier === 'direct' || e.tier === 'body').length + nSameP + probeMiss.length}: ${[...probeMiss.reduce((M, x) => M.set(x.w, (M.get(x.w) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
 console.log(`살아 있는 이동의 단계: ${Object.entries(tc).map(([k, v]) => `${k} ${v}`).join(' · ')} · 실패 까닭 많은 순: ${[...failWhy].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
 if (E.OUT) fs.writeFileSync(E.OUT, JSON.stringify({ map: E.MAP || 'quay', t: tAll, nodes: nodes.map(({ snap, ...n }) => ({ ...n, live: live.has(n.id) })), edges, bands, merges, probeMiss }, null, 0));
