@@ -14,8 +14,10 @@ const OPT = { clipClimb: true, ccPick: true, topUta: true, topClip: true, postur
 const START = E.AT ? { pos: E.AT.split(',').map(Number), yaw: Math.PI } : world.spawn; sim.reset(START); Object.assign(sim.opt, OPT); const K = sim.climb, opt0 = JSON.parse(JSON.stringify(sim.opt)), ROUTE = E.ROUTE || 'west';
 const R = makeRun(world.alley.id, world.spawn), f2 = v => v.toFixed(2);
 let arriveT = 0; const runEv = [], inputs = [], seen = [];
+// PROF=1 = 걸음마다 계산 시간(끊김 찾기 — p3d-0.22.5)
+const PROF = [];
 const mode = () => (K.act ? (K.act.kind === 'cc' ? K.act.mode : K.act.kind) : K.on ? 'wall' : 'ground');
-const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { if (typeof stepWatch === 'function') stepWatch(); const cmd = inp.cmd && i === 0 ? inp.cmd : [], x = { mx: 0, mz: 0, cx: 0, cy: 0, ...inp, cmd }; inputs.push(JSON.parse(JSON.stringify(x))); sim.step(x);
+const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { if (typeof stepWatch === 'function') stepWatch(); const cmd = inp.cmd && i === 0 ? inp.cmd : [], x = { mx: 0, mz: 0, cx: 0, cy: 0, ...inp, cmd }; inputs.push(JSON.parse(JSON.stringify(x))); const pt0 = performance.now(); sim.step(x); if (E.PROF) PROF.push([performance.now() - pt0, sim.tick / 120, mode()]);
   for (const e of K.events) if (e.type === 'cc' || e.type === 'mantle' || e.type === 'exit') seen.push(`${(e.k / 120).toFixed(2)} [${e.type}] ${e.why}${e.clip ? ' · ' + e.clip : ''}`);
   const b = sim.body; arriveT = alleyLanded(world, b, K.on) ? arriveT + 1 / 120 : 0;
   const ev = runStep(R, { pos: [b.pos.x, b.pos.y, b.pos.z], yaw: b.yaw, onGround: !!b.onGround, onWall: !!(K.on || K.act), arrived: arriveT >= 0.5 }, 1 / 120); if (ev) runEv.push(`${(sim.tick / 120).toFixed(2)} ${ev}`); } };
@@ -96,3 +98,8 @@ for (const s of ORDER) { const n0 = seen.length, ok = STEPS[s](); if (E.VERB) fo
 console.log(`끝: ${mode()} · 게임 시간 ${(sim.tick / 120).toFixed(1)}초 · 한 판 ${R.phase} · 떨어짐 ${R.falls}${stuck ? ` · 멈춘 구간: ${stuck}` : ''}`);
 if (E.REC) { const runs = []; for (const x of inputs) { const js = JSON.stringify(x), L = runs[runs.length - 1]; if (L && L[1] === js) L[0]++; else runs.push([1, js]); }
   fs.writeFileSync(E.REC, JSON.stringify({ kind: 'p3d-play', version: 'm2_quay_run', profile: 'm1', search: '', world: world.alley.id, plat: null, segs: [{ why: 'm2', reset: START, opt: opt0, optEv: [], mode: 'clip', steps: inputs.length, inputs: runs, trace: [] }] })); }
+if (E.PROF) { const ms = PROF.map(p => p[0]).sort((a, b) => a - b), q = f => ms[Math.min(ms.length - 1, Math.floor(ms.length * f))].toFixed(2), by = {};
+  for (const [t, , m] of PROF) { const b = by[m] || (by[m] = { n: 0, sum: 0, max: 0, over8: 0 }); b.n++; b.sum += t; b.max = Math.max(b.max, t); if (t > 8) b.over8++; }
+  console.log(`계산 시간(걸음당 ms · node): 평균 ${(ms.reduce((a, b) => a + b, 0) / ms.length).toFixed(2)} · 중간 ${q(0.5)} · 99% ${q(0.99)} · 가장 큼 ${q(1)} · 8ms 넘음 ${ms.filter(t => t > 8).length}/${ms.length}`);
+  for (const [m, b] of Object.entries(by)) console.log(`  ${m.padEnd(12)} 걸음 ${b.n} · 평균 ${(b.sum / b.n).toFixed(2)} · 가장 큼 ${b.max.toFixed(1)} · 8ms 넘음 ${b.over8}`);
+  const top = PROF.map((p, i) => [...p, i]).sort((a, b) => b[0] - a[0]).slice(0, 12); for (const [t, s, m] of top) console.log(`  긴 걸음 ${t.toFixed(1)}ms · ${s.toFixed(2)}초 · ${m}`); }

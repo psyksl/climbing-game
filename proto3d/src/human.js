@@ -142,7 +142,7 @@ export function makeRetarget(ctrl, H) {
   }));
   const resolveArm = makeArmResolver();
   const torsoShape = makeArmTorso(H);
-  let boundSim = null, boundStop = null, cached = null; const surfaceHistory = new Map();
+  let boundSim = null, boundStop = null, cached = null, dirty = false, flushFn = null; const surfaceHistory = new Map();
   // 원본(T자)에서 자세를 구성하고, 마지막 팔 보정은 계산 틱의 이전 방향과 제약을 함께 확인한다.
   function apply(fing = [0.3, 0.3], pron = [0, 0], K = null, world = null, gwv = null, clock = boundSim?.tick ?? K?.tick) {
     if (Number.isFinite(clock) && cached?.owner === K && cached.tick === clock) return tmp;
@@ -519,13 +519,18 @@ export function makeRetarget(ctrl, H) {
     const RF = wq(H.bones[un]).invert().multiply(wq(H.bones[lo])), RF0 = H.bindQ[un].clone().invert().multiply(H.bindQ[lo]), DF = RF0.clone().invert().multiply(RF), fax = H.bones[hn].position.clone().normalize();
     return { flex: +(rv.dot(F.clone().cross(N).normalize()) * dg).toFixed(1), dev: +(rv.dot(F.clone().cross(A).normalize()) * dg).toFixed(1), twW: +(tw * dg).toFixed(1), twF: +(twistAbout(DF, fax) * dg).toFixed(1) }; }
   return { apply, info: tmp, wristAngles: h => HF ? wristAng(h) : null,
-    bind(sim) {
+    // p3d-0.22.5 (끊김): lazy = 걸음마다 맞추지 않고 표시만 해 두었다가 flush()(그리기 앞·뼈를 읽기 앞)에서 지금 걸음으로 한 번 맞춘다.
+    //   그려지는 것은 마지막 걸음뿐이라 화면 결과는 같은 함수 · 같은 값. 기록(팔 이음·면 기록)은 걸음 차이를 세어 받는다. 시험은 전처럼 걸음마다(lazy 끔).
+    bind(sim, o = {}) {
       if (boundStop) boundStop();
-      boundSim = sim; cached = null; resolveArm.reset(); surfaceHistory.clear();
-      const stop = sim.onPose(() => apply(sim.fing, sim.pron, sim.climb, sim.world, sim.gw, sim.tick));
-      boundStop = () => { stop(); if (boundSim === sim) { boundSim = null; cached = null; boundStop = null; } };
+      boundSim = sim; cached = null; resolveArm.reset(); surfaceHistory.clear(); dirty = false;
+      const now = () => apply(sim.fing, sim.pron, sim.climb, sim.world, sim.gw, sim.tick);
+      const stop = sim.onPose(o.lazy ? () => { dirty = true; } : now);
+      flushFn = o.lazy ? now : null;
+      boundStop = () => { stop(); if (boundSim === sim) { boundSim = null; cached = null; boundStop = null; flushFn = null; dirty = false; } };
       return boundStop;
     },
+    flush() { if (dirty && flushFn) { dirty = false; flushFn(); } },
   };
 }
 // 점이 상자(r만큼 부풀림) 안에 든 깊이(가장 얕은 면까지). 밖이면 0

@@ -72,9 +72,9 @@ const hDiag = [0, 1].map(() => { const g = new THREE.Group(), dot = new THREE.Me
 const hDiagDraw = () => { const on = (OPT.dev && OPT.diag) || globalThis.HANDDIAG, K = sim.climb, BW = 70 * 9.81; for (const i of [0, 1]) { const D = hDiag[i], h = K && K.hands ? K.hands[i] : null; D.g.visible = !!(on && K.on && h && h.st === 'hold'); if (!D.g.visible) continue;
     const hp = retarget && retarget.info && retarget.info.hp ? retarget.info.hp[i ? 'r' : 'l'] : null, pads = hp && hp.halfPads, p = pads && pads.length ? pads.reduce((a, v) => a.add(new THREE.Vector3(...v)), new THREE.Vector3()).multiplyScalar(1 / pads.length) : h.grip.clone();
     D.dot.position.copy(p); const F = h.F ? h.F.clone().negate() : new THREE.Vector3(), L = F.length(); D.arr.visible = L > 1; if (L > 1) { D.arr.position.copy(p); D.arr.setDirection(F.clone().multiplyScalar(1 / L)); D.arr.setLength(Math.max(0.06, Math.min(1, L / BW) * 0.3), 0.045, 0.028); } } };
-const draw = () => { hDiagDraw(); renderer.render(scene, camera); };
+const draw = () => { if (retarget) retarget.flush(); hDiagDraw(); renderer.render(scene, camera); };
 const sim = makeSim(rig, world, CLIPS, GALLERY);
-if (retarget) retarget.bind(sim);
+if (retarget) retarget.bind(sim, { lazy: true });
 // 벽 자료로 연 벽은 자료의 시작 자리에서 시작한다(클라이밍장은 전처럼 방 가운데 — 벽을 등지고)
 if (world.custom && world.spawn) sim.reset(world.spawn);
 let body = sim.body;
@@ -660,7 +660,7 @@ window.__p3 = {
   // 시험용(p3d-0.17.17): 파워 점프의 지금 상태(앉는 중·게이지)와 마지막 뜀 — 읽기만
   pj: () => { const P = sim.climb.on ? sim.climb.pj : sim.body.pj, K = sim.climb; return { on: !!sim.effect().pjump, ctx: K.on ? 'wall' : 'ground', hold: P ? { t: +P.t.toFixed(3), g: P.g ?? null, lim: !!P.lim, d: P.d !== undefined ? +P.d.toFixed(3) : null } : null, push: K.on ? !!K.push : !!sim.body.push, last: sim.pjLast ? { ...sim.pjLast } : null, shown: pjEl.style.display !== 'none', y: sim.body.pos.y, vy: sim.body.vel.y, onGround: sim.body.onGround }; },
   // 시험용(p3d-0.17.3): 보이는 손(사람형 몸)의 손목 자리·손바닥이 보는 쪽·손가락 첫 마디 자리와, 그 손의 굽힘·돌림·세움 값, 올라서기의 손바닥 짚기 무게
-  handDbg: () => ['l', 'r'].map((h, i) => { const o = { fing: sim.fing[i], pron: sim.pron[i], gw: sim.gw[i], palm: sim.climb.act && sim.climb.act.palm ? sim.climb.act.palm[i] : 0, st: sim.climb.hands[i].st }; if (!human) return o; retarget.apply(sim.fing, sim.pron, sim.climb, sim.world, sim.gw);
+  handDbg: () => (retarget && retarget.flush(), ['l', 'r']).map((h, i) => { const o = { fing: sim.fing[i], pron: sim.pron[i], gw: sim.gw[i], palm: sim.climb.act && sim.climb.act.palm ? sim.climb.act.palm[i] : 0, st: sim.climb.hands[i].st }; if (!human) return o; retarget.apply(sim.fing, sim.pron, sim.climb, sim.world, sim.gw);
     const Hb = human.bones[`hand_${h}`], q = Hb.getWorldQuaternion(new THREE.Quaternion()), n = new THREE.Vector3(0, -1, 0).applyQuaternion(human.bindQ[`hand_${h}`].clone().invert()).applyQuaternion(q);
     o.pn = n.toArray(); o.sh = rig.bones[`upperArm.${h.toUpperCase()}`].getWorldPosition(new THREE.Vector3()).toArray(); o.rw = rig.bones[`hand.${h.toUpperCase()}`].getWorldPosition(new THREE.Vector3()).toArray(); o.hsh = human.bones[`upperarm_${h}`] ? human.bones[`upperarm_${h}`].getWorldPosition(new THREE.Vector3()).toArray() : null;
     // 손목 각을 제어 뼈와 보이는 몸에서 나란히(p3d-0.17.9 — 읽기만): 손가락 쪽과 아래팔 사이 · 폄(손등 쪽) · 옆(엄지 쪽 +)
@@ -694,7 +694,7 @@ window.__p3 = {
   // 시험용 한 장: 시점을 몸 기준으로 바로 놓고 그린다(멈춘 채 찍을 때). off = 몸이 보는 쪽 기준 시점 각도
   // 시험·영상용(p3d-0.15.5, GPT의 0.15.4 검토 — "최종 메시 화면 범위로 검사"): 지금 그려진 몸 메시(스키닝을 적용한 꼭짓점 전부)의 화면 범위 [왼, 위, 오른, 아래](CSS 픽셀). 옛 몸은 뼈대의 상자로 잰다
   bodyRect() { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, n = 0; const v = new THREE.Vector3(), put = () => { const q = v.project(camera), x = (q.x + 1) / 2 * innerWidth, y = (1 - q.y) / 2 * innerHeight; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); n++; };
-    if (human) { human.root.updateMatrixWorld(true); for (const m of human.meshes) { const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); put(); } } }
+    if (human) { retarget.flush(); human.root.updateMatrixWorld(true); for (const m of human.meshes) { const P = m.geometry.attributes.position; for (let i = 0; i < P.count; i++) { m.getVertexPosition(i, v); v.applyMatrix4(m.matrixWorld); put(); } } }
     else { rig.root.updateMatrixWorld(true); for (const k in rig.bones) { rig.bones[k].getWorldPosition(v); put(); } }
     return { r: [x0, y0, x1, y1], n, vw: innerWidth, vh: innerHeight }; },
   shot(o = {}) { cam.yaw = body.yaw + (o.off ?? Math.PI / 2); cam.pitch = o.pitch ?? 0.1; cam.dist = cam.eff = o.dist ?? 3.2; cam.follow = null; cam.dirEff = null; if (o.at) cam.target.set(o.at[0], o.at[1], o.at[2]); else cam.target.set(body.pos.x, body.pos.y + (o.h ?? 0.95), body.pos.z); updateCamera(0);

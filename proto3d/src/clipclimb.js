@@ -43,7 +43,14 @@ export const ccOn = S => !!(S.opt && S.opt.clipClimb) && !!S.acts && !!S.acts.cl
 const inBox = (p, x, r = 0) => p.x > x.min.x - r && p.x < x.max.x + r && p.y > x.min.y - r && p.y < x.max.y + r && p.z > x.min.z - r && p.z < x.max.z + r;
 // 돌린 홀드의 min/max는 후보 범위다. 손이 지나는 공간은 홀드의 방향에 맞춰 잰다.
 const inSolid = (p, x, r = 0) => x.arenaRotation && !globalThis.OLDCCROTCONTACT ? arenaInside(x, p, -r) : inBox(p, x, r);
-const solid = (W, p, r = 0) => W.boxes.find(x => x.kind !== 'floor' && inSolid(p, x, r));
+// p3d-0.22.5 (끊김 — 부두 사무동 상자 264개): 상자를 1m 정육면체 칸에 미리 나눠 두고 그 점의 칸 안 상자만 본다. 칸 목록은 원래 순서를 지켜 찾는 상자가 전과 같다.
+//   GRID_PAD보다 큰 r는 전처럼 모두 본다. 상자 목록이 바뀌면(배열·길이) 다시 나눈다.
+const GRID = 1, GRID_PAD = 0.3, gKey = (i, h, j) => (i * 4099 + h) * 4099 + j;
+function boxGrid(W) { const bs = W.boxes; let G = W._ccGrid; if (G && G.src === bs && G.n === bs.length) return G;
+  G = { src: bs, n: bs.length, m: new Map() }; const c = v => Math.floor(v / GRID);
+  for (const x of bs) { if (x.kind === 'floor') continue; for (let i = c(x.min.x - GRID_PAD); i <= c(x.max.x + GRID_PAD); i++) for (let h = c(x.min.y - GRID_PAD); h <= c(x.max.y + GRID_PAD); h++) for (let j = c(x.min.z - GRID_PAD); j <= c(x.max.z + GRID_PAD); j++) { const k = gKey(i, h, j); let L = G.m.get(k); if (!L) G.m.set(k, (L = [])); L.push(x); } }
+  W._ccGrid = G; return G; }
+const solid = (W, p, r = 0) => { if (r > GRID_PAD || !W.boxes) return W.boxes.find(x => x.kind !== 'floor' && inSolid(p, x, r)); const L = boxGrid(W).m.get(gKey(Math.floor(p.x / GRID), Math.floor(p.y / GRID), Math.floor(p.z / GRID))); return L ? L.find(x => inSolid(p, x, r)) : undefined; };
 // p3d-0.18.0(OLDCCCLEAR = 전처럼): 옮기는 손발의 목표가 지형(바닥 밖)에 들면 벽 바깥쪽(n)으로 뺀다 — 동작이 그리는 손의 길은 평평한 벽을 전제해서, 튀어나온 판(테라스 갓) 아래를 옆으로 옮길 때 손목이 판 속을 58걸음 · 7cm까지 지나갔다. 한 번에 CLEAR_MAX까지
 //   빼는 양은 걸음마다 CLEAR_V(m/s)까지만 바뀐다(상자 모서리를 넘는 걸음에 한 번에 17cm 바뀌어 발이 튀었다) — 그동안은 조금 든다. A.clr[k] = 그 손발이 지금 빼고 있는 양
 const clearNeed = (W, p0, n, r) => { const p = p0.clone(); for (let it = 0; it < 3; it++) { const x = solid(W, p, r); if (!x) break; const fr = Math.max(x.min.x * n.x, x.max.x * n.x) + Math.max(x.min.z * n.z, x.max.z * n.z), s = fr + r - p.dot(n); if (s <= 0 || s > CC.CLEAR_MAX) break; p.addScaledVector(n, s + 1e-3); } return p.sub(p0).dot(n); };
