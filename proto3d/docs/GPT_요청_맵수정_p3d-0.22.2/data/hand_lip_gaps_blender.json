@@ -1,0 +1,461 @@
+{
+ "rock": {
+  "title": "화강암 암벽",
+  "hand_lips": 293,
+  "gaps": [
+   {
+    "route": "technical",
+    "from_height": 0,
+    "to_height": 4.1,
+    "length": 4.1,
+    "slope_percent": {
+     "walk_under_40deg": 0,
+     "scramble_40_60deg": 4,
+     "steep_over_60deg": 96
+    },
+    "route_point_from_blender": [
+     -5,
+     -4.2,
+     0
+    ],
+    "route_point_to_blender": [
+     -4.22,
+     3.2,
+     4.15
+    ]
+   },
+   {
+    "route": "technical",
+    "from_height": 5.15,
+    "to_height": 9.32,
+    "length": 4.17,
+    "slope_percent": {
+     "walk_under_40deg": 0,
+     "scramble_40_60deg": 24,
+     "steep_over_60deg": 76
+    },
+    "route_point_from_blender": [
+     -3.5,
+     3.4,
+     5.16
+    ],
+    "route_point_to_blender": [
+     -0.36,
+     4.24,
+     9.38
+    ]
+   },
+   {
+    "route": "technical",
+    "from_height": 11.07,
+    "to_height": 12.53,
+    "length": 1.46,
+    "slope_percent": {
+     "walk_under_40deg": 22,
+     "scramble_40_60deg": 11,
+     "steep_over_60deg": 67
+    },
+    "route_point_from_blender": [
+     2.79,
+     3.9,
+     11.15
+    ],
+    "route_point_to_blender": [
+     3.13,
+     4.61,
+     12.61
+    ]
+   },
+   {
+    "route": "technical",
+    "from_height": 15.83,
+    "to_height": 17.21,
+    "length": 1.38,
+    "slope_percent": {
+     "walk_under_40deg": 43,
+     "scramble_40_60deg": 43,
+     "steep_over_60deg": 14
+    },
+    "route_point_from_blender": [
+     4.22,
+     6.73,
+     15.97
+    ],
+    "route_point_to_blender": [
+     4.56,
+     7.68,
+     17.29
+    ]
+   },
+   {
+    "route": "technical",
+    "from_height": 18.31,
+    "to_height": 21,
+    "length": 2.69,
+    "slope_percent": {
+     "walk_under_40deg": 0,
+     "scramble_40_60deg": 27,
+     "steep_over_60deg": 73
+    },
+    "route_point_from_blender": [
+     4.17,
+     7.76,
+     18.5
+    ],
+    "route_point_to_blender": [
+     2.96,
+     7.3,
+     20.57
+    ]
+   },
+   {
+    "route": "slab",
+    "from_height": 2.53,
+    "to_height": 7.7,
+    "length": 5.17,
+    "slope_percent": {
+     "walk_under_40deg": 21,
+     "scramble_40_60deg": 7,
+     "steep_over_60deg": 72
+    },
+    "route_point_from_blender": [
+     -9.63,
+     4.03,
+     2.7
+    ],
+    "route_point_to_blender": [
+     -6.22,
+     7.06,
+     7.75
+    ]
+   },
+   {
+    "route": "slab",
+    "from_height": 9.19,
+    "to_height": 17.3,
+    "length": 8.11,
+    "slope_percent": {
+     "walk_under_40deg": 0,
+     "scramble_40_60deg": 15,
+     "steep_over_60deg": 85
+    },
+    "route_point_from_blender": [
+     -5.53,
+     7.32,
+     9.19
+    ],
+    "route_point_to_blender": [
+     -0.57,
+     7.43,
+     17.47
+    ]
+   },
+   {
+    "route": "slab",
+    "from_height": 18.75,
+    "to_height": 20.95,
+    "length": 2.2,
+    "slope_percent": {
+     "walk_under_40deg": 0,
+     "scramble_40_60deg": 33,
+     "steep_over_60deg": 67
+    },
+    "route_point_from_blender": [
+     0.11,
+     7.77,
+     18.76
+    ],
+    "route_point_to_blender": [
+     1.01,
+     8.22,
+     20.48
+    ]
+   }
+  ]
+ },
+ "cliff": {
+  "title": "해안 층리절벽",
+  "hand_lips": 506,
+  "gaps": [
+   {
+    "route": "headland",
+    "from_height": 0,
+    "to_height": 2.44,
+    "length": 2.44,
+    "slope_percent": {
+     "walk_under_40deg": 0,
+     "scramble_40_60deg": 13,
+     "steep_over_60deg": 88
+    },
+    "route_point_from_blender": [
+     -8.3,
+     -4.3,
+     0
+    ],
+    "route_point_to_blender": [
+     -6.86,
+     1.45,
+     2.5
+    ]
+   },
+   {
+    "route": "headland",
+    "from_height": 2.51,
+    "to_height": 7.96,
+    "length": 5.45,
+    "slope_percent": {
+     "walk_under_40deg": 20,
+     "scramble_40_60deg": 0,
+     "steep_over_60deg": 80
+    },
+    "route_point_from_blender": [
+     -6.77,
+     1.62,
+     2.67
+    ],
+    "route_point_to_blender": [
+     -3.21,
+     2.48,
+     8.08
+    ]
+   },
+   {
+    "route": "headland",
+    "from_height": 8.3,
+    "to_height": 13.6,
+    "length": 5.3,
+    "slope_percent": {
+     "walk_under_40deg": 0,
+     "scramble_40_60deg": 17,
+     "steep_over_60deg": 83
+    },
+    "route_point_from_blender": [
+     -2.97,
+     2.56,
+     8.49
+    ],
+    "route_point_to_blender": [
+     3.2,
+     6.8,
+     13.73
+    ]
+   },
+   {
+    "route": "headland",
+    "from_height": 13.6,
+    "to_height": 19.06,
+    "length": 5.46,
+    "slope_percent": {
+     "walk_under_40deg": 13,
+     "scramble_40_60deg": 27,
+     "steep_over_60deg": 60
+    },
+    "route_point_from_blender": [
+     3.2,
+     6.8,
+     13.73
+    ],
+    "route_point_to_blender": [
+     2.68,
+     6.39,
+     19.15
+    ]
+   },
+   {
+    "route": "headland",
+    "from_height": 19.06,
+    "to_height": 23,
+    "length": 3.94,
+    "slope_percent": {
+     "walk_under_40deg": 0,
+     "scramble_40_60deg": 9,
+     "steep_over_60deg": 91
+    },
+    "route_point_from_blender": [
+     2.68,
+     6.39,
+     19.15
+    ],
+    "route_point_to_blender": [
+     1.31,
+     7.76,
+     23.08
+    ]
+   },
+   {
+    "route": "headland",
+    "from_height": 23.03,
+    "to_height": 24.91,
+    "length": 1.88,
+    "slope_percent": {
+     "walk_under_40deg": 0,
+     "scramble_40_60deg": 22,
+     "steep_over_60deg": 78
+    },
+    "route_point_from_blender": [
+     1.31,
+     7.76,
+     23.08
+    ],
+    "route_point_to_blender": [
+     2.36,
+     7.54,
+     24.94
+    ]
+   },
+   {
+    "route": "west",
+    "from_height": 3.02,
+    "to_height": 9.84,
+    "length": 6.82,
+    "slope_percent": {
+     "walk_under_40deg": 0,
+     "scramble_40_60deg": 2,
+     "steep_over_60deg": 98
+    },
+    "route_point_from_blender": [
+     -10.33,
+     0.25,
+     3.88
+    ],
+    "route_point_to_blender": [
+     -6.1,
+     1.96,
+     9.9
+    ]
+   },
+   {
+    "route": "west",
+    "from_height": 9.84,
+    "to_height": 11.91,
+    "length": 2.07,
+    "slope_percent": {
+     "walk_under_40deg": 0,
+     "scramble_40_60deg": 6,
+     "steep_over_60deg": 94
+    },
+    "route_point_from_blender": [
+     -6.1,
+     1.96,
+     9.9
+    ],
+    "route_point_to_blender": [
+     -2.93,
+     3.71,
+     12
+    ]
+   },
+   {
+    "route": "west",
+    "from_height": 12,
+    "to_height": 14.46,
+    "length": 2.46,
+    "slope_percent": {
+     "walk_under_40deg": 80,
+     "scramble_40_60deg": 15,
+     "steep_over_60deg": 5
+    },
+    "route_point_from_blender": [
+     -2.74,
+     3.81,
+     12.12
+    ],
+    "route_point_to_blender": [
+     0.8,
+     5.77,
+     14.46
+    ]
+   }
+  ]
+ },
+ "snow": {
+  "title": "북릉 설산",
+  "hand_lips": 406,
+  "gaps": [
+   {
+    "route": "ice",
+    "from_height": 0,
+    "to_height": 22.61,
+    "length": 22.61,
+    "slope_percent": {
+     "walk_under_40deg": 8,
+     "scramble_40_60deg": 82,
+     "steep_over_60deg": 10
+    },
+    "route_point_from_blender": [
+     -7.7,
+     -18.4,
+     0
+    ],
+    "route_point_to_blender": [
+     3.75,
+     11.31,
+     22.69
+    ]
+   },
+   {
+    "route": "ice",
+    "from_height": 22.63,
+    "to_height": 24.94,
+    "length": 2.31,
+    "slope_percent": {
+     "walk_under_40deg": 60,
+     "scramble_40_60deg": 27,
+     "steep_over_60deg": 13
+    },
+    "route_point_from_blender": [
+     3.75,
+     11.31,
+     22.69
+    ],
+    "route_point_to_blender": [
+     3.15,
+     13.77,
+     24.94
+    ]
+   },
+   {
+    "route": "ice",
+    "from_height": 25.88,
+    "to_height": 37.2,
+    "length": 11.32,
+    "slope_percent": {
+     "walk_under_40deg": 32,
+     "scramble_40_60deg": 15,
+     "steep_over_60deg": 53
+    },
+    "route_point_from_blender": [
+     3,
+     14.85,
+     25.91
+    ],
+    "route_point_to_blender": [
+     2.75,
+     23.56,
+     37.1
+    ]
+   },
+   {
+    "route": "mixed",
+    "from_height": 6.85,
+    "to_height": 26.96,
+    "length": 20.11,
+    "slope_percent": {
+     "walk_under_40deg": 10,
+     "scramble_40_60deg": 86,
+     "steep_over_60deg": 4
+    },
+    "route_point_from_blender": [
+     -11.57,
+     -7.12,
+     7.01
+    ],
+    "route_point_to_blender": [
+     -1.59,
+     12.45,
+     26.96
+    ]
+   }
+  ]
+ }
+}
