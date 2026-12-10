@@ -417,11 +417,12 @@ function tryExit(S, api, A) { const ff = A.fb.filter(Boolean); if (!ff.length ||
 //   받은 동작(UTA)에는 손발 하나만 옮기는 벽 동작이 없다(모두 대각선의 손 + 발이 짝으로 — 반 구간씩). 그래서 고른 손발이 떠 있는 구간 하나를 틀고,
 //   같은 구간에 동작이 함께 옮기는 짝 손발은 제자리에 고정한다(팔·다리 IK). 몸(골반)은 앞 자리 → 끝 자리를 잇고 동작의 골반 흔들림을 SHAPE만큼 더한다.
 //   끝 자리 = 지금 몸 자리에서 네 손발이 닿는 데까지 가장 적게 옮긴 자리(MOVE_MAX 넘게 옮겨야 닿으면 거부하고 "몸을 ○쪽으로 옮기면 닿아요"를 알린다 — 큰 몸 이동은 WASD).
+//   p3d-0.22.7(사용자 "닿을 수 있는 거리가 막히는 건 지루하다"): MOVE_MAX 0.40 → 0.80 · 몸이 많이 따라가면 그만큼 구간을 늘림(V_REACH m/s)
 //   값은 모두 실험값: V_BODY = WASD로 몸을 옮기는 빠르기(m/s) · MOVE_MAX = 손발을 고를 때 몸이 저절로 따라가는 한계 · SHAPE = 동작의 골반 흔들림을 얼마나 · R_HAND/R_FOOT = 누른 자리에서 잡을 곳·디딜 곳을 찾는 거리
 //   LEAN_IN = 손발이 닿게 하려고 몸을 쉬는 자리보다 벽 쪽으로 붙이는 한계(낮게 잡은 손 위로 몸을 올릴 때 — 쉬는 동작의 어깨는 손목보다 벽에서 20~30cm 뒤라 몸을 올리면 낮은 손이 먼저 닿지 않았다)
 //   LEAN_V = WASD로 옮기는 동안 벽 쪽으로 붙이는 양이 바뀌는 빠르기(m/s — 한 걸음에 15cm 바뀌어 골반이 6m/s로 튀었다)
 //   CHEST_UP = 가슴이 가장 높은 손보다 이만큼 위로는 안 감 · FOOT_HIP = 발이 골반보다 높아지지 않게(골반 − 발볼 최소) · TOP_T = 위로 더 못 가는데 W를 누르고 있으면 꼭대기 올라서기를 보는 시간 · CMD_T = 옮기는 중에 누른 것을 기다려 주는 시간 · SEG_T/SEG_V = 옮기는 구간의 최소 시간(초) · 손발 평균 빠르기 한계 · SEG_VPEAK = 가장 빠른 토막의 한계(m/s)
-export const PK = { CHEST_PRESS: 0.55, PRESS_GAP: 0.60, V_BODY: 0.45, MOVE_MAX: 0.40, SHAPE: 0.5, R_HAND: 0.15, R_FOOT: 0.20, CHEST_UP: 0.12, RAIL_CHEST: 0.55, RAIL_H: 1.0, FOOT_HIP: 0.05, TOP_T: 0.25, SEG_T: 0.3, SEG_V: 1.5, SEG_VPEAK: 2.5, CMD_T: 0.8, SEP_PICK: 0.10, MATCH_D: 0.09, MATCH_SEP: 0.06, REACH: 0.995, LEAN_IN: 0.15, LEAN_V: 0.4, JX_TOL: 3 * Math.PI / 180, JX_N: 16, JX_STEP: 0.03, JX_IT: 8 };
+export const PK = { CHEST_PRESS: 0.55, PRESS_GAP: 0.60, V_BODY: 0.45, MOVE_MAX: 0.80, V_REACH: 0.9, SHAPE: 0.5, R_HAND: 0.15, R_FOOT: 0.20, CHEST_UP: 0.12, RAIL_CHEST: 0.55, RAIL_H: 1.0, FOOT_HIP: 0.05, TOP_T: 0.25, SEG_T: 0.3, SEG_V: 1.5, SEG_VPEAK: 2.5, CMD_T: 0.8, SEP_PICK: 0.10, MATCH_D: 0.09, MATCH_SEP: 0.06, REACH: 0.995, LEAN_IN: 0.15, LEAN_V: 0.4, JX_TOL: 3 * Math.PI / 180, JX_N: 16, JX_STEP: 0.03, JX_IT: 8 };
 export const ccPickOn = S => ccOn(S) && !!S.opt.ccPick;
 const LIMB = ['왼손', '오른손', '왼발', '오른발'];
 const MOVES = [...new Set(Object.values(MV).flat())].flatMap(m => [clipName(m, false), clipName(m, true)]);
@@ -583,7 +584,7 @@ function pickPlan(S, api, A, k, T) { const n = A.n, hw1 = A.hw.map(p => p && p.c
       for (const x of nearBoxes(W, p, r)) { const s2 = sphOut(p, x, r, n); if (s2 <= 0) continue; if (s2 <= CC.OUT_MAX) o = Math.max(o, s2); else return { why: `${nm}이 지나갈 자리가 없음(${x.name || '지형'})` }; } }
     out.push(o); }
   // 틀 빠르기: 동작 구간이 짧고 옮김이 크면(0.2초에 37cm — 발 4.8m/s) 늦춘다. 구간 ≥ SEG_T · 손발 평균 ≤ SEG_V(실험값). OLDCCRATE = 동작 빠르기 그대로
-  const segT = (best.fb - best.fa) / P.c.fps, needT = Math.max(stepQ ? FIRST_STEP.time : PK.SEG_T, d.length() / PK.SEG_V), rate0 = Math.min(1, segT / needT);
+  const segT = (best.fb - best.fa) / P.c.fps, needT = Math.max(stepQ ? FIRST_STEP.time : PK.SEG_T, d.length() / PK.SEG_V, He.distanceTo(Hs) / PK.V_REACH), rate0 = Math.min(1, segT / needT);
   // 동작 속 손발이 앞쪽에 몰려 움직이면(0.1초에 32cm) 평균만으로는 부족 — 길을 12토막으로 재어 가장 빠른 토막도 SEG_VPEAK 아래로
   const path = (f, start, end) => {
     if (apex) return kneeLeadFoot(start, apex, end, (f - best.fa) / (best.fb - best.fa), e);
@@ -785,6 +786,8 @@ function bracedGroundPlan(S, api, P, O0, gi, i, n, yaw, floorY) {
   let other = gripNear(S, api, prediction, n, CC.SNAP_IN, same);
   const separated = g => g && api.anchorAt(S, opposite, g).clone().sub(anchor).dot(outward) >= CC.SEP;
   if (!separated(other)) other = gripNear(S, api, gi.p.clone().addScaledVector(outward, CC.SEP + 0.06), n, PK.R_HAND, same);
+  // p3d-0.22.7 클라이밍장: 시작 홀드가 둘로 나뉘어 있으면(같은 턱이 아님) 다른 손은 옆 홀드로
+  if (!separated(other)) { const far = [gripNear(S, api, prediction, n, CC.SNAP_IN), gripNear(S, api, gi.p.clone().addScaledVector(outward, CC.SEP + 0.06), n, PK.R_HAND)]; other = far.find(separated) || other; }
   if (!separated(other)) return null;
   const g1 = i ? [other, gi] : [gi, other];
   const hw1 = g1.map((g, e) => api.anchorAt(S, e, g));

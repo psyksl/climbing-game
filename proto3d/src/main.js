@@ -141,6 +141,8 @@ urlOpt('soft', 'softGrip');
 urlOpt('use', 'bodyUse');
 urlOpt('keys', 'bodyKeys');
 urlOpt('side', 'sideStep');
+// p3d-0.22.7: 받은 동작(UTA 벽 동작)이 든 빌드는 어느 판에서나 동작 중심 등반 + 손발 고르기가 기본(사용자: 기본 클라이밍장이 옛 물리 등반으로 열려 위로 못 감). ?cc=0 = 옛 등반
+if (!params.has('test') && GALLERY && GALLERY.clips && Object.keys(GALLERY.clips).some(k => k.startsWith('UTA Wall_Climb'))) { OPT.clipClimb = true; OPT.ccPick = true; }
 urlOpt('back', 'pickBack'); urlOpt('knee', 'kneeRoom'); urlOpt('hip', 'hipOver'); urlOpt('top', 'topOut'); urlOpt('topclip', 'topClip'); urlOpt('utatop', 'topUta'); urlOpt('down', 'topDown'); urlOpt('footholds', 'footHolds'); urlOpt('footsnap', 'footSnap'); urlOpt('rjump', 'relJump'); urlOpt('pjump', 'powerJump'); urlOpt('palm', 'palmPress'); urlOpt('cc', 'clipClimb'); urlOpt('ccpick', 'ccPick'); if (OPT.clipClimb) OPT.topUta = true; { const v = +(params.get('kneemax') || 0); if (v > 0) globalThis.KNEE_OUT_MAX = Math.min(0.5, Math.max(0.1, v)); }
 // 비교 스위치(p3d-0.15.4, 견주는 영상·시험용): ?sw=NOHELDCLR,FOLD_KEEP=0.3 → 계산의 전역 비교 스위치를 켠다(시험의 환경 변수와 같은 이름). 화면 위쪽에 켠 스위치를 적는다
 const SW_URL = (params.get('sw') || '').split(',').filter(Boolean); for (const k of SW_URL) { const [a, v] = k.split('='); if (/^[A-Z][A-Z0-9_]*$/.test(a)) globalThis[a] = v === undefined ? 1 : +v; }
