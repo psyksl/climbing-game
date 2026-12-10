@@ -8,7 +8,7 @@ import { makeWorld, makeFixtureWorld, makeGym, makeGymData, buildWorldMeshes, ra
 import { PHY } from './controller.js';
 import { makeSim } from './sim.js';
 import { BIND, conflicts, keyName, makeInput, setKeys, resetKeys, loadKeys, TAP } from './input.js';
-import { probeHand, probeFoot, limbState, CL, aimGrip, aimFoot, selfProbe } from './climb.js';
+import { probeHand, probeFoot, limbState, CL, aimGrip, aimFoot, selfProbe, reachProbe } from './climb.js';
 import { ccInfo } from './clipclimb.js';
 import { makeCourseState, courseSelect, courseReset, courseStep, courseView } from './course.js';
 import CLIPS from 'clip-data';
@@ -25,7 +25,7 @@ import { makeRun, runStep, runReset, fmtTime } from './run.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.22.12';
+export const VERSION = 'p3d-0.22.13';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -466,6 +466,18 @@ const mark = new THREE.Mesh(new THREE.SphereGeometry(0.03, 12, 8), new THREE.Mes
 // 진단 표시(임시, 몸무게의 배수): 손 = 근육이 당기는 힘(당김 한계 안) · 다 편 팔이 줄처럼 버티는 몫(한계와 무관) · 고른 값(둘의 합을 약 0.08초로 고른 표시용 값) · 당김 한계. 발 = 지금 미는 힘 · 고른 값 · 한계. '힘쓰는 정도(%)'로 보이지 않는다
 // p3d-0.8.5: 손인지 발인지는 부르는 쪽이 알려 준다. 0.8.4는 `pas` 값이 있는지로 갈랐는데 발에도 그 값(0)이 있어 발 이름표에 '당김 · 편 팔 버팀 · 당김 한계'가 나왔다
 const LOADT = (x, arm) => (DIAG ? ` <i>${arm ? `당김 ${(x.act || 0).toFixed(2)} · 편 팔 버팀 ${(x.pas || 0).toFixed(2)} · 고른 값 ${(x.loadS || 0).toFixed(2)} · 당김 한계 ${x.cap > 1e-3 ? x.cap.toFixed(2) : '0(더 못 냄)'}` : `미는 힘 ${(x.load || 0).toFixed(2)} · 고른 값 ${(x.loadS || 0).toFixed(2)} · 미는 한계 ${x.cap > 1e-3 ? x.cap.toFixed(2) : '0(더 못 냄)'}`}</i>` : '');
+// p3d-0.22.13 맵 계획 4단계: 손발 고르기 미리보기에 닿는 범위 단계 — 누를 때와 같은 판정(clipclimb.js ccReach = pickPlan · 읽기만). 문구·색은 임시(GPT)
+//   조용한 화면(골목·부두 등 플레이 빌드 — 사용자 2026-12-05 "말풍선 다 빼줘")에서는 꼬리표가 숨으므로 겨눈 자리 표식이 단계를 보인다: 색 + 크기(닿지 않으면 작게).
+//   한 번에 1~2ms라 겨눈 자리(1cm)나 자세(손발·몸 자리 1cm)가 바뀔 때만 다시 잰다. 점프로 닿는지는 뛰어 보아야 알아서 여기서는 보이지 않는다
+const TIER_UI = { direct: ['●', '바로 닿아요', '#8fe39b'], body: ['◐', '몸을 당겨 닿아요', '#d6ea9a'], wasd: ['○', '', '#ffd27a'], held: ['·', '', '#e4ebf1'], none: ['✕', '', '#ff9a7a'] }, TIER_RANK = ['direct', 'body', 'wasd', 'none', 'held'];
+let tierC = { key: '', r: null };
+function reachTiers(foot) { const A = sim.climb.act; if (!sim.climb.on || !A || A.kind !== 'cc' || A.mode !== 'idle') return null;
+  const pts = [0, 1].map(i => (foot ? footPoint(i) : handPoint())), q = v => (v ? v.toArray().map(x => Math.round(x * 100)).join(',') : '-');
+  const key = [foot ? 'F' : 'H', ...pts.map(q), ...A.hw.map(q), ...A.fb.map(q), q(A.Ob), q(sim.body.pos)].join('|'); if (key === tierC.key) return tierC.r;
+  const r = pts.map((p, i) => (p ? reachProbe.limb(sim, (foot ? 2 : 0) + i, p.clone()) : null)); tierC = { key, r }; return r; }
+const tierLine = (r, n) => { if (!r) return ''; const u = TIER_UI[r.tier] || TIER_UI.none, why = (r.why || '').replace(/\(.*$/, '').trim();
+  const txt = r.tier === 'held' ? (/디디고/.test(r.why) ? '디디고 있어요' : '잡고 있어요') : r.tier === 'wasd' ? why : r.tier === 'none' ? (why || '지금은 닿지 않아요') : u[1];
+  return `<br>${u[0]} ${n} ${txt}${DIAG && r.mv != null ? ` <i>(몸 ${Math.round(r.mv * 100)}cm${r.cut ? ' · 발 뗌' : ''})</i>` : ''}`; };
 function drawTags() {
   const SHOWTAGS = SHOWTAGS_D || OPT.dev, K = sim.climb, put = (d, p, html, cls, dx = 10) => { const s = screenOf(p); d.style.display = s.front ? 'block' : 'none'; d.style.left = `${s.x + dx}px`; d.style.top = `${s.y - 10}px`; d.className = `tag ${cls}`; d.innerHTML = html; };
   tags.forEach(d => { d.style.display = 'none'; }); fbTag.style.display = 'none'; mark.visible = false;
@@ -500,8 +512,9 @@ function drawTags() {
   //   받은 동작으로 옮기는 손발 고르기의 규칙(몸 20cm까지 따라감 · 관절 범위)과 다르다 — 주황 34 가운데 7이 옮겨졌고 흰색 83 가운데 58이 거부됐다(대부분 "다른 손과 너무 붙음"). 겨눈 자리 표식 하나(밝은 회색)와 홀드 이름만 보이고, 안 되는 까닭은 누른 뒤에 알린다.
   //   모양·문구는 임시(GPT — 잡을 수 있는 곳을 건물에서 어떻게 보일지 함께 요청). OLDCCMARK = 전처럼
   const ccMark = sim.opt.clipClimb && sim.opt.ccPick && !globalThis.OLDCCMARK;
-  if (g) { mark.position.set(...g.grip); mark.visible = true; mark.material.color.set(ccMark ? '#e4ebf1' : P.some(x => x.ok) ? (foot ? '#7be08a' : '#e4ebf1') : '#ffb35c'); }
-  if (ccMark) { if (g) tip(`<b>${g.name}</b>`, sa.front ? sa.x : input.st.mx, sa.front ? sa.y : input.st.my); return; }
+  const RT = ccMark ? reachTiers(foot) : null, best = RT && TIER_RANK.find(t => RT.some(x => x && x.tier === t));
+  if (g) { mark.position.set(...g.grip); mark.visible = true; mark.scale.setScalar(ccMark && (best === 'wasd' || best === 'none') ? 0.7 : 1); mark.material.color.set(ccMark ? (best ? TIER_UI[best][2] : '#e4ebf1') : P.some(x => x.ok) ? (foot ? '#7be08a' : '#e4ebf1') : '#ffb35c'); }
+  if (ccMark) { if (g || RT) tip(`${g ? `<b>${g.name}</b>` : ''}${RT ? tierLine(RT[0], foot ? '왼발' : '왼손') + tierLine(RT[1], foot ? '오른발' : '오른손') : ''}`.replace(/^<br>/, ''), sa.front ? sa.x : input.st.mx, sa.front ? sa.y : input.st.my); return; }
   // 단추 이름표(임시 모양, GPT 답): 발 선택을 누르고 있으면 같은 단추의 이름이 왼손·오른손 → 왼발·오른발로 바뀐다. 키 설정에서 읽는다(이름을 코드에 고정해 쓰지 않는다)
   const cap = id => { const bd = BIND.find(x => x.id === id); return bd && bd.keys[0] ? `<span style="display:inline-block;padding:0 5px;margin-right:4px;border:1px solid ${foot ? '#e0a94f' : '#8fa3b5'};border-radius:4px;font-size:11px;color:${foot ? '#ffd58a' : '#cfd9e2'}">${keyName(bd.keys[0])}</span>` : ''; };
   // 손 미리보기의 문구(p3d-0.15.2, GPT의 0.15.1 재검토의 표 — 임시): 미리보기는 지금 자세의 한 장면으로 본 것이라 "닿음"이라 해도 뻗는 동안 막히거나 버티던 손이 풀릴 수 있다(잰 것: 67 가운데 16).
