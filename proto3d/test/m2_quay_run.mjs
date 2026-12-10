@@ -17,7 +17,7 @@ let arriveT = 0; const runEv = [], inputs = [], seen = [];
 // PROF=1 = 걸음마다 계산 시간(끊김 찾기 — p3d-0.22.5)
 const PROF = [];
 const mode = () => (K.act ? (K.act.kind === 'cc' ? K.act.mode : K.act.kind) : K.on ? 'wall' : 'ground');
-const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { if (typeof stepWatch === 'function') stepWatch(); const cmd = inp.cmd && i === 0 ? inp.cmd : [], x = { mx: 0, mz: 0, cx: 0, cy: 0, ...inp, cmd }; inputs.push(JSON.parse(JSON.stringify(x))); const pt0 = performance.now(); sim.step(x); if (E.PROF) PROF.push([performance.now() - pt0, sim.tick / 120, mode()]);
+const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { if (typeof stepWatch === 'function') stepWatch(); const cmd = inp.cmd && i === 0 ? inp.cmd : [], x = { mx: 0, mz: 0, cx: 0, cy: 0, ...inp, cmd }; inputs.push(JSON.parse(JSON.stringify(x))); const pt0 = performance.now(), hr0 = E.PROF ? process.hrtime.bigint() : 0n; sim.step(x); if (E.PROF) PROF.push([performance.now() - pt0, sim.tick / 120, mode(), Number(hr0 / 1000n)]);
   for (const e of K.events) if (e.type === 'cc' || e.type === 'mantle' || e.type === 'exit') seen.push(`${(e.k / 120).toFixed(2)} [${e.type}] ${e.why}${e.clip ? ' · ' + e.clip : ''}`);
   const b = sim.body; arriveT = alleyLanded(world, b, K.on) ? arriveT + 1 / 120 : 0;
   const ev = runStep(R, { pos: [b.pos.x, b.pos.y, b.pos.z], yaw: b.yaw, onGround: !!b.onGround, onWall: !!(K.on || K.act), arrived: arriveT >= 0.5 }, 1 / 120); if (ev) runEv.push(`${(sim.tick / 120).toFixed(2)} ${ev}`); } };
@@ -109,4 +109,6 @@ if (E.PROF) { const ms = PROF.map(p => p[0]).sort((a, b) => a - b), q = f => ms[
   for (const [t, , m] of PROF) { const b = by[m] || (by[m] = { n: 0, sum: 0, max: 0, over8: 0 }); b.n++; b.sum += t; b.max = Math.max(b.max, t); if (t > 8) b.over8++; }
   console.log(`계산 시간(걸음당 ms · node): 평균 ${(ms.reduce((a, b) => a + b, 0) / ms.length).toFixed(2)} · 중간 ${q(0.5)} · 99% ${q(0.99)} · 가장 큼 ${q(1)} · 8ms 넘음 ${ms.filter(t => t > 8).length}/${ms.length}`);
   for (const [m, b] of Object.entries(by)) console.log(`  ${m.padEnd(12)} 걸음 ${b.n} · 평균 ${(b.sum / b.n).toFixed(2)} · 가장 큼 ${b.max.toFixed(1)} · 8ms 넘음 ${b.over8}`);
+  // PROFOUT=파일: 걸음마다 [ms, 게임 초, 상태, 시작 µs(hrtime — node --cpu-prof 표본과 맞대기)]
+  if (E.PROFOUT) fs.writeFileSync(E.PROFOUT, JSON.stringify(PROF));
   const top = PROF.map((p, i) => [...p, i]).sort((a, b) => b[0] - a[0]).slice(0, 12); for (const [t, s, m] of top) console.log(`  긴 걸음 ${t.toFixed(1)}ms · ${s.toFixed(2)}초 · ${m}`); }

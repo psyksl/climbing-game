@@ -143,6 +143,10 @@ export function makeRetarget(ctrl, H) {
   const resolveArm = makeArmResolver();
   const torsoShape = makeArmTorso(H);
   let boundSim = null, boundStop = null, cached = null, dirty = false, flushFn = null; const surfaceHistory = new Map();
+  // 그림 잇기(blend)의 자세 두 장 — 뼈 목록 순서. PV = 골반(순간이동 판정)
+  const BN = H.list, PV = Math.max(0, BN.findIndex(b => b.name === 'pelvis')); let snapA = null, snapB = null, blended = false;
+  const takeSnap = (S, tick) => { S = S || { p: BN.map(() => V()), q: BN.map(() => Q()), s: BN.map(() => V()) }; S.tick = tick; BN.forEach((b, i) => { S.p[i].copy(b.position); S.q[i].copy(b.quaternion); S.s[i].copy(b.scale); }); return S; };
+  const putSnap = S => BN.forEach((b, i) => { b.position.copy(S.p[i]); b.quaternion.copy(S.q[i]); b.scale.copy(S.s[i]); });
   // 원본(T자)에서 자세를 구성하고, 마지막 팔 보정은 계산 틱의 이전 방향과 제약을 함께 확인한다.
   function apply(fing = [0.3, 0.3], pron = [0, 0], K = null, world = null, gwv = null, clock = boundSim?.tick ?? K?.tick) {
     if (Number.isFinite(clock) && cached?.owner === K && cached.tick === clock) return tmp;
@@ -523,14 +527,21 @@ export function makeRetarget(ctrl, H) {
     //   그려지는 것은 마지막 걸음뿐이라 화면 결과는 같은 함수 · 같은 값. 기록(팔 이음·면 기록)은 걸음 차이를 세어 받는다. 시험은 전처럼 걸음마다(lazy 끔).
     bind(sim, o = {}) {
       if (boundStop) boundStop();
-      boundSim = sim; cached = null; resolveArm.reset(); surfaceHistory.clear(); dirty = false;
+      boundSim = sim; cached = null; resolveArm.reset(); surfaceHistory.clear(); dirty = false; snapA = snapB = null; blended = false;
       const now = () => apply(sim.fing, sim.pron, sim.climb, sim.world, sim.gw, sim.tick);
       const stop = sim.onPose(o.lazy ? () => { dirty = true; } : now);
       flushFn = o.lazy ? now : null;
       boundStop = () => { stop(); if (boundSim === sim) { boundSim = null; cached = null; boundStop = null; flushFn = null; dirty = false; } };
       return boundStop;
     },
-    flush() { if (dirty && flushFn) { dirty = false; flushFn(); } },
+    // p3d-0.22.6 (끊김 2 — 사용자 "지금도 많이 끊겨"): 계산은 1/120초 걸음, 화면은 모니터 주기 → 프레임마다 걸음 수가 1·2·3으로 흔들려 마네킹이 툭툭 끊겨 보였다.
+    //   flush가 맞춘 자세를 걸음 번호와 함께 두 장(앞·뒤) 담아 두고, 그릴 때만 그리는 시각(걸음 번호, 소수)에서 두 장 사이를 잇는다(blend).
+    //   잇는 것은 그림뿐 — 뼈를 읽는 쪽(flush 부름)은 언제나 마지막 걸음의 자세 그대로를 받는다. 순간이동(골반 1m 넘게)·12걸음 넘는 틈은 잇지 않는다.
+    flush() { if (blended) { putSnap(snapB); blended = false; } if (dirty && flushFn) { dirty = false; flushFn(); const t = snapA; snapA = snapB; snapB = takeSnap(t, boundSim.tick); } },
+    blend(rt) { this.flush(); const A = snapA, B = snapB; if (!A || !B) return; const span = B.tick - A.tick, a = (rt - A.tick) / Math.max(1e-9, span);
+      if (span <= 0 || span > 12 || !(a < 1 - 1e-4) || A.p[PV].distanceToSquared(B.p[PV]) > 1) return; const w = Math.max(0, a);
+      for (let i = 0; i < BN.length; i++) { const b = BN[i]; b.position.lerpVectors(A.p[i], B.p[i], w); b.quaternion.slerpQuaternions(A.q[i], B.q[i], w); b.scale.lerpVectors(A.s[i], B.s[i], w); }
+      blended = true; },
   };
 }
 // 점이 상자(r만큼 부풀림) 안에 든 깊이(가장 얕은 면까지). 밖이면 0

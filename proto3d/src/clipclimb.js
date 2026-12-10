@@ -21,6 +21,7 @@ import { pjGauge } from './controller.js';
 import { groundWalk } from './world.js';
 import { arenaInside } from './arena.js';
 import { ladderEnter, ladderStep } from './ladder.js';
+import { GRID_PAD, cellBoxes } from './boxgrid.js';
 import { poleEnter, poleStep } from './pole.js';
 import { duckEnter, duckStep } from './duck.js';
 import { stepEnter, stepStep } from './stepup.js';
@@ -43,14 +44,10 @@ export const ccOn = S => !!(S.opt && S.opt.clipClimb) && !!S.acts && !!S.acts.cl
 const inBox = (p, x, r = 0) => p.x > x.min.x - r && p.x < x.max.x + r && p.y > x.min.y - r && p.y < x.max.y + r && p.z > x.min.z - r && p.z < x.max.z + r;
 // 돌린 홀드의 min/max는 후보 범위다. 손이 지나는 공간은 홀드의 방향에 맞춰 잰다.
 const inSolid = (p, x, r = 0) => x.arenaRotation && !globalThis.OLDCCROTCONTACT ? arenaInside(x, p, -r) : inBox(p, x, r);
-// p3d-0.22.5 (끊김 — 부두 사무동 상자 264개): 상자를 1m 정육면체 칸에 미리 나눠 두고 그 점의 칸 안 상자만 본다. 칸 목록은 원래 순서를 지켜 찾는 상자가 전과 같다.
-//   GRID_PAD보다 큰 r는 전처럼 모두 본다. 상자 목록이 바뀌면(배열·길이) 다시 나눈다.
-const GRID = 1, GRID_PAD = 0.3, gKey = (i, h, j) => (i * 4099 + h) * 4099 + j;
-function boxGrid(W) { const bs = W.boxes; let G = W._ccGrid; if (G && G.src === bs && G.n === bs.length) return G;
-  G = { src: bs, n: bs.length, m: new Map() }; const c = v => Math.floor(v / GRID);
-  for (const x of bs) { if (x.kind === 'floor') continue; for (let i = c(x.min.x - GRID_PAD); i <= c(x.max.x + GRID_PAD); i++) for (let h = c(x.min.y - GRID_PAD); h <= c(x.max.y + GRID_PAD); h++) for (let j = c(x.min.z - GRID_PAD); j <= c(x.max.z + GRID_PAD); j++) { const k = gKey(i, h, j); let L = G.m.get(k); if (!L) G.m.set(k, (L = [])); L.push(x); } }
-  W._ccGrid = G; return G; }
-const solid = (W, p, r = 0) => { if (r > GRID_PAD || !W.boxes) return W.boxes.find(x => x.kind !== 'floor' && inSolid(p, x, r)); const L = boxGrid(W).m.get(gKey(Math.floor(p.x / GRID), Math.floor(p.y / GRID), Math.floor(p.z / GRID))); return L ? L.find(x => inSolid(p, x, r)) : undefined; };
+// 점이 든 바닥 아닌 상자(r만큼 키워) — 칸 나누기(boxgrid.js)로 그 점의 칸만 본다(r > GRID_PAD면 모두)
+const solid = (W, p, r = 0) => r > GRID_PAD ? W.boxes.find(x => x.kind !== 'floor' && inSolid(p, x, r)) : cellBoxes(W, p).find(x => inSolid(p, x, r));
+// 몸통 공(r ≤ GRID_PAD)이 걸칠 수 있는 상자만(원래 순서)
+const nearBoxes = (W, p, r) => r > GRID_PAD ? W.boxes.filter(x => x.kind !== 'floor') : cellBoxes(W, p);
 // p3d-0.18.0(OLDCCCLEAR = 전처럼): 옮기는 손발의 목표가 지형(바닥 밖)에 들면 벽 바깥쪽(n)으로 뺀다 — 동작이 그리는 손의 길은 평평한 벽을 전제해서, 튀어나온 판(테라스 갓) 아래를 옆으로 옮길 때 손목이 판 속을 58걸음 · 7cm까지 지나갔다. 한 번에 CLEAR_MAX까지
 //   빼는 양은 걸음마다 CLEAR_V(m/s)까지만 바뀐다(상자 모서리를 넘는 걸음에 한 번에 17cm 바뀌어 발이 튀었다) — 그동안은 조금 든다. A.clr[k] = 그 손발이 지금 빼고 있는 양
 const clearNeed = (W, p0, n, r) => { const p = p0.clone(); for (let it = 0; it < 3; it++) { const x = solid(W, p, r); if (!x) break; const fr = Math.max(x.min.x * n.x, x.max.x * n.x) + Math.max(x.min.z * n.z, x.max.z * n.z), s = fr + r - p.dot(n); if (s <= 0 || s > CC.CLEAR_MAX) break; p.addScaledVector(n, s + 1e-3); } return p.sub(p0).dot(n); };
@@ -108,7 +105,7 @@ function planMove(S, api, name, st, yaw, n, opt = {}) { const G = S.acts, P = ac
   // 지나갈 몸통: 지형에 든 만큼 벽에서 뺀다
   const nF = P.c.n, out = new Array(nF).fill(0); for (let f = 0; f < nF; f++) { const w = sm(f / (nF - 1)), Oc = O0.clone().addScaledVector(D, w).addScaledVector(n, depth0 + (depth1 - depth0) * w), Fr = P.F[f];
     for (const [p0, r, nm] of [[Fr.hips, CC.R_HIP, '골반'], [Fr.chest, CC.R_CHEST, '가슴'], [Fr.head, CC.R_HEAD, '머리']]) { const p = rotY(p0, yaw).add(Oc);
-      for (const x of W.boxes) { if (x.kind === 'floor' || !inBox(p, x, r)) continue; const fr = Math.max(x.min.x * n.x, x.max.x * n.x) + Math.max(x.min.z * n.z, x.max.z * n.z), s = fr + r - p.dot(n);
+      for (const x of nearBoxes(W, p, r)) { if (!inBox(p, x, r)) continue; const fr = Math.max(x.min.x * n.x, x.max.x * n.x) + Math.max(x.min.z * n.z, x.max.z * n.z), s = fr + r - p.dot(n);
         if (s <= CC.OUT_MAX) out[f] = Math.max(out[f], s); else return { why: `${nm}이 지나갈 자리가 없음(${x.name || '지형'})` }; } } }
   const wide = out.map((_, f) => Math.max(...out.slice(Math.max(0, f - 3), f + 4))), outS = wide.map((_, f) => { const a = wide.slice(Math.max(0, f - 2), f + 3); return a.reduce((s, v) => s + v, 0) / a.length; });
   return { P, name, O0, D, depth0, depth1, out: outS, hw1, g1, fb1, floorY, cost: g1.reduce((s, g) => s + g.d, 0) }; }
@@ -450,7 +447,7 @@ function bodyFit(S, A, Op, hw, fb, railRise = false) { const { F, hj } = idleRef
   const depth = ff.length ? (1 - CC.HAND_W) * (ff.reduce((s, p) => s + p.dot(n), 0) / ff.length - cb - hD + cw) : 0;
   const lean = clamp(Op.dot(n), -PK.LEAN_IN, 0), O = planeOf(Op, n).addScaledVector(n, hD - cw + depth + lean); let out = 0, why = '';
   for (const [p0, r, nm] of [[F.hips, CC.R_HIP, '골반'], [F.chest, CC.R_CHEST, '가슴'], [F.head, CC.R_HEAD, '머리']]) { const p = rotY(p0, y).add(O);
-    for (const x of W.boxes) { if (x.kind === 'floor') continue; const s2 = sphOut(p, x, r, n); if (s2 <= 0) continue; if (s2 <= CC.OUT_MAX) out = Math.max(out, s2); else why = `${nm}이 들어갈 자리가 없음(${x.name || '지형'})`; } }
+    for (const x of nearBoxes(W, p, r)) { const s2 = sphOut(p, x, r, n); if (s2 <= 0) continue; if (s2 <= CC.OUT_MAX) out = Math.max(out, s2); else why = `${nm}이 들어갈 자리가 없음(${x.name || '지형'})`; } }
   if (!globalThis.OLDCCBRACEAPPROACH && A.groundChest !== undefined && A.groundFeet?.some(Boolean) && hk.length) {
     // 아래에서 밀어 올린 발이 가슴을 홀드 가까이 밀면 손목을 지날 공간을 남긴다.
     const chestDepth = rotY(F.chest, y).add(O).dot(n);
@@ -583,7 +580,7 @@ function pickPlan(S, api, A, k, T) { const n = A.n, hw1 = A.hw.map(p => p && p.c
   }
   for (let f = best.fa; f <= best.fb; f++) { const O = segO(A, P, best.fa, best.fb, f, Hs, He), Fr = P.F[f]; let o = 0;
     for (const [p0, r, nm] of [[Fr.hips, CC.R_HIP, '골반'], [Fr.chest, CC.R_CHEST, '가슴'], [Fr.head, CC.R_HEAD, '머리']]) { const p = rotY(p0, A.yaw).add(O);
-      for (const x of W.boxes) { if (x.kind === 'floor') continue; const s2 = sphOut(p, x, r, n); if (s2 <= 0) continue; if (s2 <= CC.OUT_MAX) o = Math.max(o, s2); else return { why: `${nm}이 지나갈 자리가 없음(${x.name || '지형'})` }; } }
+      for (const x of nearBoxes(W, p, r)) { const s2 = sphOut(p, x, r, n); if (s2 <= 0) continue; if (s2 <= CC.OUT_MAX) o = Math.max(o, s2); else return { why: `${nm}이 지나갈 자리가 없음(${x.name || '지형'})` }; } }
     out.push(o); }
   // 틀 빠르기: 동작 구간이 짧고 옮김이 크면(0.2초에 37cm — 발 4.8m/s) 늦춘다. 구간 ≥ SEG_T · 손발 평균 ≤ SEG_V(실험값). OLDCCRATE = 동작 빠르기 그대로
   const segT = (best.fb - best.fa) / P.c.fps, needT = Math.max(stepQ ? FIRST_STEP.time : PK.SEG_T, d.length() / PK.SEG_V), rate0 = Math.min(1, segT / needT);

@@ -12,6 +12,7 @@ import { fk as fbFK, makeFB, stepFB, solveStep as fbSolve, FBI, FBW, fbHeldPen, 
 import { actStart, stepAct, poseAct, downStart, DOWNA } from './clipact.js';
 import { ccOn, ccStep, ccPose, ccEnterTick, ccCommand, ccImpactPlans, ccResumeImpact } from './clipclimb.js';
 import { arenaHandEdges, arenaInside, arenaLocal, arenaVector, arenaSupport } from './arena.js';
+import { boxGrid, cellBoxes } from './boxgrid.js';
 import { legExcess, legParts, kneeExcess, clampKnee, legMin, armExcess, clampElbow, fitPole, fitPoleLow, HS } from './anat.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp, UP = V(0, 1, 0), X = V(1, 0, 0), deg = Math.PI / 180;
@@ -99,16 +100,21 @@ export function gripEdges(world) {
   return E;
 }
 // p3d-0.17.26: 돌린 홀드(arena.js)는 감싸는 상자 안이면 돌린 틀 안에서 다시 본다
-const insideAny = (world, p, skip) => world.boxes.some(b => b !== skip && p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z && (!b.arenaRotation || arenaInside(b, p)));
+//   p3d-0.22.6 (끊김): 칸 나누기(boxgrid.js) — 그 점의 칸 상자 + 바닥 상자만 본다(결과는 같음)
+const inAABB = (b, p) => p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z && (!b.arenaRotation || arenaInside(b, p));
+const insideAny = (world, p, skip) => cellBoxes(world, p).some(b => b !== skip && inAABB(b, p)) || boxGrid(world).floors.some(b => b !== skip && inAABB(b, p));
 // 손이 들어갈 틈: 모서리 바로 앞(아래·위)과 윗면 위가 다른 상자로 막혀 있지 않아야 한다
 //   p3d-0.17.8: 윗면 위 점(모서리 뒤 3cm)은 그 턱 윗면의 깊이까지만 본다(얕은 턱은 3cm 뒤가 벽 속이라 늘 막혔다 — gripDepth). OLDSHALLOW = 늘 3cm
 const openAt = (world, e, p) => { const back = globalThis.OLDSHALLOW ? 0.03 : Math.min(0.03, Math.max(0.002, gripDepth({ edge: e, n: e.n }) - 0.003)); return !insideAny(world, p.clone().addScaledVector(e.n, 0.05).add(V(0, -0.04, 0)), e.box) && !insideAny(world, p.clone().addScaledVector(e.n, 0.05).add(V(0, 0.04, 0)), null) && !insideAny(world, p.clone().addScaledVector(e.n, -back).add(V(0, 0.04, 0)), e.box); };
 // p3d-0.17.8(GPT P3 "고정 12cm 폭 제한을 유효 폭·방향 검사로"): 12cm보다 짧은 모서리는 홀드가 보는 쪽(앞 모서리)이고 NARROW_MIN 넘을 때만 잡는다 — 손은 가운데로(끝 5cm 여유 대신 4mm). 옆 모서리는 그대로 12cm(옆 끝을 새 잡을 곳으로 만들지 않게). OLDNARROW = 늘 12cm
 const edgeOk = (world, e, len) => len >= 0.12 || (!globalThis.OLDNARROW && DIM.boxCollide && len >= CL.NARROW_MIN - 1e-6 && e.box.kind !== 'wall' && e.box.kind !== 'floor' && boxFacing(world, e.box, e.n).dot(e.n) > 0.9);
 const edgeT = (len, raw) => { const m = Math.min(0.05, len / 2 - 0.004); return clamp(raw, m / len, 1 - m / len); };
+const RG_FAR = Math.max(CL.SNAP, 0.30) + 1e-6;
 export function resolveGrip(world, pt) {
   let best = null;
   for (const e of gripEdges(world)) {
+    // p3d-0.22.6 (끊김): 겨눈 점에서 RG_FAR(잡는 가장 먼 거리 — SNAP · 턱 겉 0.30) 넘게 떨어진 모서리는 먼저 뺀다(모서리 위 어느 점도 그보다 가깝지 않다)
+    if (pt.x < Math.min(e.a.x, e.b.x) - RG_FAR || pt.x > Math.max(e.a.x, e.b.x) + RG_FAR || pt.y < Math.min(e.a.y, e.b.y) - RG_FAR || pt.y > Math.max(e.a.y, e.b.y) + RG_FAR || pt.z < Math.min(e.a.z, e.b.z) - RG_FAR || pt.z > Math.max(e.a.z, e.b.z) + RG_FAR) continue;
     const ab = e.b.clone().sub(e.a), len = ab.length();
     if (!edgeOk(world, e, len)) continue;
     const t = edgeT(len, pt.clone().sub(e.a).dot(ab) / (len * len)), p = e.a.clone().addScaledVector(ab, t), d = p.distanceTo(pt);
@@ -131,11 +137,11 @@ export function aimGrip(world, o, d, hit, avoid = null) {
   const onBox = (x, q) => q.x > x.min.x - 0.002 && q.x < x.max.x + 0.002 && q.y > x.min.y - 0.002 && q.y < x.max.y + 0.002 && q.z > x.min.z - 0.002 && q.z < x.max.z + 0.002 && (!x.arenaRotation || arenaInside(x, q, -0.002));
   if (g0 && ((facing(g0.edge) && (globalThis.OLDAIMON || onBox(g0.edge.box, hit))) || globalThis.OLDAIMSIDE)) return { p: g0.p, edge: g0.edge, d: 0, exact: true };
   const sHit = hit ? hit.clone().sub(o).dot(d) : Infinity; let best = g0 && !facing(g0.edge) ? { p: g0.p, edge: g0.edge, d: 0, cost: CL.AIM_SIDE, exact: true } : null, fall = g0;
-  for (const e of gripEdges(world)) { const ab = e.b.clone().sub(e.a), len = ab.length(); if (!edgeOk(world, e, len)) continue;
+  for (const e of gripEdges(world)) { const ab = e.b.clone().sub(e.a), len = ab.length();
     // 시선(반직선)과 모서리(선분, 끝 5cm는 뺀다 — 짧은 앞 모서리는 가운데)의 가장 가까운 두 점
     const u = ab.clone().multiplyScalar(1 / len), w0 = o.clone().sub(e.a), b = d.dot(u), dd = d.dot(w0), e2 = u.dot(w0), den = 1 - b * b; let t = den < 1e-6 ? e2 : (e2 - b * dd) / den; t = edgeT(len, t / len) * len;
     const p = e.a.clone().addScaledVector(u, t), s = Math.max(0, p.clone().sub(o).dot(d)), dist = p.distanceTo(o.clone().addScaledVector(d, s));
-    if (dist > CL.AIM_SNAP || s > sHit + 0.40) continue; // avoid = 지금 손이 잡고 있는 자리들: 그 6cm 안의 후보는 벌점(어느 손을 보내도 "이미 잡고 있는 자리"거나 다른 손과 겹친다 — 12단계: 턱 D의 10cm 아래를 눌렀는데 오른손이 잡고 있는 턱 B의 그 자리로 맞췄다)
+    if (dist > CL.AIM_SNAP || s > sHit + 0.40 || !edgeOk(world, e, len)) continue; // avoid = 지금 손이 잡고 있는 자리들: 그 6cm 안의 후보는 벌점(어느 손을 보내도 "이미 잡고 있는 자리"거나 다른 손과 겹친다 — 12단계: 턱 D의 10cm 아래를 눌렀는데 오른손이 잡고 있는 턱 B의 그 자리로 맞췄다)
     const cost = dist + (globalThis.OLDAIMSIDE ? (e.n.dot(d) < -0.5 ? 0 : 0.06) : facing(e) ? 0 : CL.AIM_SIDE) + (avoid && avoid.some(a => a.distanceTo(p) < 0.06) ? 0.10 : 0);
     if ((!best || cost < best.cost) && openAt(world, e, p) && handFits(world, { p, n: e.n, edge: e })) best = { p, edge: e, d: dist, cost }; }
   return best || (fall ? { p: fall.p, edge: fall.edge, d: 0, exact: true } : null);
@@ -867,7 +873,7 @@ const FACING = new WeakMap();
 //   윗모서리를 잡는 순간 몸이 벽을 등지는 쪽으로 돌았다(시험: 73~83° 돈 채 매달림 → W를 누르면 한 손이 "당기는 방향이 턱에서 벗어남", 남은 손이 "팔이 벽·턱을 지나감"). OLDWALLFACE = 전처럼
 function boxFacing(world, box, fallback, from = null) { if (box.face && !globalThis.NOBOXFACE) return box.face.clone(); if (box.kind === 'wall' && !box.stair && !globalThis.OLDWALLFACE && fallback && Math.abs(fallback.y) < 0.5 && fallback.lengthSq() > 0.25) return fallback.clone().setY(0).normalize(); if (FACING.has(box)) return FACING.get(box).clone(); // box.face = 지형 자료에 적은 벽의 방향(p3d-0.10.4)
   const c = box.min.clone().add(box.max).multiplyScalar(0.5), sz = box.max.clone().sub(box.min), cand = [];
-  for (const [n, a] of [[V(1, 0, 0), sz.z * sz.y], [V(-1, 0, 0), sz.z * sz.y], [V(0, 0, 1), sz.x * sz.y], [V(0, 0, -1), sz.x * sz.y]]) { const p = c.clone().add(V(n.x * (sz.x / 2 + 0.02), 0, n.z * (sz.z / 2 + 0.02))); if (!world.boxes.some(b => b !== box && b.kind !== 'floor' && p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z)) cand.push([n, a]); }
+  for (const [n, a] of [[V(1, 0, 0), sz.z * sz.y], [V(-1, 0, 0), sz.z * sz.y], [V(0, 0, 1), sz.x * sz.y], [V(0, 0, -1), sz.x * sz.y]]) { const p = c.clone().add(V(n.x * (sz.x / 2 + 0.02), 0, n.z * (sz.z / 2 + 0.02))); if (!cellBoxes(world, p).some(b => b !== box && p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z)) cand.push([n, a]); }
   // p3d-0.10.4: 넓이가 같으면 몸이 있는 쪽 면(from = 몸 자리) → 잡은 면 쪽 순서
   //   네 옆면이 모두 열린 상자(붙은 벽이 없는 혼자 선 턱·기둥)는 넓이로 정하지 않고 몸이 있는 쪽 면을 본다(p3d-0.10.4 — 붙은 벽이 없으니 "벽이 보는 쪽"이 없다. 끝에 서서 끝을 잡으면 끝 쪽을 본다)
   const fb = fallback.clone().setY(0), fr = from ? from.clone().sub(c).setY(0) : null;

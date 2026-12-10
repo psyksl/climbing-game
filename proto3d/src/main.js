@@ -13,7 +13,7 @@ import { ccInfo } from './clipclimb.js';
 import { makeCourseState, courseSelect, courseReset, courseStep, courseView } from './course.js';
 import CLIPS from 'clip-data';
 import REFIDX from 'ref-data'; // 참고 자세 색인(캡처 빌드에만. 자작 빌드는 null)
-import { actInfo } from './clipact.js';
+import { actInfo, actPrep } from './clipact.js';
 import { makeDrillScene } from './drillscene.js';
 import GALLERY from 'gallery-data'; // 동작 보기용 자료(받은 동작 전부를 이 뼈대로 옮긴 값. 있을 때만)
 import { poseRaw } from './clipmotion.js';
@@ -25,7 +25,7 @@ import { makeRun, runStep, runReset, fmtTime } from './run.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.22.5';
+export const VERSION = 'p3d-0.22.6';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -72,8 +72,21 @@ const hDiag = [0, 1].map(() => { const g = new THREE.Group(), dot = new THREE.Me
 const hDiagDraw = () => { const on = (OPT.dev && OPT.diag) || globalThis.HANDDIAG, K = sim.climb, BW = 70 * 9.81; for (const i of [0, 1]) { const D = hDiag[i], h = K && K.hands ? K.hands[i] : null; D.g.visible = !!(on && K.on && h && h.st === 'hold'); if (!D.g.visible) continue;
     const hp = retarget && retarget.info && retarget.info.hp ? retarget.info.hp[i ? 'r' : 'l'] : null, pads = hp && hp.halfPads, p = pads && pads.length ? pads.reduce((a, v) => a.add(new THREE.Vector3(...v)), new THREE.Vector3()).multiplyScalar(1 / pads.length) : h.grip.clone();
     D.dot.position.copy(p); const F = h.F ? h.F.clone().negate() : new THREE.Vector3(), L = F.length(); D.arr.visible = L > 1; if (L > 1) { D.arr.position.copy(p); D.arr.setDirection(F.clone().multiplyScalar(1 / L)); D.arr.setLength(Math.max(0.06, Math.min(1, L / BW) * 0.3), 0.045, 0.028); } } };
-const draw = () => { if (retarget) retarget.flush(); hDiagDraw(); renderer.render(scene, camera); };
+// p3d-0.22.6 (끊김 2): 그리는 시각 = 마지막 걸음 − 1 + 남은 시간(acc) — 프레임마다 실제 흐른 시간만큼 고르게 나아간다. 마네킹·카메라는 두 걸음 사이를 이어 그린다(계산은 그대로)
+const renderTick = () => sim.tick - 1 + acc / PHY.DT;
+// 카메라가 따라가는 몸 자리(x·골반 높이·z)도 두 걸음 사이를 잇는다 — 마네킹 잇기와 같은 규칙(순간이동 1m · 12걸음 넘는 틈은 잇지 않음)
+let camA = null, camB = null;
+const viewBody = () => { const now = new THREE.Vector3(body.pos.x, rig.bones.hips.position.y, body.pos.z); if (!camA || !camB || camB.tick !== sim.tick || gal.on) return now;
+  const span = camB.tick - camA.tick, a = (renderTick() - camA.tick) / Math.max(1e-9, span); if (span <= 0 || span > 12 || !(a < 1) || camA.distanceToSquared(camB) > 1) return now;
+  return camA.clone().lerp(camB, Math.max(0, a)); };
+const draw = () => { if (retarget) { if (gal.on) retarget.flush(); else retarget.blend(renderTick()); } hDiagDraw(); renderer.render(scene, camera); };
 const sim = makeSim(rig, world, CLIPS, GALLERY);
+// p3d-0.22.6 (끊김): 받은 동작의 준비(actPrep — 동작마다 장면 전부를 한 번 잰다)를 처음 쓰는 걸음에 하면 그 걸음이 20~50ms 걸려 화면이 멈칫했다.
+//   시작 뒤 쉬는 틈에 조금씩(한 번에 3ms까지) 미리 해 둔다. 준비는 캐시일 뿐이라 계산 결과는 같다. 다 한 시간은 진단(warm)
+const WARM = { n: 0, ms: 0, done: false };
+if (sim.acts) { const names = Object.keys(sim.acts.clips).sort((a, b) => (b.startsWith('UTA ') - a.startsWith('UTA '))); let i = 0;
+  const warm = () => { const t0 = performance.now(); while (i < names.length && performance.now() - t0 < 3) actPrep(sim.acts, names[i++]); WARM.n = i; WARM.ms += performance.now() - t0; if (i < names.length) setTimeout(warm, 4); else WARM.done = true; };
+  setTimeout(warm, 300); }
 if (retarget) retarget.bind(sim, { lazy: true });
 // 벽 자료로 연 벽은 자료의 시작 자리에서 시작한다(클라이밍장은 전처럼 방 가운데 — 벽을 등지고)
 if (world.custom && world.spawn) sim.reset(world.spawn);
@@ -294,7 +307,7 @@ function updateCamera(dt) {
   if (input.dragging('camDrag') && (viewMode || body.onGround)) { cam.yaw -= input.st.mdx * 0.005; cam.pitch = THREE.MathUtils.clamp(cam.pitch + input.st.mdy * 0.004, -0.2, 1.2); cam.follow = null; aim.resync = true; }
   if (input.st.wheel) { cam.dist = THREE.MathUtils.clamp(cam.dist * (1 + input.st.wheel * 0.1), 1.2, 12); aim.resync = true; }
   if (cam.follow !== null) { let d = body.yaw + cam.followOff - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); cam.yaw += d * (1 - Math.exp(-6 * dt)); }
-  const hw = gal.on ? rig.bones.hips.getWorldPosition(new THREE.Vector3()) : null, want = gal.on ? new THREE.Vector3(hw.x, hw.y + 0.25, hw.z) : new THREE.Vector3(body.pos.x, rig.bones.hips.position.y + 0.25, body.pos.z);
+  const hw = gal.on ? rig.bones.hips.getWorldPosition(new THREE.Vector3()) : null, want = gal.on ? new THREE.Vector3(hw.x, hw.y + 0.25, hw.z) : viewBody().add(new THREE.Vector3(0, 0.25, 0));
   // 따라가기(사용자 의견 4): 뛰어오른 동안에는 화면을 멈춰 둔다(몸이 화면 밖으로 나가려 할 때만 그만큼 따라간다). 잡거나 내려선 뒤에 천천히 따라간다.
   // 벽에서는 느리게, 작은 흔들림(12cm 안)은 따라가지 않는다. 지상에서는 전처럼 바로 따라간다
   { const d = want.clone().sub(cam.target), L = d.length(), air = !gal.on && !sim.climb.on && !body.onGround, wall = !gal.on && sim.climb.on;
@@ -537,7 +550,7 @@ const handLog = e => { if (OPT.dev || e.limb !== 'hand') return ''; if (e.type =
   return `${e.name} · <span class=warn>${w[0]}</span>${w[1] ? ' ' + w[1] : ''}${n > 1 ? ` (${n}번)` : ''}`; };
 const LOG_KO = { cancel: '취소', grab: '잡음', reject: '거부', release: '놓음', slip: '놓침', step: '디딤', lift: '발이 떨어짐', enter: '벽 등반 시작', exit: '벽 등반 끝', bump: '부딪힘', push: '도약 힘주기 시작', pushEnd: '도약 힘주기 끝', sit: '점프 준비', assist: '잡기 보정', arm: '예약', auto: '자동', wstop: '몸 위로 멈춤', use: '몸 쓰기', hint: '알림', mantle: '올라서기', rjSnap: '두 손 놓음', rjump: '발로 뛰기' };
 // 임시 표시(진단 정보): 최근 300프레임의 실행 성능. 게임 시간 ÷ 실제 시간이 100%보다 낮으면 게임이 실제보다 느리게 가고 있는 것이다(느리게 ×0.25를 켜면 25%)
-function perfLine() { const w = perfWin(); return w ? `<div class=dim>실행(최근 ${w.n}프레임) ${w.fps.toFixed(0)} fps · 가장 긴 프레임 ${w.maxMs.toFixed(0)}ms · CPU 계산 시간 ${w.stepMs.toFixed(1)}ms/프레임 · 화면 갱신 처리 시간 ${w.drawMs.toFixed(1)}ms/프레임(그리기 호출까지. 그래픽 카드의 전체 비용이 아니다) · 게임 시간 ÷ 실제 시간 ${(w.simRatio * 100).toFixed(0)}% · 버린 시간 ${w.drop.toFixed(2)}초(전체 ${PERF.drop.toFixed(2)}초)</div>` : ''; }
+function perfLine() { const w = perfWin(); return w ? `<div class=dim>실행(최근 ${w.n}프레임) ${w.fps.toFixed(0)} fps · 화질 단계 ${QUAL.lv}(${QUAL.why || '기본'}) · 가장 긴 프레임 ${w.maxMs.toFixed(0)}ms · CPU 계산 시간 ${w.stepMs.toFixed(1)}ms/프레임 · 화면 갱신 처리 시간 ${w.drawMs.toFixed(1)}ms/프레임(그리기 호출까지. 그래픽 카드의 전체 비용이 아니다) · 게임 시간 ÷ 실제 시간 ${(w.simRatio * 100).toFixed(0)}% · 버린 시간 ${w.drop.toFixed(2)}초(전체 ${PERF.drop.toFixed(2)}초)</div>` : ''; }
 function drawHud(fps) {
   drawPj();
   if(sim.impact){ const d=impactInfo(sim); hud.innerHTML=`<div class=ver>${VERSION} · 추락 충돌 시험</div><div>${d.reason==='wall'?'벽 충돌':d.reason==='obstacle'?'돌출부 충돌':'강한 착지'} · ${d.settled?'멈춤':'충돌 계산 중'}</div><div>${d.grab?.why||'좌/우 클릭 = 재잡기 시도'}<br>R = 처음 자리로 · 자동 일어나기는 아직 없음</div>`; return; }
@@ -578,11 +591,25 @@ function frameCore(dtR, inp, onTick) {
   if (gal.on) { gal.t += dtR * (slow ? 0.25 : 1); if (gal.t > galClip().dur + 0.5) gal.t = 0; galPose(); updateCamera(dtR); draw(); drawHud(fpsS); return; } // 동작 보기: 게임 계산을 하지 않는다
   acc += dtR * (slow ? 0.25 : 1); const p0 = performance.now(); let nStep = 0;
   while (acc >= PHY.DT) { physStep(tickInput ? tickInput(sim.tick) : inp); acc -= PHY.DT; nStep++; gymStep(PHY.DT); if (onTick) onTick(); }
+  if (nStep) { const t = camA; camA = camB; camB = (t || new THREE.Vector3()).set(body.pos.x, rig.bones.hips.position.y, body.pos.z); camB.tick = sim.tick; }
   if (body.pos.y < -8) reset(); // 바닥 밖으로 떨어지면 처음 자리로
   const p1 = performance.now();
   updateCamera(dtR); draw(); drawHud(fpsS); // 그리기는 계산 상태를 바꾸지 않는다
   PERF.cur = [nStep * PHY.DT, p1 - p0, performance.now() - p1, nStep];
 }
+// p3d-0.22.6 (끊김 — 그리기가 느린 컴퓨터): 게임이 도는 동안 2초마다 프레임 간격의 가운데 값을 보고 40fps(25ms)보다 느리면 화질을 한 단계 낮춘다.
+//   올리지는 않는다(오르내림을 되풀이하지 않게). 단계: 1 화면 배율 1.5 → 2 배율 1 → 3 그림자 맵 1024 → 4 그림자 끔(바뀌는 것이 없는 단계는 건너뜀).
+//   ?quality=high = 낮추지 않음 · ?quality=1~4 = 그 단계로 시작. 시험 화면(?test)은 낮추지 않는다. 계산(게임 결과)은 바뀌지 않는다 — 그림만
+const QUAL = { lv: 0, win: [], t: -3, why: '', auto: !params.has('test') && params.get('quality') !== 'high' }, PR0 = Math.min(2, devicePixelRatio);
+function qualStep() { for (;;) { if (QUAL.lv >= 4) return false; QUAL.lv++; const lv = QUAL.lv, pr = Math.min(PR0, lv >= 2 ? 1 : lv >= 1 ? 1.5 : 2);
+    let did = false; if (renderer.getPixelRatio() !== pr) { renderer.setPixelRatio(pr); renderer.setSize(innerWidth, innerHeight); did = true; }
+    if (lv === 3 && sun.castShadow && sun.shadow.mapSize.x > 1024) { sun.shadow.mapSize.set(1024, 1024); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } did = true; }
+    if (lv === 4 && sun.castShadow) { sun.castShadow = false; did = true; }
+    if (did) { QUAL.why = ['', '배율 1.5', '배율 1', '그림자 맵 1024', '그림자 끔'][lv]; return true; } } }
+{ const q = +params.get('quality'); if (q >= 1 && q <= 4) { while (QUAL.lv < q && qualStep()); QUAL.auto = false; } }
+const qualWatch = raw => { if (!QUAL.auto || raw > 1) return; // 1초 넘는 틈 = 창을 떠났다 돌아옴(세지 않음)
+  QUAL.t += raw; if (QUAL.t < 0) return; QUAL.win.push(raw); if (QUAL.t < 2) return;
+  const w = QUAL.win.slice().sort((a, b) => a - b), med = w[w.length >> 1]; QUAL.win = []; QUAL.t = 0; if (w.length >= 4 && med > 0.025) qualStep(); };
 function frame(now) {
   const raw = (now - last) / 1000, dtR = Math.min(0.1, raw); last = now; fpsS += (1 / Math.max(dtR, 1e-3) - fpsS) * 0.05; PERF.cur = null;
   if (lostFocus) { cancelHolds(lostFocus); lostFocus = false; }
@@ -624,6 +651,7 @@ function frame(now) {
   // 복귀한 프레임 사이의 새 놓기 입력도 벽 문맥으로 받는다.
   if (!gal.on && !viewMode && sim.climb.on && sim.climb.act?.cmd?.impactCarry) input.setMode('wall');
   // 실행 성능 기록: 게임 계산을 한 프레임만 센다(멈춤·동작 보기는 빼고). 버린 시간 = 프레임 간격이 0.1초를 넘어 계산에 넣지 않은 몫
+  if (PERF.cur) qualWatch(raw);
   if (PERF.cur) { const c = PERF.cur, lost = raw - dtR; PERF.frames++; PERF.real += raw; PERF.sim += c[0]; PERF.drop += lost; PERF.maxMs = Math.max(PERF.maxMs, raw * 1000); if (raw > 0.025) PERF.long++; PERF.stepMs += c[1]; PERF.drawMs += c[2]; PERF.steps += c[3]; PERF.win.push([raw, c[0], c[1], c[2], lost]); if (PERF.win.length > 300) PERF.win.shift(); }
   drawTags(); // 시험이 걸음을 직접 진행하는 동안 화면 쪽 계산은 멈춘다
   input.endFrame(); requestAnimationFrame(frame);
@@ -634,7 +662,7 @@ addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); ca
 // 시험용 창구: 입력을 넣고 물리 걸음을 직접 진행한다(그림과 상관없이 같은 결과)
 document.title = `등반 3D 모션 시제품 ${VERSION}${CLIPS ? ' · 캡처 동작' : ''}${BODY === 'old' ? ' · 옛 몸' : ''}${POSTURE !== 'fb' ? ' · 자세 ' + POSTURE : ''}${globalThis.GRIP_FRAME ? ' · grip frame' : ''}${DRILL ? (DRILL.mode ? ` · ${DRILL.name}(${DRILL.wallLabel} · 손 옵션 ${DRILL.handsLabel})` : ' · 모드 고르기') : ''}`;
 window.__p3 = {
-  perf: reset => { const r = { 프레임: PERF.frames, 실제_초: +PERF.real.toFixed(3), 게임_초: +PERF.sim.toFixed(3), 게임_실제_비: +(PERF.sim / Math.max(1e-6, PERF.real)).toFixed(4), 버린_초: +PERF.drop.toFixed(3), 평균_fps: +(PERF.frames / Math.max(1e-6, PERF.real)).toFixed(1), 가장_긴_프레임_ms: +PERF.maxMs.toFixed(1), 프레임_25ms_넘음: PERF.long, 계산_ms_프레임당: +(PERF.stepMs / Math.max(1, PERF.frames)).toFixed(3), 계산_ms_걸음당: +(PERF.stepMs / Math.max(1, PERF.steps)).toFixed(4), 그리기_ms_프레임당: +(PERF.drawMs / Math.max(1, PERF.frames)).toFixed(3), 느리게: slow }; if (reset) Object.assign(PERF, { frames: 0, real: 0, sim: 0, drop: 0, maxMs: 0, long: 0, stepMs: 0, drawMs: 0, steps: 0, win: [] }); return r; },
+  perf: reset => { const r = { 화질_단계: QUAL.lv, 동작_준비: { ...WARM, ms: +WARM.ms.toFixed(0) }, 프레임: PERF.frames, 실제_초: +PERF.real.toFixed(3), 게임_초: +PERF.sim.toFixed(3), 게임_실제_비: +(PERF.sim / Math.max(1e-6, PERF.real)).toFixed(4), 버린_초: +PERF.drop.toFixed(3), 평균_fps: +(PERF.frames / Math.max(1e-6, PERF.real)).toFixed(1), 가장_긴_프레임_ms: +PERF.maxMs.toFixed(1), 프레임_25ms_넘음: PERF.long, 계산_ms_프레임당: +(PERF.stepMs / Math.max(1, PERF.frames)).toFixed(3), 계산_ms_걸음당: +(PERF.stepMs / Math.max(1, PERF.steps)).toFixed(4), 그리기_ms_프레임당: +(PERF.drawMs / Math.max(1, PERF.frames)).toFixed(3), 느리게: slow }; if (reset) Object.assign(PERF, { frames: 0, real: 0, sim: 0, drop: 0, maxMs: 0, long: 0, stepMs: 0, drawMs: 0, steps: 0, win: [] }); return r; },
   // posture: 시험용 자세 규칙 바꾸기(p3d-0.10.1)
   impact: () => impactInfo(sim),
   VERSION, BIND, conflicts, PHY, rig, posture(p) { sim.opt.posture = p; sim.ref = p === 'ref' ? REFIDX : null; return !!(p !== 'ref' || (REFIDX && REFIDX.frames)); },
@@ -691,6 +719,9 @@ window.__p3 = {
   simFrames(frameDts, inputs, every = 4) { const out = []; acc = 0; tickInput = k => inputs[Math.min(k, inputs.length - 1)];
     const snap = () => { if (sim.tick % every) return; out.push({ k: sim.tick, vel: body.vel.toArray(), climb: JSON.stringify(limbState(sim.climb)), pos: body.pos.toArray(), bones: rig.list.map(b => { b.updateWorldMatrix(true, false); return new THREE.Vector3().setFromMatrixPosition(b.matrixWorld).toArray(); }), modes: sim.motion.legs.map(L => L.mode), plants: sim.motion.legs.map(L => L.plant.toArray()) }); };
     try { for (const d of frameDts) { if (sim.tick >= inputs.length) break; frameCore(d, null, snap); } } finally { tickInput = null; acc = 0; } return out; },
+  // p3d-0.22.6 끊김 재기: frameDts(초)대로 실제 frameCore(계산 + 카메라 + 그리기)를 돌리고 프레임마다 그린 골반 자리(이은 것) · 마지막 걸음 골반(잇지 않은 것) · 카메라 자리를 적는다
+  frameProbe(frameDts, inputs) { const out = [], pv = human && human.bones.pelvis, wp = o => o.getWorldPosition(new THREE.Vector3()).toArray(); acc = 0; tickInput = k => inputs[Math.min(k, inputs.length - 1)];
+    try { for (const d of frameDts) { if (sim.tick >= inputs.length) break; frameCore(d, null); const drawn = pv ? wp(pv) : null; if (retarget) retarget.flush(); out.push({ dt: d, k: sim.tick, drawn, pure: pv ? wp(pv) : null, cam: camera.position.toArray(), info: { calls: renderer.info.render.calls, tri: renderer.info.render.triangles } }); } } finally { tickInput = null; acc = 0; } return out; },
   // 시험용 한 장: 시점을 몸 기준으로 바로 놓고 그린다(멈춘 채 찍을 때). off = 몸이 보는 쪽 기준 시점 각도
   // 시험·영상용(p3d-0.15.5, GPT의 0.15.4 검토 — "최종 메시 화면 범위로 검사"): 지금 그려진 몸 메시(스키닝을 적용한 꼭짓점 전부)의 화면 범위 [왼, 위, 오른, 아래](CSS 픽셀). 옛 몸은 뼈대의 상자로 잰다
   bodyRect() { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, n = 0; const v = new THREE.Vector3(), put = () => { const q = v.project(camera), x = (q.x + 1) / 2 * innerWidth, y = (1 - q.y) / 2 * innerHeight; x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); n++; };
