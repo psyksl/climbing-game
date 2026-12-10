@@ -1,0 +1,192 @@
+{
+ "map": "quay-office",
+ "unit": "meter",
+ "coordinate_system": "Blender Z-up",
+ "routes": [
+  {
+   "id": "west_spine",
+   "label": "기둥 0 연속 경로 — 게임 재생 대기",
+   "stops": [
+    "street",
+    "dock",
+    "canopy",
+    "podium_drain",
+    "podium",
+    "spine_entry",
+    "r6_pier_0_0",
+    "r7_foot_0_0",
+    "r6_pier_0_1",
+    "r7_foot_0_1",
+    "r6_pier_0_2",
+    "r7_foot_0_2",
+    "r6_pier_0_3",
+    "r7_foot_0_3",
+    "r6_pier_0_4",
+    "r7_foot_0_4",
+    "r6_pier_0_5",
+    "r7_foot_0_5",
+    "r6_pier_0_6",
+    "r7_foot_0_6",
+    "r6_pier_0_7",
+    "r7_foot_0_7",
+    "r6_pier_0_8",
+    "r7_foot_0_8",
+    "r6_pier_0_9",
+    "r7_foot_0_9",
+    "r6_pier_0_10",
+    "r7_foot_0_10",
+    "r6_pier_0_11",
+    "r7_foot_0_11",
+    "r6_pier_0_12",
+    "r7_foot_0_12",
+    "r6_pier_0_13",
+    "r7_foot_0_13",
+    "r6_pier_0_14",
+    "r7_foot_0_14",
+    "r6_pier_0_15",
+    "r7_foot_0_15",
+    "r6_pier_0_16",
+    "r7_foot_0_16",
+    "r6_pier_0_17",
+    "r7_foot_0_17",
+    "r6_pier_0_18",
+    "r7_foot_0_18",
+    "r6_pier_0_19",
+    "r7_foot_0_19",
+    "r6_pier_0_20",
+    "west_coping",
+    "west_roof_arrival",
+    "office_roof"
+   ]
+  },
+  {
+   "id": "facade",
+   "label": "창고동 외벽 검토",
+   "stops": [
+    "street",
+    "dock",
+    "canopy",
+    "podium_drain",
+    "podium",
+    "sill1",
+    "r6_pier_1_1",
+    "head1",
+    "sill2",
+    "r6_pier_1_4",
+    "head2",
+    "rest_hoist",
+    "sill3",
+    "r6_pier_2_7",
+    "head3",
+    "sill4",
+    "r6_pier_2_10",
+    "head4",
+    "staff",
+    "sill5",
+    "r6_pier_3_13",
+    "head5",
+    "sill6",
+    "r6_pier_4_16",
+    "head6",
+    "loggia",
+    "sill7",
+    "r6_pier_4_19",
+    "head7",
+    "r6_pier_4_20",
+    "coping",
+    "office_roof"
+   ]
+  },
+  {
+   "id": "return",
+   "label": "상부 측면 검토",
+   "stops": [
+    "staff",
+    "left_rail",
+    "upper_return",
+    "return_sill",
+    "return_head"
+   ]
+  },
+  {
+   "id": "gap",
+   "label": "신관 테라스 검토",
+   "stops": [
+    "launch",
+    "jump",
+    "receive"
+   ]
+  }
+ ],
+ "interactions": [
+  {
+   "id": "podium_drain",
+   "action": "pole_climb",
+   "label": "빗물 배수관 접촉",
+   "entry": [
+    -12.2,
+    -1.138,
+    3.3
+   ],
+   "target": [
+    -12.2,
+    -0.238,
+    6.41
+   ],
+   "geometry": {
+    "a": [
+     -12.2,
+     -0.238,
+     3.3
+    ],
+    "b": [
+     -12.2,
+     -0.238,
+     6.41
+    ],
+    "radius": 0.081,
+    "approach_normal": [
+     0,
+     -1,
+     0
+    ],
+    "exit_requires_mantle": true,
+    "upper_platform": "Quay plinth band"
+   }
+  },
+  {
+   "id": "upper_return",
+   "action": "pole_climb",
+   "label": "빗물 배수관 접촉",
+   "entry": [
+    -7.52,
+    1.69,
+    17.31
+   ],
+   "target": [
+    -7.52,
+    2.59,
+    22.01
+   ],
+   "geometry": {
+    "a": [
+     -7.52,
+     2.59,
+     17.31
+    ],
+    "b": [
+     -7.52,
+     2.59,
+     22.01
+    ],
+    "radius": 0.081,
+    "approach_normal": [
+     0,
+     -1,
+     0
+    ],
+    "exit_requires_mantle": true
+   }
+  }
+ ]
+}

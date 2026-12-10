@@ -287,6 +287,42 @@
           ]
         },
         {
+          "id": "r6_west_bridge_entry",
+          "label": "연결 턱 첫 손 자리",
+          "p": [
+            1.76439,
+            5.80176,
+            14.1789
+          ],
+          "action": "crimp",
+          "contact_kind": "hand",
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending",
+          "normal": [
+            0.62921,
+            -0.77723,
+            0.0
+          ]
+        },
+        {
+          "id": "r6_west_bridge_exit",
+          "label": "같은 턱에서 옆으로 옮긴 손 자리",
+          "p": [
+            1.29037,
+            5.41801,
+            14.1789
+          ],
+          "action": "crimp",
+          "contact_kind": "hand",
+          "surface_reference": "sculpted_convex_lip",
+          "validation_status": "geometry_target_only; game replay pending",
+          "normal": [
+            0.62921,
+            -0.77723,
+            0.0
+          ]
+        },
+        {
           "id": "merge",
           "label": "중간 합류 선반",
           "p": [
@@ -315,6 +351,16 @@
         },
         {
           "start": "west_anchor",
+          "end": "r6_west_bridge_entry",
+          "mode": "crimp"
+        },
+        {
+          "start": "r6_west_bridge_entry",
+          "end": "r6_west_bridge_exit",
+          "mode": "crimp"
+        },
+        {
+          "start": "r6_west_bridge_exit",
           "end": "merge",
           "mode": "rest"
         }
@@ -360,16 +406,16 @@
   ],
   "surface_revision": {
     "base_revision": 4,
-    "revision": 5,
-    "sculpted_lips": 1167,
+    "revision": 6,
+    "sculpted_lips": 1168,
     "integrated_in_existing_shell": true,
     "depth_range_m": [
       0.038,
       0.079
     ],
     "matches": {
-      "collision": 1167,
-      "visible": 1167
+      "collision": 1168,
+      "visible": 1168
     },
     "protected_below_height": null,
     "hand_target_changes": [
@@ -420,11 +466,31 @@
         ],
         "distance": 0.49652,
         "status": "new lip edge"
+      },
+      {
+        "route": "west",
+        "id": "r6_west_bridge_entry",
+        "to_p": [
+          1.7643943688131731,
+          5.801757839669721,
+          14.178896262350577
+        ],
+        "status": "bridge grip on single continuous lip"
+      },
+      {
+        "route": "west",
+        "id": "r6_west_bridge_exit",
+        "to_p": [
+          1.2903669039378343,
+          5.418008477927585,
+          14.178896262350577
+        ],
+        "status": "bridge grip on single continuous lip"
       }
     ]
   },
   "id": "cliff",
-  "revision": 5,
+  "revision": 6,
   "unit": "m",
   "coordinate_system": "Blender Z-up. Three.js and exported GLB use (x,z,-y).",
   "asset": "cliff.glb",

@@ -3,9 +3,9 @@
 //   설정 = 능선 컵 실행용과 같음(play_build.mjs의 PROFILE · 조용한 화면). 캡처·UTA 빌드로 만든 파일은 저장소·GPT 묶음에 넣지 않는다.
 // 사용: [CC=1] node tools/alley_build.mjs <빌드.html> <출력.html>   (먼저 node tools/alley_collision.mjs)
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
-// p3d-0.20.0 MAP=pump = 제4양수장(docs/양수장_p3d-0.20.0 — 같은 자료 형식 + traversal.json) · p3d-0.22.0 MAP=quay = 부두 사무동(tools/r5_map.mjs로 옮긴 것 — p3d-0.22.3부터 R6)
+// p3d-0.20.0 MAP=pump = 제4양수장(docs/양수장_p3d-0.20.0 — 같은 자료 형식 + traversal.json) · p3d-0.22.0 MAP=quay = 부두 사무동(tools/r5_map.mjs로 옮긴 것 — p3d-0.22.4부터 R7)
 const MAPS = { alley: { dir: '골목_p3d-0.17.38', glb: 'Alley_Terrace.glb', title: '골목 시험 — 서원 수리점' }, pump: { dir: '양수장_p3d-0.20.0', glb: 'Pump_Station_04.glb', title: '제4양수장', trav: 'traversal.json' },
-  quay: { dir: '부두사무동_R6', glb: 'Quay_Office_R6.glb', title: '부두 사무동', trav: 'traversal.json' } };
+  quay: { dir: '부두사무동_R7', glb: 'Quay_Office_R7.glb', title: '부두 사무동', trav: 'traversal.json' } };
 const M = MAPS[process.env.MAP || 'alley']; if (!M) throw new Error('MAP = ' + Object.keys(MAPS).join(' | '));
 const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = path.join(HERE, '../docs', M.dir), [src, out] = process.argv.slice(2);
 if (!src || !out) { console.error('사용: node tools/alley_build.mjs 빌드.html 출력.html'); process.exit(1); }

@@ -1,8 +1,15 @@
-# 자연 지형 R5 (GPT 2026-12-10 반송 · 사용자 소유 맵)
+# 자연 지형 (GPT 2026-12-10 반송 · 사용자 소유 맵)
 
-GPT 반송 묶음 `Climbing_Maps_Claude_R6`의 `rock`·`cliff`·`snow`. 맵마다 보이는 GLB · 충돌 GLB(`*_Collision.glb` — 게임이 읽는 면) · 경로 JSON(Blender Z-up 좌표). `validation.json` = GPT 자체 측정. 그림·조각 소스·조각한 턱 목록은 GPT 묶음에만 있다.
+지금 들어 있는 판: **rock R5 · cliff R6 · snow R5**.
+- rock·snow는 `Climbing_Maps_Claude_R6` 묶음에서 왔다.
+- cliff R6는 `Climbing_Maps_Claude_R7` 묶음(sha256 앞 16자 `150788a03fcfbef0`)에서 왔다.
+- R7 묶음의 rock·snow는 R5와 바이트까지 같다(cmp로 확인).
+- `validation.json`은 R7 묶음의 것이다.
+- p3d-0.22.4에서 폴더 이름을 `docs/자연지형_R5`에서 `docs/자연지형`으로 바꿨다.
 
-면 자료로 옮기기: `node tools/terrain_map.mjs docs/자연지형_R5/rock <출력>` → `<출력>/terrain.json`(게임 좌표).
+파일 구성: 맵마다 보이는 GLB · 충돌 GLB(`*_Collision.glb` — 게임이 읽는 면) · 경로 JSON(Blender Z-up 좌표). `validation.json` = GPT 자체 측정. 그림·조각 소스·조각한 턱 목록은 GPT 묶음에만 있다.
+
+면 자료로 옮기기: `node tools/terrain_map.mjs docs/자연지형/rock <출력>` → `<출력>/terrain.json`(게임 좌표).
 
 ## Claude가 다시 잰 것 (p3d-0.22.3 · 기술 검사 — 게임 재생 아님)
 
@@ -21,7 +28,23 @@ GPT 반송 묶음 `Climbing_Maps_Claude_R6`의 `rock`·`cliff`·`snow`. 맵마�
 - **cliff west 1.19m의 옆 거리**: 높이로 이웃한 두 턱(13.69 · 14.88)은 옆으로 2.76m 떨어져 있다. 13~13.7m 턱 7개와 14.88m 턱 1개 사이 가장 가까운 짝도 2.05m(위 1.37 · 옆 1.53, 13.51 → 14.88)다. 손을 한 번에 옮길 거리가 아니다. 아래 턱(13.51) 둘레가 걷는 기울기(40° 이하)라 서서 옆으로 옮겨 가 잡을 수 있는지는 게임에서 봐야 한다.
 - 손 턱만으로 경로를 잇는 그래프도 짜 봤으나, 경로 점이 손 자리를 곧은 선으로 이은 것이라(공터 → 첫 턱 구간이 공중을 지남) 몸이 지나는 길로 쓸 수 없어 결과로 남기지 않았다.
 
+## cliff R6 (p3d-0.22.4 · 기술 검사 — 게임 재생 아님)
+
+- GPT가 한 일: west 1.19m 빈틈 사이(약 Blender `(1.48, 5.58, 14.18)`)에 이어진 턱 하나를 조각했다. 길이 약 80cm · 깊이 7.9cm.
+- Claude가 다시 잰 것 (`terrain_map`):
+  - 장면 손 턱 선 1,677개. GPT가 잰 주 지형 수는 1,673이다.
+  - 열린 변 0.
+- 가장 큰 높이 빈틈:
+  - west 1.19 → 1.06(3.02→4.08)
+  - headland 0.97로 같음
+- 손 턱만 이은 사슬의 가장 큰 한 걸음:
+  - west 2.05 → 1.22. 남은 큰 걸음 1.22 · 1.09는 11~13m에 있다.
+  - headland 1.67로 같음.
+- 위 R5 표의 cliff west 줄은 R5 기준이다.
+
 ## 남은 것
+
+- cliff west의 새 턱은 게임에서 보지 않았다. 볼 순서는 첫 손 자리 → 같은 턱에서 옆으로 → 위 턱이다.
 
 - 게임 안 연속 입력(`terrain.js` — 면 위 걷기·손 턱 잡기·면 발 디딤)이 아직 없다. 위 수치는 높이 통계이고 완등을 뜻하지 않는다.
 - 사람 플레이: 하지 않음.

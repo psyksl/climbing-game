@@ -1,14 +1,14 @@
 {
   "rock": {
     "revision": 5,
-    "before_lips": 293,
+    "before_lips": 896,
     "after_lips": 896,
     "sculpted_lips": 601,
     "fixed_original_routes": [
       {
         "route": "technical",
-        "samples": 148,
-        "hold_height_count": 128,
+        "samples": 149,
+        "hold_height_count": 132,
         "max_gap_m": 0.7800000000000011,
         "gaps_over_1p2m": []
       },
@@ -39,59 +39,17 @@
     "before_fixed_routes": [
       {
         "route": "technical",
-        "samples": 148,
-        "hold_height_count": 28,
-        "max_gap_m": 4.17,
-        "gaps_over_1p2m": [
-          {
-            "from": 0,
-            "to": 4.1,
-            "gap": 4.1
-          },
-          {
-            "from": 5.15,
-            "to": 9.32,
-            "gap": 4.17
-          },
-          {
-            "from": 11.07,
-            "to": 12.53,
-            "gap": 1.46
-          },
-          {
-            "from": 15.83,
-            "to": 17.21,
-            "gap": 1.38
-          },
-          {
-            "from": 18.31,
-            "to": 21.0,
-            "gap": 2.69
-          }
-        ]
+        "samples": 149,
+        "hold_height_count": 132,
+        "max_gap_m": 0.7800000000000011,
+        "gaps_over_1p2m": []
       },
       {
         "route": "slab",
         "samples": 94,
-        "hold_height_count": 14,
-        "max_gap_m": 8.110000000000001,
-        "gaps_over_1p2m": [
-          {
-            "from": 2.529,
-            "to": 7.7,
-            "gap": 5.171
-          },
-          {
-            "from": 9.19,
-            "to": 17.3,
-            "gap": 8.11
-          },
-          {
-            "from": 18.75,
-            "to": 20.95,
-            "gap": 2.2
-          }
-        ]
+        "hold_height_count": 90,
+        "max_gap_m": 0.7899999999999991,
+        "gaps_over_1p2m": []
       }
     ],
     "closed_main": {
@@ -134,27 +92,43 @@
     "visible_and_collision_main_equal": true
   },
   "cliff": {
-    "revision": 5,
-    "before_lips": 506,
-    "after_lips": 1672,
-    "sculpted_lips": 1167,
+    "revision": 6,
+    "before_lips": 1672,
+    "after_lips": 1673,
+    "sculpted_lips": 1168,
     "fixed_original_routes": [
       {
         "route": "headland",
-        "samples": 174,
-        "hold_height_count": 162,
+        "samples": 175,
+        "hold_height_count": 166,
         "max_gap_m": 0.9700000000000002,
         "gaps_over_1p2m": []
       },
       {
         "route": "west",
         "samples": 80,
-        "hold_height_count": 72,
-        "max_gap_m": 1.1900000000000013,
+        "hold_height_count": 73,
+        "max_gap_m": 1.06,
         "gaps_over_1p2m": []
       }
     ],
     "revised_routes": [
+      {
+        "route": "headland",
+        "samples": 175,
+        "hold_height_count": 166,
+        "max_gap_m": 0.9700000000000002,
+        "gaps_over_1p2m": []
+      },
+      {
+        "route": "west",
+        "samples": 90,
+        "hold_height_count": 77,
+        "max_gap_m": 1.06,
+        "gaps_over_1p2m": []
+      }
+    ],
+    "before_fixed_routes": [
       {
         "route": "headland",
         "samples": 175,
@@ -170,77 +144,14 @@
         "gaps_over_1p2m": []
       }
     ],
-    "before_fixed_routes": [
-      {
-        "route": "headland",
-        "samples": 174,
-        "hold_height_count": 19,
-        "max_gap_m": 5.459999999999999,
-        "gaps_over_1p2m": [
-          {
-            "from": 0,
-            "to": 2.44,
-            "gap": 2.44
-          },
-          {
-            "from": 2.51,
-            "to": 7.96,
-            "gap": 5.45
-          },
-          {
-            "from": 8.3,
-            "to": 13.6,
-            "gap": 5.3
-          },
-          {
-            "from": 13.6,
-            "to": 19.06,
-            "gap": 5.46
-          },
-          {
-            "from": 19.06,
-            "to": 23.0,
-            "gap": 3.94
-          },
-          {
-            "from": 23.03,
-            "to": 24.91,
-            "gap": 1.88
-          }
-        ]
-      },
-      {
-        "route": "west",
-        "samples": 80,
-        "hold_height_count": 4,
-        "max_gap_m": 6.82,
-        "gaps_over_1p2m": [
-          {
-            "from": 3.02,
-            "to": 9.84,
-            "gap": 6.82
-          },
-          {
-            "from": 9.84,
-            "to": 11.91,
-            "gap": 2.07
-          },
-          {
-            "from": 12.0,
-            "to": 14.458,
-            "gap": 2.458
-          }
-        ]
-      }
-    ],
     "closed_main": {
-      "edges": 95832,
+      "edges": 95856,
       "edges_not_two": 0,
       "boundary_edges": 0,
       "nonmanifold_edges": 0
     },
     "finger_clearance": {
-      "checked_lips": 1167,
+      "checked_lips": 1168,
       "rays_per_lip": 6,
       "minimum_required_m": 0.15,
       "blocked_count": 0,
@@ -262,6 +173,16 @@
         "route": "headland",
         "id": "roof_lip",
         "distance_to_extracted_lip_m": 0.0005755992877516023
+      },
+      {
+        "route": "west",
+        "id": "r6_west_bridge_entry",
+        "distance_to_extracted_lip_m": 0.0003539800795353048
+      },
+      {
+        "route": "west",
+        "id": "r6_west_bridge_exit",
+        "distance_to_extracted_lip_m": 0.00012367713239923168
       }
     ],
     "deferred_lower_snow_targets": [],
@@ -269,14 +190,14 @@
   },
   "snow": {
     "revision": 5,
-    "before_lips": 406,
+    "before_lips": 546,
     "after_lips": 546,
     "sculpted_lips": 141,
     "fixed_original_routes": [
       {
         "route": "ice",
-        "samples": 269,
-        "hold_height_count": 59,
+        "samples": 295,
+        "hold_height_count": 63,
         "max_gap_m": 0.8099999999999987,
         "gaps_over_1p2m": []
       },
@@ -307,22 +228,16 @@
     "before_fixed_routes": [
       {
         "route": "ice",
-        "samples": 269,
-        "hold_height_count": 8,
-        "max_gap_m": 11.300000000000004,
-        "gaps_over_1p2m": [
-          {
-            "from": 25.9,
-            "to": 37.2,
-            "gap": 11.3
-          }
-        ]
+        "samples": 295,
+        "hold_height_count": 63,
+        "max_gap_m": 0.8099999999999987,
+        "gaps_over_1p2m": []
       },
       {
         "route": "mixed",
         "samples": 130,
-        "hold_height_count": 1,
-        "max_gap_m": 1.0600000000000023,
+        "hold_height_count": 7,
+        "max_gap_m": 0.38000000000000256,
         "gaps_over_1p2m": []
       }
     ],

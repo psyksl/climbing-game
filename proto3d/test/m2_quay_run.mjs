@@ -1,5 +1,5 @@
-// M2 부두 사무동 한 판 시험(만드는 중 · p3d-0.22.3부터 R6)(스크립트 입력 — 사람 손 아님). 게임과 같은 설정(동작 중심 등반 + 손발 고르기)으로
-//   길 → 하역장(낮은 단 올라서기) → 캐노피 앞 끝 뛰어 잡기 → 배수관 1 → 저층동 옥상 → 창 기둥 1(R6 새 띠) · 배수관 2 → 옛 하역 문 앞 발판(docs/부두사무동_R6/README.md)
+// M2 부두 사무동 한 판 시험(p3d-0.22.4부터 R7)(스크립트 입력 — 사람 손 아님). 게임과 같은 설정(동작 중심 등반 + 손발 고르기)으로
+//   길 → 하역장(낮은 단 올라서기) → 캐노피 앞 끝 뛰어 잡기 → 배수관 1 → 저층동 옥상 → 기둥 0 띠(R7 — 중간 발 띠 · 발판 서쪽 끝 −8.65) → 지붕 갓돌 넘기 → 지붕 도착(docs/부두사무동_R7/README.md)
 //   구간 사이는 점을 향해 걷기(walkTo — 이동 키만). 구간이 실패하면 멈춘다.
 // 사용: [ONLY=dock,canopy,…] [AT=x,y,z] [REC=기록.json(play_replay용)] [VERB=1] node test/m2_quay_run.mjs   (받은 동작 = assets_local/uta/ — 저장소 밖)
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
@@ -7,7 +7,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pat
 const { buildCharacter } = await imp('rig.js'), { makeSim } = await imp('sim.js'), { makeAlleyWorld, alleyLanded } = await imp('alley.js'), { ccInfo } = await imp('clipclimb.js'), { makeRun, runStep, fmtTime } = await imp('run.js');
 const UTA = path.join(HERE, '../assets_local/uta'); if (!fs.existsSync(path.join(UTA, 'acts_merged.json'))) { console.log('받은 동작 자료 없음'); process.exit(0); }
 const ACTS = JSON.parse(fs.readFileSync(path.join(UTA, 'acts_merged.json'), 'utf8')), CLIPS = JSON.parse(fs.readFileSync(path.join(UTA, 'clips_uta.json'), 'utf8'));
-const DIR = path.join(HERE, '../docs/부두사무동_R6'), rd = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
+const DIR = path.join(HERE, '../docs/부두사무동_R7'), rd = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
 const world = makeAlleyWorld({ map: rd('alley-map.json'), coll: rd('alley-collision.json'), trav: rd('traversal.json') }, { gripAll: true }), rig = buildCharacter(), sim = makeSim(rig, world, CLIPS, ACTS);
 const OPT = { clipClimb: true, ccPick: true, topUta: true, topClip: true, posture: 'fb', powerJump: true, relJump: true, bodyKeys: true };
 // AT=x,y,z = 시험용 시작 자리(게임 좌표 — 구간만 볼 때)
@@ -51,14 +51,19 @@ const wallJump = (tag, hold = +(E.WJHOLD || 100)) => { const n0 = seen.length; r
 const { worldPos } = await imp('ik.js'); let stepDeep = { d: 0 };
 const boneIn = box => { let w = { d: 0 }; for (const k of ['leg.L', 'leg.R', 'foot.L', 'foot.R', 'toe.L', 'toe.R', 'hand.L', 'hand.R', 'hips']) { const p = worldPos(rig.bones[k]);
   const d = Math.min(p.x - box.min.x, box.max.x - p.x, p.y - box.min.y, box.max.y - p.y, p.z - box.min.z, box.max.z - p.z); if (d > w.d) w = { d, k, f: K.act && K.act.f }; } return w; };
-const stepWatch = () => { if (K.act && K.act.step) { const w = boneIn(K.act.step.box); if (w.d > stepDeep.d) stepDeep = w; } };
+// 기둥 0 둘레 막는 것(발판·받침·난간·배수관 2)에 뼈가 든 깊이 — 가장 깊은 것
+const NEAR = world.boxes.filter(q => /Former hoist landing|Terrace support 1$|Painted (end|terrace) rail [1-9]$|Cast iron downpipe 2/.test(q.name) && q.min.y < 13.5), BONES = Object.keys(rig.bones).filter(k => !/finger|thumb|index|middle|ring|pinky|f_/i.test(k)); let nearDeep = { d: 0 };
+const stepWatch = () => { if (K.act && K.act.step) { const w = boneIn(K.act.step.box); if (w.d > stepDeep.d) stepDeep = w; }
+  if (sim.tick % 4 === 0 && sim.body.pos.y > 6 && sim.body.pos.y < 14) for (const k of BONES) { const p = worldPos(rig.bones[k]); for (const q of NEAR) { const d = Math.min(p.x - q.min.x, q.max.x - p.x, p.y - q.min.y, q.max.y - p.y, p.z - q.min.z, q.max.z - p.z); if (d > nearDeep.d) nearDeep = { d, k, box: q.name, t: (sim.tick / 120).toFixed(1) }; } } };
 // 띠 기둥 오르기: 손을 띠 k0(6.75 + 0.95k), 발을 띠 k0-1 → 되풀이 [한 발 벽면(띠 위 0.47) · 다른 발 다음 띠 · 그 발도 다음 띠 · 두 손 두 띠 위]. 막히면 그침 · 가장 높이 잡은 손 높이
-const climbPier = (k0, X, stopY) => { const Z = -2.81, lv = n => +(6.75 + 0.95 * n).toFixed(2); let top = 0;
+// 발끝(toe 뼈)이 닿은 상자 이름 — 띠를 딛는지 벽면을 딛는지(R7 중간 발 띠 확인)
+const footTally = {}; const footBox = i => { const p = worldPos(rig.bones[i ? 'toe.R' : 'toe.L']), m = 0.06; const b = world.boxes.find(q => q.kind !== 'floor' && p.x > q.min.x - m && p.x < q.max.x + m && p.y > q.min.y - m && p.y < q.max.y + m && p.z > q.min.z - m && p.z < q.max.z + m); return b ? b.name : '(없음)'; };
+const climbPier = (k0, X, stopY, mid = 0.47) => { const Z = -2.81, lv = n => +(6.75 + 0.95 * n).toFixed(2); let top = 0;
   const T = (t, i, p) => { const H = K.hands[i]; if (t === 'hand' && H.st === 'hold' && H.grip && Math.abs(H.grip.y - p[1]) < 0.08 && Math.abs(H.grip.x - p[0]) < 0.3) { rep(`손${i} ${p[1]} 이미 잡고 있음(붙을 때 잡음)`); return true; }
-    let r = cmd(t, i, p); for (let k = 0; !r.ok && k < 3 && /위로/.test(r.why); k++) { holdKey({ cy: 1 }, 0.6); r = cmd(t, i, p); } rep(`${r.ok ? '' : '✗ '}${t === 'hand' ? '손' : '발'}${i} ${p[1]} ${r.why}`); return r.ok; };
+    let r = cmd(t, i, p); for (let k = 0; !r.ok && k < 3 && /위로/.test(r.why); k++) { holdKey({ cy: 1 }, 0.6); r = cmd(t, i, p); } const fb = t === 'foot' ? footBox(i) : ''; if (fb) footTally[fb] = (footTally[fb] || 0) + 1; rep(`${r.ok ? '' : '✗ '}${t === 'hand' ? '손' : '발'}${i} ${p[1]} ${r.why}${fb ? ' · 발끝 ' + fb : ''}`); return r.ok; };
   if (!T('hand', 0, [X[0], lv(k0), Z]) || !T('hand', 1, [X[1], lv(k0), Z]) || !T('foot', 0, [X[0], lv(k0 - 1), Z]) || !T('foot', 1, [X[1], lv(k0 - 1), Z])) return top;
   top = lv(k0); if (!T('hand', 0, [X[0], lv(k0 + 1), Z]) || !T('hand', 1, [X[1], lv(k0 + 1), Z])) return top; top = lv(k0 + 1);
-  for (let k = k0 - 1; top < stopY; k++) { if (!T('foot', 0, [X[0], +(lv(k) + 0.47).toFixed(2), Z]) || !T('foot', 1, [X[1], lv(k + 1), Z]) || !T('foot', 0, [X[0], lv(k + 1), Z])) break;
+  for (let k = k0 - 1; top < stopY; k++) { if (!T('foot', 0, [X[0], +(lv(k) + mid).toFixed(2), Z]) || !T('foot', 1, [X[1], lv(k + 1), Z]) || !T('foot', 0, [X[0], lv(k + 1), Z])) break;
     if (!T('hand', 0, [X[0], lv(k + 3), Z]) || !T('hand', 1, [X[1], lv(k + 3), Z])) break; top = lv(k + 3); }
   return top; };
 const STEPS = {
@@ -79,10 +84,13 @@ const STEPS = {
   drain2: () => { walkTo(-9.91, -1.75, 0.08, '배수관 2 앞'); const ok = ride({ mz: -1, cy: 1 }, () => !!A().pole); rep(`배수관 2 ${ok ? '붙음' : '못 붙음'}`); if (!ok) return false;
     holdKey({ cy: 1, mz: -1 }, 2.5); run(120); return mode() === 'ground' && Math.abs(sim.body.pos.y - 11.85) < 0.05; },
 
+  // R7: 저층동 옥상(6.2)에서 기둥 0 띠(6.75 + 0.95n) + 중간 발 띠(7.225 + 0.95n · 깊이 6cm)를 한 번에 → 지붕 갓돌(26.66) 넘기 → 지붕(26.0) 도착
+  spine: () => { walkTo(-9.2, -2.35, 0.06, '기둥 0 앞'); run(10, { mz: -1 }); run(30); const top = climbPier(1, [-9.35, -9.0], 99, 0.475); console.log(`       기둥 0: 손 가장 높이 ${top.toFixed(2)}m · 발끝 ${JSON.stringify(footTally)}\n       발판·받침·난간·배수관 2에 든 뼈(6~14m): ${nearDeep.d > 0 ? `${(nearDeep.d * 100).toFixed(1)}cm ${nearDeep.k} → ${nearDeep.box} (${nearDeep.t}초)` : '없음'} · 살핀 상자 ${NEAR.length} · 뼈 ${BONES.length}`);
+    holdKey({ cy: 1, mz: -1 }, 2.5); run(240); return R.phase === 'done' && Math.abs(sim.body.pos.y - 26.0) < 0.05; },
   dock: () => { walkTo(-11.0, 4.0, 0.08, '하역장 앞'); for (let t = 0; t < 360 && !(K.act && K.act.step); t++) run(1, { mz: -1 }); if (!(K.act && K.act.step)) return false; settle(); run(30); rep(`단에 든 뼈 최대 ${(stepDeep.d * 100).toFixed(1)}cm ${stepDeep.k || ''} 장면 ${stepDeep.f != null ? stepDeep.f.toFixed(1) : '-'}`); return mode() === 'ground' && Math.abs(sim.body.pos.y - 0.88) < 0.05; },
 };
-// 기본 = 지나가는 아래 구간. 막히는 구간은 따로: ONLY=pier1 AT=-9.2,6.2,-1.4 · ONLY=drain2 AT=-9.9,6.2,-1.2 · 발판 위에서 지붕까지 ONLY=upper AT=-9.1,11.85,-2.2
-const ORDER = (E.ONLY || 'dock,canopy,pipe1').split(',');
+// 기본 = 길 → 지붕 한 판(R7). 기둥 0만: ONLY=spine AT=-9.2,6.2,-1.4. pier1·upper·drain2는 R6 때 구간(R7에서는 쓰지 않음 — drain 경로 없음)
+const ORDER = (E.ONLY || 'dock,canopy,pipe1,spine').split(',');
 run(30); rep('시작'); let stuck = null;
 for (const s of ORDER) { const n0 = seen.length, ok = STEPS[s](); if (E.VERB) for (const l of seen.slice(n0)) console.log('       ' + l); rep(`${ok ? '' : '✗ '}${s}`); if (!ok) { stuck = s; break; } }
 console.log(`끝: ${mode()} · 게임 시간 ${(sim.tick / 120).toFixed(1)}초 · 한 판 ${R.phase} · 떨어짐 ${R.falls}${stuck ? ` · 멈춘 구간: ${stuck}` : ''}`);
