@@ -29,10 +29,11 @@ const landed = () => alleyLanded(world, sim.body, K().on || K().act);
 const standBox = () => { const p = sim.body.pos; let best = null; for (const b of world.boxes) if (p.x >= b.min.x - 0.05 && p.x <= b.max.x + 0.05 && p.z >= b.min.z - 0.05 && p.z <= b.max.z + 0.05 && Math.abs(b.max.y - p.y) < 0.04 && (!best || b.max.y > best.max.y)) best = b; return best; };
 const boxId = b => (b ? `${b.name || b.kind}@${f2(b.min.x)},${f2(b.min.z)}` : '?');
 const CELL = +(E.CELL || 3), q = (v, s) => Math.round(v / s);
+// p3d-0.22.12 벽 자세 칸 = 몸 자리 + 위 손 높이 + 아래 손 높이(몸이 그대로인 채 두 손을 윗모서리에 모은 자세가 앞 자세 칸에 묻혀 W를 못 해 보던 것 — 부두 R8 L4~L6 4.3m 턱)
 function describe() { const m = mode(), b = sim.body.pos;
   if (m === 'ground' && sim.body.onGround) { const sb = standBox(); return { kind: 'stand', key: `S:${boxId(sb)}:${q(b.x, 3)},${q(b.z, 3)}`, cell: `S:${boxId(sb)}:${q(b.x, 3)},${q(b.z, 3)}`, y: b.y, top: b.y, pos: b.toArray(), box: sb ? sb.name || sb.kind : '?', summit: landed() }; }
   const A = K().act; if (m === 'idle' && A && A.kind === 'cc') { const hw = A.hw.map(p => p && p.toArray()), fb = A.fb.map(p => p && p.toArray()), top = Math.max(...A.hw.filter(Boolean).map(p => p.y));
-    return { kind: 'wall', key: `W:${hw.map(p => (p ? p.map(v => q(v, 0.3)).join(',') : '-')).join('|')}/${fb.map(p => (p ? q(p[1], 0.4) : '-')).join('|')}`, cell: `W:${q(b.x, 1)},${q(b.y, 0.5)},${q(b.z, 1)}`, y: b.y, top, pos: b.toArray(), hw, fb, summit: false }; }
+    return { kind: 'wall', key: `W:${hw.map(p => (p ? p.map(v => q(v, 0.3)).join(',') : '-')).join('|')}/${fb.map(p => (p ? q(p[1], 0.4) : '-')).join('|')}`, cell: `W:${q(b.x, 1)},${q(b.y, 0.5)},${q(b.z, 1)}/${q(top, 0.3)},${q(Math.min(...A.hw.filter(Boolean).map(p => p.y)), 0.3)}`, y: b.y, top, pos: b.toArray(), hw, fb, summit: false }; }
   return null; }
 const nodes = [], byKey = new Map(), cellN = new Map(), edges = [], queue = []; let nExp = 0;
 function addNode(d, via) { let n = byKey.get(d.key); if (n) return { n, fresh: false };
