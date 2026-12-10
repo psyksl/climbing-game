@@ -1,6 +1,7 @@
 // 검증용 지형(옛 작은 벽. p3d-0.14.0부터 화면에서는 쓰지 않는다 — 회귀 시험의 기준 장면): 축에 나란한 상자들(정식 스테이지의 미술과 분리). 위를 향한 면 = 올라설 수 있는 면, 옆면 = 막힘.
 // W1(기본 이동)용 바닥·낮은 단·계단과, W2(작은 벽 등반)용 벽·턱·모서리·낮은 발판을 함께 둔다(W2 접촉은 다음 판).
 import * as THREE from 'three';
+import { terrGround, terrPush, terrRay, terrBox } from './terrain.js';
 import { applyArenaContacts, isArenaData, arenaRay } from './arena.js';
 import { makeArenaHold } from './arena_art.js';
 
@@ -197,6 +198,8 @@ export function groundAt(world, x, z, y, stepUp = 0.32, r = 0.12, ok = null) {
     if (x < b.min.x - r || x > b.max.x + r || z < b.min.z - r || z > b.max.z + r) continue;
     if (b.max.y <= y + stepUp + 1e-6 && b.max.y > best) { best = b.max.y; hit = b; }
   }
+  // p3d-0.23.0 자연 지형(terrain.js): 걷는 면(기울기 40° 안)도 본다 — 닿은 것은 그 자리의 바위 조각(kind 'terrain')
+  if (world.terrain) { const g = terrGround(world.terrain, x, z, y + stepUp); if (g && g.y > best) { const tb = terrBox(x, g.y, z, g.n); if (!ok || ok(tb)) { best = g.y; hit = tb; } } }
   return { y: best, box: hit };
 }
 
@@ -223,6 +226,8 @@ export function pushOut(world, pos, r, y0, y1, stepUp = 0.32) {
       const [m, nx, nz] = opts[0]; pos.x += nx * m; pos.z += nz * m; hitAny = { box: b, nx, nz };
     }
   }
+  // p3d-0.23.0 자연 지형: 가파른 면(걷는 면이 아닌 것)에서 가로로 밀어냄
+  if (world.terrain) { const h = terrPush(world.terrain, pos, r, y0, y1, stepUp); if (h) hitAny = { box: terrBox(pos.x, y0, pos.z), nx: h.nx, nz: h.nz }; }
   return hitAny;
 }
 
@@ -312,5 +317,7 @@ export function rayHit(world, a, b, skipFloor = false) {
     if (ok && bx.arenaRotation && t0 < best) t0 = arenaRay(bx, a, d);
     if (ok && t0 > 0 && t0 < best) best = t0;
   }
+  // p3d-0.23.0 자연 지형의 면
+  if (world.terrain) best = Math.min(best, terrRay(world.terrain, a, b));
   return best;
 }

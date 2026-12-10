@@ -1,0 +1,111 @@
+// p3d-0.23.0 자연 지형의 면 자료(맵 계획 5단계 ① — docs/자연지형_설계_p3d-0.22.2.md "만들 것" 1·2).
+//   자료 = tools/terrain_lib.mjs가 충돌 GLB에서 옮긴 terrain.json(게임 좌표 꼭짓점 · 삼각형 · 손 턱 선).
+//   삼각형을 가로 1m 칸(XZ)에 미리 나눈다(삼각형의 가로 범위를 PAD만큼 키워 걸친 칸 모두 → 점에서 PAD 안의 면은 그 점의 칸에 다 있다).
+//   묻는 것(world.js·climb.js·clipclimb.js가 world.terrain이 있을 때만 함께 본다 — 상자 맵은 그대로):
+//     terrGround = (x,z)에서 y 아래 가장 높은 걷는 면(기울기 WALK_NY 안) · terrRay = 선분이 면에 처음 닿는 비율 · terrSolid = 점이 바위 안(또는 면에서 r 안)인가
+//     terrPush = 몸 원기둥이 가파른 면(걷는 면이 아닌 것)에 들면 밖으로 민다
+//   손 턱 = 턱 선마다 얇은 돌린 상자(arena.js의 돌린 홀드와 같은 틀 — 손 모서리 하나 · edge.up)를 바위 안 턱 바로 밑에 둔다. 손 판정·잡기는 상자 맵과 같은 함수를 쓴다.
+//   턱 위·앞에 손이 들어갈 자리가 없으면(바위 안) 턱으로 쓰지 않는다. 발은 아직 턱 윗면만(면 위 발 디딤은 다음 단계).
+import * as THREE from 'three';
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+// 걷는 면 = 법선 y ≥ cos 40° · 칸 = 1m · 칸에 넣을 때 키우는 폭(몸 반지름·손 공보다 크게)
+export const TERR = { WALK_NY: Math.cos(40 * Math.PI / 180), CELL: 1, PAD: 0.35, HOLD_H: 0.04, HOLD_D: 0.06 };
+const key = (i, j) => i * 65537 + j;
+export function makeTerrain(J) {
+  const P = Float64Array.from(J.verts), I = Int32Array.from(J.tris), n = I.length / 3, N = new Float64Array(n * 3), cells = new Map();
+  for (let t = 0; t < n; t++) { const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
+    const ux = P[b] - P[a], uy = P[b + 1] - P[a + 1], uz = P[b + 2] - P[a + 2], vx = P[c] - P[a], vy = P[c + 1] - P[a + 1], vz = P[c + 2] - P[a + 2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; N[t * 3] = nx / l; N[t * 3 + 1] = ny / l; N[t * 3 + 2] = nz / l;
+    const x0 = Math.min(P[a], P[b], P[c]) - TERR.PAD, x1 = Math.max(P[a], P[b], P[c]) + TERR.PAD, z0 = Math.min(P[a + 2], P[b + 2], P[c + 2]) - TERR.PAD, z1 = Math.max(P[a + 2], P[b + 2], P[c + 2]) + TERR.PAD;
+    for (let i = Math.floor(x0 / TERR.CELL); i <= Math.floor(x1 / TERR.CELL); i++) for (let j = Math.floor(z0 / TERR.CELL); j <= Math.floor(z1 / TERR.CELL); j++) { const k = key(i, j); let L = cells.get(k); if (!L) cells.set(k, L = []); L.push(t); } }
+  for (const [k, L] of cells) cells.set(k, Int32Array.from(L));
+  return { P, I, N, n, cells, stamp: new Uint32Array(n), q: 0, id: J.id, part: J.triPart || null };
+}
+const NONE = new Int32Array(0);
+export const terrCell = (T, x, z) => T.cells.get(key(Math.floor(x / TERR.CELL), Math.floor(z / TERR.CELL))) || NONE;
+// (x,z)가 삼각형 t의 가로 투영 안이면 그 자리의 면 높이, 아니면 NaN(가장자리 1e-9 포함)
+function triY(T, t, x, z) { const P = T.P, I = T.I, a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, ny = T.N[t * 3 + 1]; if (Math.abs(ny) < 1e-6) return NaN;
+  const d1 = (P[b] - P[a]) * (z - P[a + 2]) - (P[b + 2] - P[a + 2]) * (x - P[a]), d2 = (P[c] - P[b]) * (z - P[b + 2]) - (P[c + 2] - P[b + 2]) * (x - P[b]), d3 = (P[a] - P[c]) * (z - P[c + 2]) - (P[a + 2] - P[c + 2]) * (x - P[c]), e = 1e-9;
+  if ((d1 < -e || d2 < -e || d3 < -e) && (d1 > e || d2 > e || d3 > e)) return NaN;
+  return P[a + 1] - (T.N[t * 3] * (x - P[a]) + T.N[t * 3 + 2] * (z - P[a + 2])) / ny; }
+// (x,z)에서 yMax 아래 가장 높은 걷는 면 — { y, t, n } 또는 null
+export function terrGround(T, x, z, yMax, minNy = TERR.WALK_NY) { let best = null;
+  for (const t of terrCell(T, x, z)) { if (T.N[t * 3 + 1] < minNy) continue; const y = triY(T, t, x, z); if (!(y <= yMax + 1e-6) || (best && y <= best.y)) continue; best = { y, t }; }
+  if (best) best.n = V(T.N[best.t * 3], T.N[best.t * 3 + 1], T.N[best.t * 3 + 2]); return best; }
+// 점 위로 지나는 면의 감김 수(위로 쏜 반직선이 지나는 면: 위를 보는 면(나감) +1 · 아래를 보는 면(들어옴) −1 — 같은 높이·같은 쪽 둘은 한 번으로(이웃 삼각형의 모서리)).
+//   1 이상이면 바위 안. 겹친 조각(조각한 턱이 본 바위에 겹쳐 붙음)이 있어 홀짝(짝수 번 지나면 밖)은 틀린다 — 400곳 가운데 2곳(p3d-0.23.0 시험)
+function upCross(T, x, y, z, down = false) { const ys = []; for (const t of terrCell(T, x, z)) { const h = triY(T, t, x, z); if (down ? h < y : h > y) ys.push([h, (T.N[t * 3 + 1] > 0) !== down ? 1 : -1]); } ys.sort((a, b) => (down ? b[0] - a[0] : a[0] - b[0]));
+  let w = 0, last = NaN, ls = 0; for (const [h, sg] of ys) { if (!(Math.abs(h - last) <= 1e-5) || sg !== ls) w += sg; last = h; ls = sg; } return { w, top: ys.length ? ys[0][0] : null }; }
+// 시험용: 위로·아래로 쏜 감김 수(닫힌 면이면 같다)
+export const terrWind = (T, p, down = false) => upCross(T, p.x, p.y, p.z, down).w;
+// 점에서 삼각형 t의 가장 가까운 점(Ericson 5.1.5) → out(배열 3)
+function closest(T, t, px, py, pz, out) { const P = T.P, I = T.I, a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
+  const ax = P[a], ay = P[a + 1], az = P[a + 2], abx = P[b] - ax, aby = P[b + 1] - ay, abz = P[b + 2] - az, acx = P[c] - ax, acy = P[c + 1] - ay, acz = P[c + 2] - az;
+  const apx = px - ax, apy = py - ay, apz = pz - az, d1 = abx * apx + aby * apy + abz * apz, d2 = acx * apx + acy * apy + acz * apz;
+  const set = (u, v) => { out[0] = ax + abx * u + acx * v; out[1] = ay + aby * u + acy * v; out[2] = az + abz * u + acz * v; };
+  if (d1 <= 0 && d2 <= 0) return set(0, 0);
+  const bpx = px - P[b], bpy = py - P[b + 1], bpz = pz - P[b + 2], d3 = abx * bpx + aby * bpy + abz * bpz, d4 = acx * bpx + acy * bpy + acz * bpz;
+  if (d3 >= 0 && d4 <= d3) return set(1, 0);
+  const vc = d1 * d4 - d3 * d2; if (vc <= 0 && d1 >= 0 && d3 <= 0) return set(d1 / (d1 - d3), 0);
+  const cpx = px - P[c], cpy = py - P[c + 1], cpz = pz - P[c + 2], d5 = abx * cpx + aby * cpy + abz * cpz, d6 = acx * cpx + acy * cpy + acz * cpz;
+  if (d6 >= 0 && d5 <= d6) return set(0, 1);
+  const vb = d5 * d2 - d1 * d6; if (vb <= 0 && d2 >= 0 && d6 <= 0) return set(0, d2 / (d2 - d6));
+  const va = d3 * d6 - d5 * d4; if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { const w = (d4 - d3) / ((d4 - d3) + (d5 - d6)); return set(1 - w, w); }
+  const den = 1 / (va + vb + vc); return set(vb * den, vc * den); }
+const C = [0, 0, 0];
+// 점에서 가장 가까운 면의 점(그 칸 안 — PAD 안에서만 믿을 수 있다) — { d, p:[x,y,z], t } 또는 null
+export function terrNearest(T, p, filter = null) { let best = null;
+  for (const t of terrCell(T, p.x, p.z)) { if (filter && !filter(t)) continue; closest(T, t, p.x, p.y, p.z, C); const d = Math.hypot(p.x - C[0], p.y - C[1], p.z - C[2]); if (!best || d < best.d) best = { d, p: [C[0], C[1], C[2]], t }; }
+  return best; }
+// 점이 바위 안이거나 면에서 r 안이면 { p(가장 가까운 면의 점), inside, d } — 아니면 null
+export function terrSolid(T, p, r = 0) { const u = upCross(T, p.x, p.y, p.z), inside = u.w > 0;
+  if (!inside && r <= 0) return null; const nb = terrNearest(T, p); if (inside) return { inside, d: nb ? nb.d : 0, p: nb && nb.d < TERR.PAD ? nb.p : [p.x, u.top, p.z] };
+  return nb && nb.d < r ? { inside, d: nb.d, p: nb.p } : null; }
+// 선분 a → b가 처음 닿는 면까지의 비율(0~1, 닿지 않으면 1) — 가로 칸을 선을 따라 걷는다(Amanatides–Woo)
+export function terrRay(T, a, b) { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, P = T.P, I = T.I; let best = 1; const q = ++T.q;
+  const test = L => { for (const t of L) { if (T.stamp[t] === q) continue; T.stamp[t] = q; const i0 = I[t * 3] * 3, i1 = I[t * 3 + 1] * 3, i2 = I[t * 3 + 2] * 3;
+    const e1x = P[i1] - P[i0], e1y = P[i1 + 1] - P[i0 + 1], e1z = P[i1 + 2] - P[i0 + 2], e2x = P[i2] - P[i0], e2y = P[i2 + 1] - P[i0 + 1], e2z = P[i2 + 2] - P[i0 + 2];
+    const hx = dy * e2z - dz * e2y, hy = dz * e2x - dx * e2z, hz = dx * e2y - dy * e2x, det = e1x * hx + e1y * hy + e1z * hz; if (Math.abs(det) < 1e-12) continue;
+    const f = 1 / det, sx = a.x - P[i0], sy = a.y - P[i0 + 1], sz = a.z - P[i0 + 2], u = f * (sx * hx + sy * hy + sz * hz); if (u < 0 || u > 1) continue;
+    const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, v = f * (dx * qx + dy * qy + dz * qz); if (v < 0 || u + v > 1) continue;
+    const s = f * (e2x * qx + e2y * qy + e2z * qz); if (s > 0 && s < best) best = s; } };
+  const S = TERR.CELL; let i = Math.floor(a.x / S), j = Math.floor(a.z / S); const i1 = Math.floor(b.x / S), j1 = Math.floor(b.z / S), si = Math.sign(dx), sj = Math.sign(dz);
+  let tx = dx ? ((si > 0 ? (i + 1) * S - a.x : a.x - i * S) / Math.abs(dx)) : Infinity, tz = dz ? ((sj > 0 ? (j + 1) * S - a.z : a.z - j * S) / Math.abs(dz)) : Infinity; const ddx = dx ? S / Math.abs(dx) : Infinity, ddz = dz ? S / Math.abs(dz) : Infinity;
+  for (let k = 0; k < 4096; k++) { const L = T.cells.get(key(i, j)); if (L) test(L); if (Math.min(tx, tz) > best) break; if (i === i1 && j === j1) break; if (tx < tz) { i += si; tx += ddx; } else { j += sj; tz += ddz; } }
+  return best; }
+// 몸 원기둥(반지름 r, y0+stepUp ~ y1)이 가파른 면(걷는 면이 아닌 것)에 들면 가로로 밀어낸다 — 높이를 0.2m씩 재어 가장 깊은 것부터(세 번까지). 민 것 { nx, nz } 또는 null
+//   높이마다 가장 가까운 가파른 면 하나: 그 앞이면 가로 거리 r 안일 때 r − 거리만큼 · 뒤이고 점이 바위 안이면(감김 수) 그 면 바깥쪽으로 거리 + r만큼
+export function terrPush(T, pos, r, y0, y1, stepUp) { let hit = null; const lo = y0 + stepUp, hs = [];
+  for (let y = lo; y < y1; y += 0.2) hs.push(y); hs.push(y1);
+  for (let it = 0; it < 3; it++) { let worst = null;
+    for (const y of hs) { let nb = null;
+      for (const t of terrCell(T, pos.x, pos.z)) { if (T.N[t * 3 + 1] >= TERR.WALK_NY) continue; closest(T, t, pos.x, y, pos.z, C); if (C[1] < lo - 1e-6 || C[1] > y1 + 1e-6) continue;
+        const d = Math.hypot(pos.x - C[0], y - C[1], pos.z - C[2]); if (!nb || d < nb.d) nb = { d, t, cx: C[0], cz: C[2], cy: C[1] }; }
+      if (!nb) continue; const t = nb.t, nx = T.N[t * 3], nz = T.N[t * 3 + 2], nxz = Math.hypot(nx, nz); if (nxz < 1e-6) continue;
+      const hx = pos.x - nb.cx, hz = pos.z - nb.cz, hd = Math.hypot(hx, hz), front = hx * nx + (y - nb.cy) * T.N[t * 3 + 1] + hz * nz >= 0;
+      let s, dx, dz; if (!front && upCross(T, pos.x, y, pos.z).w > 0) { s = hd + r; dx = nx / nxz; dz = nz / nxz; } else { if (nb.d >= r || hd < 1e-6) continue; s = r - hd; dx = hx / hd; dz = hz / hd; }
+      if (s > 1e-6 && (!worst || s > worst.s)) worst = { s, dx, dz }; }
+    if (!worst) break; pos.x += worst.dx * worst.s; pos.z += worst.dz * worst.s; hit = { nx: worst.dx, nz: worst.dz }; }
+  return hit; }
+// 상자 함수가 돌려주는 "닿은 것" 자리에 쓰는 바위 조각(그 점 둘레 1m — 넓은 면으로 본다 · min=max 높이 = 면 높이)
+export const terrBox = (x, y, z, n = null) => ({ name: '바위', kind: 'terrain', terrain: true, min: V(x - 0.5, y - 1, z - 0.5), max: V(x + 0.5, y, z + 0.5), n });
+// 점에 닿은 면 조각(클립 등반의 solid 자리) — min=max = 가장 가까운 면의 점(앞면 = 그 점 · clearNeed가 그 점에서 바깥으로 민다)
+export const terrSolidBox = h => ({ name: '바위', kind: 'terrain', terrain: true, min: V(h.p[0], h.p[1], h.p[2]), max: V(h.p[0], h.p[1], h.p[2]) });
+
+// ── 자연 지형 맵 ── terrain.json → 게임 지형(바닥 상자 + 손 턱 돌린 상자 + world.terrain) · 시작·도착은 맵 자료
+export function holdBox(h, i) { const a = V(...h.a), b = V(...h.b), u = b.clone().sub(a), L = u.length(); u.normalize();
+  const normal = V(h.n[0], 0, h.n[2]); normal.addScaledVector(u, -normal.dot(u)).normalize(); const v = new THREE.Vector3().crossVectors(normal, u); if (v.y < 0) { v.negate(); u.negate(); }
+  const hz = Math.min(h.depth, TERR.HOLD_D) / 2, hy = TERR.HOLD_H / 2, mid = a.clone().add(b).multiplyScalar(0.5), origin = mid.clone().addScaledVector(v, -hy).addScaledVector(normal, -hz), half = V(L / 2, hy, hz);
+  const ext = V(Math.abs(u.x) * half.x + Math.abs(v.x) * hy + Math.abs(normal.x) * hz, Math.abs(u.y) * half.x + Math.abs(v.y) * hy + Math.abs(normal.y) * hz, Math.abs(u.z) * half.x + Math.abs(v.z) * hy + Math.abs(normal.z) * hz);
+  return { name: `턱 ${i}`, kind: 'ledge', hidden: true, terrHold: i, depth: h.depth, face: normal.clone(), arenaPad: 1, min: origin.clone().sub(ext), max: origin.clone().add(ext),
+    arenaRotation: { angle: Math.asin(Math.max(-1, Math.min(1, u.y))), origin, u, v, normal, half, localBox: { min: half.clone().negate(), max: half } } }; }
+export function makeTerrainWorld(J) {
+  const T = makeTerrain(J), boxes = [{ name: '바닥', min: V(-40, -1, -40), max: V(40, 0, 40), kind: 'floor', hidden: true }], out = (p, dx, dy, dz) => terrSolid(T, V(p.x + dx, p.y + dy, p.z + dz));
+  // 손이 들어갈 자리: 턱 위(손가락이 얹힐 곳 — 모서리 위 3cm, 안쪽 1cm)와 앞(손바닥 — 앞 4cm, 아래 3cm)이 바위 밖이어야
+  let drop = 0; J.holds.forEach((h, i) => { const m = V((h.a[0] + h.b[0]) / 2, (h.a[1] + h.b[1]) / 2, (h.a[2] + h.b[2]) / 2), n = h.n;
+    if (out(m, -n[0] * 0.01, 0.03, -n[2] * 0.01) || out(m, n[0] * 0.04, -0.03, n[2] * 0.04)) { drop++; return; } boxes.push(holdBox(h, i)); });
+  const sp = J.spawn, g = J.goal, R = 1.5, route = (J.route || []).flatMap(r => r.stops.map(s => ({ id: `${r.id}:${s.id}`, feature: s.kind || s.action, limbs: /smear|foot|start/.test(s.action) ? ['foot'] : ['hand'], p: V(...s.p) })));
+  return { boxes, custom: true, terrain: T, terrainInfo: { holds: J.holds.length, dropped: drop }, alley: { id: J.id, rev: J.revision, title: J.title, route, trav: null, terrain: true,
+    landing: { min: V(g[0] - R, g[1], g[2] - R), max: V(g[0] + R, g[1] + 2, g[2] + R) } }, spawn: { pos: [sp[0], sp[1], sp[2]], yaw: Math.PI } };
+}
+export const isTerrainData = J => !!(J && Array.isArray(J.verts) && Array.isArray(J.tris) && Array.isArray(J.holds));

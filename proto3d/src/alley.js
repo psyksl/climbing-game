@@ -36,7 +36,8 @@ export function makeAlleyWorld(D, opt = {}) {
 }
 // 착지(도착) 판정: 벽에서 내려와 테라스 윗면에 서 있고(땅 위 · 떨어지는 중 아님) 발 자리가 착지 범위 안 — 0.5초 이어지면 도착(자료 README "테라스 위에 서서 안정적으로 지지되는 조건")
 export function alleyLanded(world, body, onWall) { const L = world.alley && world.alley.landing; if (!L || onWall || !body.onGround) return false; const p = body.pos;
-  return p.x >= L.min.x && p.x <= L.max.x && p.z >= L.min.z && p.z <= L.max.z && Math.abs(p.y - L.min.y) < 0.05; }
+  // p3d-0.23.0 자연 지형: 도착 범위는 도착 점 둘레(가로 ±1.5m) — 바닥이 평평하지 않아 높이는 도착 점에서 0.5m 아래까지
+  return p.x >= L.min.x && p.x <= L.max.x && p.z >= L.min.z && p.z <= L.max.z && (world.terrain ? p.y > L.min.y - 0.5 : Math.abs(p.y - L.min.y) < 0.05); }
 // 보이는 것: GLB(base64)를 읽어 장면에 넣는다(그림만 — 물리에 쓰지 않는다)
 export async function addAlleyArt(scene, b64, Loader) { const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer;
   return new Promise((ok, bad) => new Loader().parse(bin, '', g => { g.scene.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } }); scene.add(g.scene); ok(g.scene); }, bad)); }

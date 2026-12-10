@@ -12,6 +12,7 @@ import { fk as fbFK, makeFB, stepFB, solveStep as fbSolve, FBI, FBW, fbHeldPen, 
 import { actStart, stepAct, poseAct, downStart, DOWNA } from './clipact.js';
 import { ccOn, ccStep, ccPose, ccEnterTick, ccCommand, ccImpactPlans, ccResumeImpact, ccReach, ccAirReach } from './clipclimb.js';
 import { arenaHandEdges, arenaInside, arenaLocal, arenaVector, arenaSupport } from './arena.js';
+import { terrSolid } from './terrain.js';
 import { boxGrid, cellBoxes } from './boxgrid.js';
 import { legExcess, legParts, kneeExcess, clampKnee, legMin, armExcess, clampElbow, fitPole, fitPoleLow, HS } from './anat.js';
 
@@ -102,7 +103,7 @@ export function gripEdges(world) {
 // p3d-0.17.26: 돌린 홀드(arena.js)는 감싸는 상자 안이면 돌린 틀 안에서 다시 본다
 //   p3d-0.22.6 (끊김): 칸 나누기(boxgrid.js) — 그 점의 칸 상자 + 바닥 상자만 본다(결과는 같음)
 const inAABB = (b, p) => p.x > b.min.x && p.x < b.max.x && p.y > b.min.y && p.y < b.max.y && p.z > b.min.z && p.z < b.max.z && (!b.arenaRotation || arenaInside(b, p));
-const insideAny = (world, p, skip) => cellBoxes(world, p).some(b => b !== skip && inAABB(b, p)) || boxGrid(world).floors.some(b => b !== skip && inAABB(b, p));
+const insideAny = (world, p, skip) => cellBoxes(world, p).some(b => b !== skip && inAABB(b, p)) || boxGrid(world).floors.some(b => b !== skip && inAABB(b, p)) || (!!world.terrain && !!terrSolid(world.terrain, p));
 // 손이 들어갈 틈: 모서리 바로 앞(아래·위)과 윗면 위가 다른 상자로 막혀 있지 않아야 한다
 //   p3d-0.17.8: 윗면 위 점(모서리 뒤 3cm)은 그 턱 윗면의 깊이까지만 본다(얕은 턱은 3cm 뒤가 벽 속이라 늘 막혔다 — gripDepth). OLDSHALLOW = 늘 3cm
 const openAt = (world, e, p) => { const back = globalThis.OLDSHALLOW ? 0.03 : Math.min(0.03, Math.max(0.002, gripDepth({ edge: e, n: e.n }) - 0.003)); return !insideAny(world, p.clone().addScaledVector(e.n, 0.05).add(V(0, -0.04, 0)), e.box) && !insideAny(world, p.clone().addScaledVector(e.n, 0.05).add(V(0, 0.04, 0)), null) && !insideAny(world, p.clone().addScaledVector(e.n, -back).add(V(0, 0.04, 0)), e.box); };

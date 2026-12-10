@@ -22,6 +22,7 @@ import { groundWalk } from './world.js';
 import { arenaInside } from './arena.js';
 import { ladderEnter, ladderStep } from './ladder.js';
 import { GRID_PAD, cellBoxes } from './boxgrid.js';
+import { terrSolid, terrSolidBox } from './terrain.js';
 import { poleEnter, poleStep } from './pole.js';
 import { duckEnter, duckStep } from './duck.js';
 import { stepEnter, stepStep } from './stepup.js';
@@ -45,7 +46,9 @@ const inBox = (p, x, r = 0) => p.x > x.min.x - r && p.x < x.max.x + r && p.y > x
 // 돌린 홀드의 min/max는 후보 범위다. 손이 지나는 공간은 홀드의 방향에 맞춰 잰다.
 const inSolid = (p, x, r = 0) => x.arenaRotation && !globalThis.OLDCCROTCONTACT ? arenaInside(x, p, -r) : inBox(p, x, r);
 // 점이 든 바닥 아닌 상자(r만큼 키워) — 칸 나누기(boxgrid.js)로 그 점의 칸만 본다(r > GRID_PAD면 모두)
-const solid = (W, p, r = 0) => r > GRID_PAD ? W.boxes.find(x => x.kind !== 'floor' && inSolid(p, x, r)) : cellBoxes(W, p).find(x => inSolid(p, x, r));
+const solid = (W, p, r = 0) => (r > GRID_PAD ? W.boxes.find(x => x.kind !== 'floor' && inSolid(p, x, r)) : cellBoxes(W, p).find(x => inSolid(p, x, r))) || terrHit(W, p, r);
+// p3d-0.23.0 자연 지형: 점이 바위 안(또는 면에서 r 안)이면 그 자리의 면 조각(min=max = 가장 가까운 면의 점 — 앞면을 재는 곳은 그 점에서 바깥으로 민다)
+const terrHit = (W, p, r) => { if (!W.terrain) return undefined; const h = terrSolid(W.terrain, p, r); return h ? terrSolidBox(h) : undefined; };
 // 몸통 공(r ≤ GRID_PAD)이 걸칠 수 있는 상자만(원래 순서)
 const nearBoxes = (W, p, r) => r > GRID_PAD ? W.boxes.filter(x => x.kind !== 'floor') : cellBoxes(W, p);
 // p3d-0.18.0(OLDCCCLEAR = 전처럼): 옮기는 손발의 목표가 지형(바닥 밖)에 들면 벽 바깥쪽(n)으로 뺀다 — 동작이 그리는 손의 길은 평평한 벽을 전제해서, 튀어나온 판(테라스 갓) 아래를 옆으로 옮길 때 손목이 판 속을 58걸음 · 7cm까지 지나갔다. 한 번에 CLEAR_MAX까지
@@ -792,7 +795,8 @@ function bracedGroundPlan(S, api, P, O0, gi, i, n, yaw, floorY) {
   const separated = g => g && api.anchorAt(S, opposite, g).clone().sub(anchor).dot(outward) >= CC.SEP;
   if (!separated(other)) other = gripNear(S, api, gi.p.clone().addScaledVector(outward, CC.SEP + 0.06), n, PK.R_HAND, same);
   // p3d-0.22.7 클라이밍장: 시작 홀드가 둘로 나뉘어 있으면(같은 턱이 아님) 다른 손은 옆 홀드로
-  if (!separated(other)) { const far = [gripNear(S, api, prediction, n, CC.SNAP_IN), gripNear(S, api, gi.p.clone().addScaledVector(outward, CC.SEP + 0.06), n, PK.R_HAND)]; other = far.find(separated) || other; }
+  //   p3d-0.23.0 자연 지형: 동작이 놓는 자리에서 가장 가까운 턱이 누른 턱 자신이면(짧은 바위 턱 18~26cm) 옆 턱을 못 찾았다 — 누른 턱은 빼고 찾는다(rock 낮은 턱 0/6)
+  if (!separated(other)) { const far = [gripNear(S, api, prediction, n, CC.SNAP_IN, e => sameEdge(e, gi.edge)), gripNear(S, api, gi.p.clone().addScaledVector(outward, CC.SEP + 0.06), n, PK.R_HAND)]; other = far.find(separated) || other; }
   if (!separated(other)) return null;
   const g1 = i ? [other, gi] : [gi, other];
   const hw1 = g1.map((g, e) => api.anchorAt(S, e, g));
