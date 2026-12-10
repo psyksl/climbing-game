@@ -422,7 +422,8 @@ function tryExit(S, api, A) { const ff = A.fb.filter(Boolean); if (!ff.length ||
 //   LEAN_IN = 손발이 닿게 하려고 몸을 쉬는 자리보다 벽 쪽으로 붙이는 한계(낮게 잡은 손 위로 몸을 올릴 때 — 쉬는 동작의 어깨는 손목보다 벽에서 20~30cm 뒤라 몸을 올리면 낮은 손이 먼저 닿지 않았다)
 //   LEAN_V = WASD로 옮기는 동안 벽 쪽으로 붙이는 양이 바뀌는 빠르기(m/s — 한 걸음에 15cm 바뀌어 골반이 6m/s로 튀었다)
 //   CHEST_UP = 가슴이 가장 높은 손보다 이만큼 위로는 안 감 · FOOT_HIP = 발이 골반보다 높아지지 않게(골반 − 발볼 최소) · TOP_T = 위로 더 못 가는데 W를 누르고 있으면 꼭대기 올라서기를 보는 시간 · CMD_T = 옮기는 중에 누른 것을 기다려 주는 시간 · SEG_T/SEG_V = 옮기는 구간의 최소 시간(초) · 손발 평균 빠르기 한계 · SEG_VPEAK = 가장 빠른 토막의 한계(m/s)
-export const PK = { CHEST_PRESS: 0.55, PRESS_GAP: 0.60, V_BODY: 0.45, MOVE_MAX: 0.80, V_REACH: 0.9, SHAPE: 0.5, R_HAND: 0.15, R_FOOT: 0.20, CHEST_UP: 0.12, RAIL_CHEST: 0.55, RAIL_H: 1.0, FOOT_HIP: 0.05, TOP_T: 0.25, SEG_T: 0.3, SEG_V: 1.5, SEG_VPEAK: 2.5, CMD_T: 0.8, SEP_PICK: 0.10, MATCH_D: 0.09, MATCH_SEP: 0.06, REACH: 0.995, LEAN_IN: 0.15, LEAN_V: 0.4, JX_TOL: 3 * Math.PI / 180, JX_N: 16, JX_STEP: 0.03, JX_IT: 8 };
+//   p3d-0.22.8 DIRECT = 닿는 범위 단계에서 '그냥 닿음'으로 보는 몸 따라감 한계(m — 이보다 많이 따라가거나 발을 떼면 '몸 쓰면 닿음')
+export const PK = { CHEST_PRESS: 0.55, PRESS_GAP: 0.60, V_BODY: 0.45, MOVE_MAX: 0.80, V_REACH: 0.9, DIRECT: 0.15, SHAPE: 0.5, R_HAND: 0.15, R_FOOT: 0.20, CHEST_UP: 0.12, RAIL_CHEST: 0.55, RAIL_H: 1.0, FOOT_HIP: 0.05, TOP_T: 0.25, SEG_T: 0.3, SEG_V: 1.5, SEG_VPEAK: 2.5, CMD_T: 0.8, SEP_PICK: 0.10, MATCH_D: 0.09, MATCH_SEP: 0.06, REACH: 0.995, LEAN_IN: 0.15, LEAN_V: 0.4, JX_TOL: 3 * Math.PI / 180, JX_N: 16, JX_STEP: 0.03, JX_IT: 8 };
 export const ccPickOn = S => ccOn(S) && !!S.opt.ccPick;
 const LIMB = ['왼손', '오른손', '왼발', '오른발'];
 const MOVES = [...new Set(Object.values(MV).flat())].flatMap(m => [clipName(m, false), clipName(m, true)]);
@@ -1316,6 +1317,14 @@ export function ccPose(S, rig = S.rig) { const K = S.climb, A = K.act, P = A.P, 
   rig.root.updateMatrixWorld(true); }
 export const ccInfo = K => (K.act && K.act.kind === 'cc' ? { mode: K.act.mode, name: K.act.name, f: +K.act.f.toFixed(1), hw: K.act.hw.map(p => p && p.toArray().map(v => +v.toFixed(3))), fb: K.act.fb.map(p => p && p.toArray().map(v => +v.toFixed(3))) } : null);
 
+// p3d-0.22.8 닿는 범위 단계(단계표 도구 test/reach_tiers.mjs · 뒤에 미리보기): 클릭이 쓰는 pickPlan · 공중 잡기가 쓰는 airGrip을 그대로 부른다(상태는 바꾸지 않음 — 읽기만)
+//   direct = 몸이 PK.DIRECT 안으로만 따라가고 발을 떼지 않음 · body = 몸이 MOVE_MAX까지 따라가거나 디딘 발을 떼고 당겨 뻗음 · wasd = 몸을 먼저 옮기면(WASD) 닿음 · held = 이미 잡고 있음 · none = 지금 손발로는 안 됨
+//   점프로 닿는지는 한 자세만 보아서는 모른다(뛰어 보아야 앎) — ccAirReach를 나는 동안 걸음마다 부른다
+export function ccReach(S, api, k, T) { const A = S.climb.act; if (!A || A.kind !== 'cc' || !A.pick || A.pole || A.lad || A.mode !== 'idle') return { tier: 'none', why: '벽에 붙어 쉬는 중이 아님' };
+  const r = pickPlan(S, api, A, k, T); if (r.why) return { tier: /이미 (잡고|디디고)/.test(r.why) ? 'held' : r.hint ? 'wasd' : 'none', why: r.why, mv: r.hint ? r.hint.length() : null };
+  const mv = r.mv.length(); return { tier: !r.cut && mv <= PK.DIRECT ? 'direct' : 'body', mv, cut: r.cut }; }
+// 공중에서 그 손으로 p를 잡을 수 있나(airGrip 그대로) — cache = 같은 p의 벽 찾기(wallOf는 지형과 p만 봄)를 한 번만
+export function ccAirReach(S, api, i, p, cache = {}) { const c = { type: 'hand', i, p: p.clone(), w: p.clone() }; if (cache.w === undefined) cache.w = wallOf(S, api, c); if (cache.w.why) return cache.w.why; return airGrip(S, api, c, cache.w); }
 // 충돌 물리의 뻗기 목표만 검사한다. 붙이기/자세 풀이는 기존 공중 잡기가 한다.
 export function ccImpactPlans(S, api, clicks, held = []) {
  if(!ccOn(S)||!ccPickOn(S))return clicks.map(c=>c?'동작 중심 손 조작이 꺼져 있음':null);

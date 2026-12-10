@@ -10,7 +10,7 @@ import { aimBone, setWorldQuat, twoBone, worldPos } from './ik.js';
 import { featOf, lookup } from './refpose.js';
 import { fk as fbFK, makeFB, stepFB, solveStep as fbSolve, FBI, FBW, fbHeldPen, fbFollow, fbCom0 } from './fbik.js';
 import { actStart, stepAct, poseAct, downStart, DOWNA } from './clipact.js';
-import { ccOn, ccStep, ccPose, ccEnterTick, ccCommand, ccImpactPlans, ccResumeImpact } from './clipclimb.js';
+import { ccOn, ccStep, ccPose, ccEnterTick, ccCommand, ccImpactPlans, ccResumeImpact, ccReach, ccAirReach } from './clipclimb.js';
 import { arenaHandEdges, arenaInside, arenaLocal, arenaVector, arenaSupport } from './arena.js';
 import { boxGrid, cellBoxes } from './boxgrid.js';
 import { legExcess, legParts, kneeExcess, clampKnee, legMin, armExcess, clampElbow, fitPole, fitPoleLow, HS } from './anat.js';
@@ -3247,5 +3247,7 @@ export function armScan(S, i, n = 24, at = null) { const K = S.climb, H = K.hand
 export const ccEnter = (S, inp) => ccEnterTick(S, inp, ACT_API);
 
 export const impactGripPlans = (S, clicks, held = []) => ccImpactPlans(S, ACT_API, clicks, held);
+// p3d-0.22.8 닿는 범위 단계(읽기만 — clipclimb.js ccReach·ccAirReach)
+export const reachProbe = { limb: (S, k, T) => ccReach(S, ACT_API, k, T), air: (S, i, p, cache) => ccAirReach(S, ACT_API, i, p, cache), edges: S => gripEdges(S.worldAll || S.world) };
 
 export const resumeImpactClimb=(S,plans)=>ccResumeImpact(S,ACT_API,plans);
