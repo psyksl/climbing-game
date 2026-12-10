@@ -139,6 +139,10 @@ export function makeGym(opt = {}) { const COURSES = opt.courses || GYM_COURSES, 
   else if (opt.press !== false) { // 색(p3d-0.15.4, GPT 시안 — 그림만. 치수·충돌은 그대로): 옆면 중간 회색·윗면 밝은 회색·윗모서리의 밝은 선, 발판은 청록 회색에 윗면만 밝게
     B('누르기 대', [0.6, 0, -2.6], [2.4, 1.55, -1.7], 'block', { color: '#7E8583', colorTop: '#BFC6C2', edgeTop: '#E5EBE5', piece: 'press' });
     B('누르기 대 발판1', [1.25, 0.40, -1.7], [1.75, 0.45, -1.56], 'foothold', { color: '#5F8584', colorTop: '#8FB0AE', piece: 'press', face: V3(0, 0, 1) }); B('누르기 대 발판2', [1.25, 0.90, -1.7], [1.75, 0.95, -1.56], 'foothold', { color: '#5F8584', colorTop: '#8FB0AE', piece: 'press', face: V3(0, 0, 1) }); }
+  // p3d-0.22.7 기둥 대(사용자 "긴 밧줄·얇은 기둥도 잡을 수 있어야 루트가 다양해진다"): 바닥에 선 기둥 둘(10cm) + 위 가로대 + 가운데 밧줄(4cm · 바닥에서 35cm 뜸). 얇고 긴 세로 상자는 pole.js가 배관처럼 잡는다. 자리·크기 임시
+  if (!opt.faces && opt.poleFrame !== false) { const z0 = -4.35, z1 = -4.25;
+    B('기둥 대 왼쪽 기둥', [-0.25, 0, z0], [-0.15, 4.6, z1], 'block', { color: '#6d7377', piece: 'poles' }); B('기둥 대 오른쪽 기둥', [1.85, 0, z0], [1.95, 4.6, z1], 'block', { color: '#6d7377', piece: 'poles' });
+    B('기둥 대 가로대', [-0.25, 4.6, z0], [1.95, 4.72, z1], 'block', { color: '#6d7377', piece: 'poles' }); B('밧줄', [0.83, 0.35, -4.32], [0.87, 4.6, -4.28], 'block', { color: '#c8a96e', piece: 'poles' }); }
   if (opt.faces) return { boxes, courses, gym: true, faces: GYM_FACES, spawn: opt.spawn || { pos: [-2.0, 0, 0.5], yaw: Math.PI }, pressPiece: opt.pressStart || null, custom: true, paint: opt.paint || [], mats: opt.mats || [] };
   const paint = GYM_PAINT.map(([face, pts, color]) => ({ face, pts, color })), mats = GYM_MATS.map(([min, max, color, y]) => ({ min, max, color, y }));
   return { boxes, courses, gym: true, faces: GYM_FACES, spawn: { pos: [-2.0, 0, 0.5], yaw: Math.PI }, pressPiece: opt.press !== false ? { startPos: [1.5, 0, -1.28], startYaw: Math.PI } : null, paint, mats };

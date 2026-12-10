@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { DIM } from './rig.js';
 import { actPrep } from './clipact.js';
 import { blenderToGame } from './alley.js';
+import { groundWalk } from './world.js';
 import { begin, lerpF, phases, limbAt, gripNear, catchHang, PK, ccPickOn } from './clipclimb.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
@@ -21,11 +22,24 @@ export const PL = { ENTER: 'UTA Pole_Climb_Enter', IDLE: 'UTA Pole_Climb_Idle', 
 export const poleOn = S => !!(S.acts && S.acts.clips && S.acts.clips[PL.UP] && S.acts.clips[PL.ENTER] && S.acts.clips[PL.IDLE]);
 
 // 맵 자료(traversal.json의 action 'pole_climb')에서 배관을 읽는다(맵마다 한 번)
-export function poles(world) { const M = world && world.alley; if (!M || !M.trav) return []; if (M.poles) return M.poles;
-  M.poles = (M.trav.interactions || []).filter(t => t.action === 'pole_climb' && t.geometry && t.geometry.a && t.geometry.b).map(t => { const g = t.geometry;
+//   p3d-0.22.7(사용자 "배관뿐 아니라 잡을 수 있는 건 어디든 — 긴 밧줄·얇은 기둥도"): 맵 자료에 없어도 충돌 상자 가운데 얇고(가로·세로 THIN 안) 긴(LONG 넘게) 세로 상자는 모두 배관처럼 잡는다.
+//   그런 것은 다가간 쪽(n)이 정해져 있지 않다 — 누른 때 몸이 있는 쪽으로 정한다(dyn). 꼭대기에서 건너갈 발판 = 꼭대기 가까이의 상자(platform 이름이 없을 때)
+export const THIN = 0.16, LONG = 1.6;
+export function poles(world) { if (!world || !world.boxes) return []; if (world._poles && world._polesN === world.boxes.length) return world._poles;
+  const M = world.alley, out = [];
+  if (M && M.trav) for (const t of (M.trav.interactions || []).filter(t => t.action === 'pole_climb' && t.geometry && t.geometry.a && t.geometry.b)) { const g = t.geometry;
     const a = blenderToGame(g.a), b = blenderToGame(g.b), n = blenderToGame(g.approach_normal || [0, -1, 0]).setY(0).normalize(), yaw = Math.atan2(-n.x, -n.z);
-    return { id: t.id, axis: V(a.x, 0, a.z), bottom: Math.min(a.y, b.y), top: Math.max(a.y, b.y), rad: g.radius || 0.05, n, yaw, side: rotY(V(1, 0, 0), yaw), floorY: blenderToGame(t.entry).y, platform: g.upper_platform || null }; });
-  return M.poles; }
+    out.push({ id: t.id, axis: V(a.x, 0, a.z), bottom: Math.min(a.y, b.y), top: Math.max(a.y, b.y), rad: g.radius || 0.05, n, yaw, side: rotY(V(1, 0, 0), yaw), floorY: blenderToGame(t.entry).y, platform: g.upper_platform || null }); }
+  for (const x of world.boxes) { if (x.kind === 'floor') continue; const w = x.max.x - x.min.x, d = x.max.z - x.min.z, h = x.max.y - x.min.y; if (w > THIN || d > THIN || h < LONG) continue;
+    const axis = V((x.min.x + x.max.x) / 2, 0, (x.min.z + x.max.z) / 2); if (out.some(q => Math.hypot(q.axis.x - axis.x, q.axis.z - axis.z) < 0.3 && q.top > x.min.y && q.bottom < x.max.y)) continue;
+    const n = V(0, 0, 1), yaw = Math.atan2(-n.x, -n.z);
+    out.push({ id: x.name || 'pole', box: x, dyn: true, axis, bottom: x.min.y, top: x.max.y, rad: Math.max(w, d) / 2, n, yaw, side: rotY(V(1, 0, 0), yaw), floorY: x.min.y, platform: null }); }
+  world._poles = out; world._polesN = world.boxes.length; if (M) M.poles = out; return out; }
+// 다가간 쪽이 정해지지 않은 배관(dyn): 몸이 있는 쪽으로 n을 정한 사본 · 그쪽에 몸이 들어갈 자리가 없으면 null
+function facing(S, Lp, b) { if (!Lp.dyn) return Lp; const d = V(b.pos.x - Lp.axis.x, 0, b.pos.z - Lp.axis.z); if (d.length() < 1e-3) return null; const n = d.normalize(), yaw = Math.atan2(-n.x, -n.z);
+  const W = S.worldAll || S.world, gy = groundWalk(W, Lp.axis.x + n.x * 0.5, Lp.axis.z + n.z * 0.5, b.pos.y + 0.3, 0.4).y ?? b.pos.y;
+  // 아래 끝이 땅에서 1.2m 안으로 떠 있으면(밧줄) 땅에서 붙는다
+  return { ...Lp, n, yaw, side: rotY(V(1, 0, 0), yaw), floorY: Lp.bottom - gy > -0.05 && Lp.bottom - gy < 1.2 ? gy : Lp.bottom }; }
 // 동작 틀의 수평 자리(배관 축이 동작 안 배관 자리에 오게)
 const baseO = Lp => Lp.axis.clone().addScaledVector(Lp.side, -PL.XC).addScaledVector(Lp.n, PL.ZC);
 // 쉬기 자세를 높이 oy에 놓았을 때의 손목·발볼 [왼손, 오른손, 왼발, 오른발]
@@ -61,7 +75,7 @@ export function poleEnter(S, inp, api) { if (!poleOn(S)) return false; const b =
   const pick = ccPickOn(S), c = pick ? K.ccClick : null; let m = null;
   if (pick) { if (!c || c.type !== 'hand') return false; }
   else { m = V(inp.mx || 0, 0, inp.mz || 0); if (m.length() < 0.3) return false; m.normalize(); }
-  for (const Lp of poles(S.worldAll || S.world)) { const d = b.pos.clone().sub(Lp.axis), out = d.dot(Lp.n), lat = d.dot(Lp.side);
+  for (const L0 of poles(S.worldAll || S.world)) { const Lp = facing(S, L0, b); if (!Lp) continue; const d = b.pos.clone().sub(Lp.axis), out = d.dot(Lp.n), lat = d.dot(Lp.side);
     if (pick) { const q = c.w || c.p, hd = Math.hypot(q.x - Lp.axis.x, q.z - Lp.axis.z); if (hd > Lp.rad + PL.CLICK_R || q.y < Lp.bottom - 0.1 || q.y > Lp.top + 0.1) continue;
       K.ccClick = null;
       const why = Math.abs(b.pos.y - Lp.floorY) > 0.1 ? '배관 아래 땅에서 누르세요' : out < PL.NEAR[0] ? '배관에서 조금 물러서서 누르세요' : out > PL.NEAR[1] || Math.abs(lat) > PL.SIDE ? '배관 앞으로 가서 누르세요' : '';
@@ -77,9 +91,12 @@ export function poleEnter(S, inp, api) { if (!poleOn(S)) return false; const b =
 // 꼭대기에서 배관 옆 발판 턱으로 건너 잡기(양손 · 배관 축에서 옆 HANG) — 잡을 곳이 없으면 까닭 글.
 //   pref = 고른 쪽(Lp.side 기준 1·−1 · 0 = 고르지 않음). Lp.side는 몸의 왼쪽이다(몸이 −n을 봄).
 //   p3d-0.22.5 사용자 플레이 "기둥 끝에서 올라갈때 무조건 왼쪽 … 왼쪽이 낭떠러지인 맵이면 문제": 전에는 왼쪽을 먼저 보았다 → 양쪽 다 되면 A·D로 고를 때까지 기다린다 · 한쪽만 되면 W만으로 그쪽.
-function topHang(S, api, A, pref = 0) { const Lp = A.pole, n = Lp.n; if (!Lp.platform) return '배관 위에 건너갈 발판이 없음';
-  const W = S.worldAll || S.world, P = W.boxes.find(x => x.name === Lp.platform); if (!P) return '배관 위에 건너갈 발판이 없음';
+function topHang(S, api, A, pref = 0) { const Lp = A.pole, n = Lp.n, W = S.worldAll || S.world;
+  // 건너갈 발판: 맵 자료의 이름 · 없으면 꼭대기 가까이(높이 차 SIDE_DY+0.3 안 · 수평 1m 안)의 상자들(p3d-0.22.7)
+  const Ps = Lp.platform ? W.boxes.filter(x => x.name === Lp.platform) : W.boxes.filter(x => x.kind !== 'floor' && x !== Lp.box && Math.abs(x.max.y - Lp.top) < PL.SIDE_DY + 0.3 && Math.max(x.min.x - Lp.axis.x, Lp.axis.x - x.max.x, x.min.z - Lp.axis.z, Lp.axis.z - x.max.z, 0) < 1.0 && (x.max.x - x.min.x > THIN || x.max.z - x.min.z > THIN));
+  if (!Ps.length) return '배관 위에 건너갈 발판이 없음';
   const cand = [];
+  for (const P of Ps) { if (cand.length) break;
   // 발판의 사람 쪽 윗모서리(배관 너머)
   const face = Math.max(P.min.x * n.x, P.max.x * n.x) + Math.max(P.min.z * n.z, P.max.z * n.z), y = P.max.y;
   for (const s of [1, -1]) { const c = Lp.axis.clone().addScaledVector(Lp.side, s * PL.HANG), edge = c.clone().addScaledVector(n, face - c.dot(n)).setY(y), grips = [];
@@ -92,6 +109,7 @@ function topHang(S, api, A, pref = 0) { const Lp = A.pole, n = Lp.n; if (!Lp.pla
     const c = Lp.axis.clone().addScaledVector(m, -dist).setY(y), r = V(m.z, 0, -m.x), grips = [];
     for (const e of [0, 1]) { const tg = c.clone().addScaledVector(r, e ? PL.HAND_W : -PL.HAND_W), g = gripNear(S, api, tg, m, PK.R_HAND); if (!g || g.edge.box !== P) break; grips.push({ i: e, n: m.clone(), g, to: api.anchorAt(S, e, g) }); }
     if (grips.length === 2) cand.push({ s, grips, msg: '배관에서 옆 발판 옆 모서리를 잡음', d: { dist: +dist.toFixed(2) } }); }
+  }
   if (!cand.length) return '배관 옆 발판 턱에 손이 들어갈 자리가 없음';
   const k = pref ? cand.find(x => x.s === pref) : cand.length === 1 ? cand[0] : null;
   if (!k) return pref ? `${pref > 0 ? '왼' : '오른'}쪽에는 건너갈 턱이 없음` : '건너갈 쪽을 A·D로 고르세요';
