@@ -19,7 +19,7 @@ sim.reset(world.spawn); Object.assign(sim.opt, OPT);
 // ---- 입력(m2_quay_run과 같은 꼴)
 let evs = []; const mode = () => { const k = K(); return k.act ? (k.act.kind === 'cc' ? k.act.mode : k.act.kind) : k.on ? 'wall' : 'ground'; };
 const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { const cmd = inp.cmd && i === 0 ? inp.cmd : [], x = { mx: 0, mz: 0, cx: 0, cy: 0, ...inp, cmd }; sim.step(x); for (const e of K().events) if (e.type === 'cc' || e.type === 'mantle' || e.why) evs.push(e.why || e.type); } };
-const settle = () => { let w = 0; while (mode() !== 'idle' && mode() !== 'ground' && w < 900) { run(1); w++; } run(6); };
+const settle = () => { let w = 0; while (mode() !== 'idle' && mode() !== 'ground' && w < 900) { run(1); w++; } run(+(E.SETTLE || 6)); };
 const cmd = (type, i, p) => { run(1, { look: p, cmd: [{ type, i, p, hold: true }] }); for (let w = 0; w < 240 && mode() === 'ground'; w++) run(1, { look: p }); settle(); };
 const holdKey = (k, sec) => { for (let i = 0; i < Math.round(sec * 120); i++) { run(1, k); const a = K().act; if (a && a.kind !== 'cc') { for (let j = 0; j < 900 && mode() !== 'ground'; j++) run(1, k); break; } } settle(); };
 const walkTo = (x, z, tol = 0.1) => { let best = 1e9, still = 0; for (let t = 0; t < 2400; t++) { const b = sim.body.pos, dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz); if (d < tol || mode() !== 'ground') break;
@@ -93,7 +93,7 @@ while (queue.length && nodes.length < MAXN && (Date.now() - t0) / 1000 < MAXT) {
     if (d && d.key === n.key && !why && !evs.some(e => /못|없음|닿지|거부|막/.test(e))) { nSame++; if (m.tier === 'direct' || m.tier === 'body') nSameP++; continue; }
     if (!d || d.key === n.key) { const w = why || evs.filter(e => /못|없음|닿지|거부|막/.test(e)).slice(-1)[0] || `끝 상태 ${mode()}`; { const k = `${m.type}: ${w}`.replace(/\(\d+cm\)|\d+cm/g, ''); failWhy.set(k, (failWhy.get(k) || 0) + 1); } if (m.tier === 'direct' || m.tier === 'body') probeMiss.push({ n: n.id, m, w }); (n.fails || (n.fails = [])).push(`${m.type}: ${w}`.slice(0, 80)); continue; }
     if (d.kind === 'stand' && d.y < n.y - 0.5 && n.kind === 'wall') { (n.fails || (n.fails = [])).push(`${m.type}: 떨어짐`); failWhy.set('떨어짐', (failWhy.get('떨어짐') || 0) + 1); continue; }
-    const r = addNode(d, { from: n.id, m }); edges.push({ a: n.id, b: r.n.id, type: m.type, tier: m.tier, merged: !!r.merged }); n.ok++;
+    const r = addNode(d, { from: n.id, m }); edges.push({ a: n.id, b: r.n.id, type: m.type, tier: m.tier, i: m.i, p: m.p && (m.p.toArray ? m.p.toArray() : m.p), merged: !!r.merged, ev: evs.slice(-4) }); n.ok++;
     if (r.fresh && r.n.summit) console.log(`  정상 도착 자세 ${r.n.id} (${((Date.now() - t0) / 1000).toFixed(0)}초 · 자세 ${nodes.length})`); }
   if (E.VERB || nExp % 100 === 0) console.log(`  펼침 ${nExp} · 자세 ${nodes.length} · 대기 ${queue.length} · 가장 높이 ${f2(Math.max(...nodes.map(x => x.top)))}m · ${((Date.now() - t0) / 1000).toFixed(0)}초`); }
 const tAll = (Date.now() - t0) / 1000;

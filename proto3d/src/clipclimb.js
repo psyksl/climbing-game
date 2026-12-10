@@ -522,7 +522,11 @@ function matchGrip(S, api, A, g, e, T) { const E = g.edge, ab = E.b.clone().sub(
   for (const sd of want === tc ? [want] : [want, tc]) { const t = to0 + sd * PK.MATCH_D; if (t < mg - 1e-6 || t > len - mg + 1e-6) continue; const p = E.a.clone().addScaledVector(u, t), g2 = { ...g, p }; return { to: api.anchorAt(S, e, g2), g: g2 }; }
   return { why: '두 손이 들어갈 자리가 없음' }; }
 // 고른 손발 하나를 옮기는 계획. 돌려주는 값 { seg, P, ... } 또는 { why }
-function pickPlan(S, api, A, k, T) { const n = A.n, hw1 = A.hw.map(p => p && p.clone()), g1 = A.g.slice(), fb1 = A.fb.map(p => p && p.clone()), e = k % 2; let to, footBox;
+function pickPlan(S, api, A, k, T) {
+  // p3d-0.22.10(맵 검사기가 찾음): 발도 다른 손도 바닥도 없이 한 손으로만 매달렸으면 그 손은 뗄 수 없다(사람은 못 함 — 전에는 하나뿐인 손이 1.2m 옆으로 옮겨졌다).
+  //   그 자리를 누르면 빈손이 잡으러 간다(같은 판정 — 미리보기도 이것을 씀). 빈손으로도 안 되면 그 까닭
+  if (k < 2 && A.hw[k] && !A.hw[1 - k] && !A.fb.some(Boolean) && !floorContacts(S, A).length) { const r = pickPlan(S, api, A, 1 - k, T); return r.why ? { ...r, why: `${LIMB[1 - k]}으로 잡아야 함(${LIMB[k]}은 하나뿐인 손) — ${r.why}` } : r; }
+  const n = A.n, hw1 = A.hw.map(p => p && p.clone()), g1 = A.g.slice(), fb1 = A.fb.map(p => p && p.clone()), e = k % 2; let to, footBox;
   if (k < 2) { const g = gripNear(S, api, T, n, PK.R_HAND); if (!g) return { why: '잡을 곳 없음' }; to = api.anchorAt(S, e, g);
     const m = matchOn(A, g, e) && to.distanceTo(A.hw[1 - e]) < PK.SEP_PICK ? matchGrip(S, api, A, g, e, T) : null; if (m && m.why) return m; let sep = PK.SEP_PICK; if (m) { to = m.to; g1[e] = m.g; sep = PK.MATCH_SEP; } else g1[e] = g;
     if (A.hw[e] && to.distanceTo(A.hw[e]) < 0.03) return { why: '이미 잡고 있음' }; if (A.hw[1 - e] && to.distanceTo(A.hw[1 - e]) < sep) return { why: '다른 손과 너무 붙음' }; hw1[e] = to; }
@@ -668,7 +672,7 @@ function pickTick(S, inp, dt, api, A) { const K = S.climb; if (A.mode === 'fence
     if (pl.why) { K.ccWhy = pl.why; api.note(S, 'cc', null, 0, `${LIMB[c.k]} 못 옮김: ${pl.why}`, pl.hint ? { hint: pl.hint.toArray().map(v => +v.toFixed(3)) } : undefined);
       // p3d-0.18.7: 닿지 않는 위쪽 홀드를 누른 손은 RESV_T 동안 예약 — 그 안에 Space로 뛰면 뛰는 동안 그 손이 그 홀드로 간다(옛 쉬운 조작의 예약과 같은 뜻). OLDCCHOP = 없음
       if (!c.impactCarry && !globalThis.OLDCCHOP && c.k < 2 && /닿/.test(pl.why) && c.p.y > Math.max(-99, ...A.hw.filter(Boolean).map(p => p.y)) - 0.05) { A.resv = { i: c.k, p: c.p.clone(), t: K.tick }; api.note(S, 'cc', null, 0, `${LIMB[c.k]} 예약: ${K5.RESV_T}초 안에 Space로 뛰면 잡으러 감`); } }
-    else { begin(S, A, 'move', pl.P, pl, CC.TB); A.t = 0; if (pl.cut) { A.ff = A.ff || [null, null]; for (const j of pl.cut) { if (A.fb[j]) A.ff[j] = A.fb[j].clone(); A.fb[j] = null; if (A.groundFeet) A.groundFeet[j] = false; } api.note(S, 'cc', null, 0, `${pl.cut.map(j => LIMB[2 + j]).join('·')} 떼고 당겨 뻗음`); } api.note(S, 'cc', null, 0, `${LIMB[c.k]} 옮김`, { clip: `${pl.name} [${pl.seg}]`, d: +pl.cost.toFixed(3), D: pl.mv.toArray().map(v => +v.toFixed(3)) }); K.ccWhy = null; return false; } }
+    else { begin(S, A, 'move', pl.P, pl, CC.TB); A.t = 0; if (pl.cut) { A.ff = A.ff || [null, null]; for (const j of pl.cut) { if (A.fb[j]) A.ff[j] = A.fb[j].clone(); A.fb[j] = null; if (A.groundFeet) A.groundFeet[j] = false; } api.note(S, 'cc', null, 0, `${pl.cut.map(j => LIMB[2 + j]).join('·')} 떼고 당겨 뻗음`); } api.note(S, 'cc', null, 0, `${LIMB[pl.k]} 옮김`, { clip: `${pl.name} [${pl.seg}]`, d: +pl.cost.toFixed(3), D: pl.mv.toArray().map(v => +v.toFixed(3)) }); K.ccWhy = null; return false; } }
   // WASD: 몸만 옮긴다(손발 그대로) — 닿는 범위·위아래 한계 안에서. 축마다 따로 보아 막힌 쪽만 멈춘다
   const cx = (inp.cx || 0) * (inp.cxSign || 1), cy = inp.cy || 0; if (inp.auto || (!cx && !cy)) { A.blockT = 0; return false; }
   const r = A.n.clone().negate().cross(UP), step = PK.V_BODY * dt; let moved = false, upBlocked = false, dnBlocked = false;
@@ -876,6 +880,8 @@ function joinAirCatch(S, api, A, click, carried = false) {
     if (!sameEdge(grip.g.edge, A.g[other]?.edge)) why = '다른 손과 너무 붙음';
     else { const match = matchGrip(S, api, A, grip.g, click.i, click.p); if (match.why) why = match.why; else { grip = airGrip(S, api, click, { n: A.n, g: match.g }); if (typeof grip === 'string') why = grip; } }
   }
+  // p3d-0.22.10: 잡은 직후(CATCH_T) 누른 둘째 손이 공중 잡기로는 닿지 않으면 보통 손 옮기기(몸 따라감 — 미리보기와 같은 판정)로 한 번 더 본다
+  if (why === '닿지 않음' && !carried) { A.cmd = { k: click.i, p: click.p.clone(), t: S.climb.tick }; return false; }
   if (why) { if (carried) return why; api.note(S, 'cc', 'hand', click.i, `${LIMB[click.i]} 잡지 못함: ${why}`); return false; }
   if (carried && worldPos(S.rig.bones[`hand.${click.i ? 'R' : 'L'}`]).distanceTo(grip.to) >= 0.02) { A.carryReach = { i: click.i, to: grip.to }; return '손을 뻗는 중'; }
   const cat = A.cat;
