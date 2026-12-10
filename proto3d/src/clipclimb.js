@@ -799,10 +799,9 @@ function bracedGroundPlan(S, api, P, O0, gi, i, n, yaw, floorY) {
   if (hw1[opposite].distanceTo(shoulders[opposite]) > approachReach) return null;
 
   const fb1 = ['L', 'R'].map(s => worldPos(B[`toe.${s}`]));
-  if (fb1.some(p => {
-    const stand = groundWalk(W, p.x, p.z, p.y, 0.02, 0.06);
-    return !stand.box || Math.abs(stand.y - p.y) > BRACED_ENTER.footTolerance;
-  })) return null;
+  // p3d-0.22.12 모서리 끝에 서면 발끝이 면 밖으로 나간다(부두 R8 21.6m 섬 → 22.8m 착지 — 사람은 발끝을 내밀고 선다) — 발끝 아니면 발목 아래가 디디면 된다
+  const onGround = p => { const stand = groundWalk(W, p.x, p.z, p.y, 0.02, 0.06); return stand.box && Math.abs(stand.y - p.y) <= BRACED_ENTER.footTolerance; };
+  if (fb1.some((p, e) => !onGround(p) && !onGround(worldPos(B[`foot.${'LR'[e]}`]).setY(p.y)))) return null;
   // 지면에 체중을 싣고 낮은 창턱을 잡을 때는, 매달림의 손 높이 제한 대신 서 있던 자세의 가슴 높이까지 허용한다.
   const groundChest = globalThis.OLDCCBRACEHEIGHT ? undefined : hips.y + F.chest.y - F.hips.y;
   const groundAnkle = groundChest === undefined ? null : ['L', 'R'].map((s, e) => worldPos(B[`foot.${s}`]).sub(fb1[e]));

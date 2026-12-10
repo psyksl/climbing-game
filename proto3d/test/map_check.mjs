@@ -60,6 +60,7 @@ function wallMoves(n) { { const A = K().act; if (E.VERB > 1) console.log(`  벽 
 const standOk = (x, z, s) => { const g = groundWalk(world, x, z, s + 0.3); if (!g.box || Math.abs(g.y - s) > 0.35) return false; for (const y of [s + 0.5, s + 1.2]) if (world.boxes.some(b => b.kind !== 'floor' && x > b.min.x - 0.2 && x < b.max.x + 0.2 && z > b.min.z - 0.2 && z < b.max.z + 0.2 && y > b.min.y && y < b.max.y)) return false; return true; };
 function standMoves(n) { const b = sim.body.pos.clone(), s = b.y, out = [], R = 9;
   // 땅에서 손 잡기(클릭 — 다가가 붙음) · 높은 턱은 Space 모았다 뛰어 잡기 — 2m 칸마다 하나
+  //   p3d-0.22.12 뛰어 잡기는 턱 앞 0.3m에서 뜀(0.5m면 2.7m 턱에 못 닿음 — 부두 R8 20.1m 섬 → 22.8m 받침. 0.25~0.35m에서 잡힘)
   //   다가설 자리(턱 앞 0.5m)가 지금 면과 같은 높이로 걸어 닿는 땅이고 몸이 들어갈 틈이 있을 때만(아니면 걸어 보지 않음)
   const seen = new Set(); for (const { p, e } of edgePts((p, e) => Math.abs(e.n.y) < 0.5 && p.y > s + 1.1 && p.y < s + 3.3 && Math.hypot(p.x - b.x, p.z - b.z) < R && standOk(p.x + e.n.x * 0.5, p.z + e.n.z * 0.5, s), 1.0).sort((u, v) => Math.hypot(u.p.x - b.x, u.p.z - b.z) - Math.hypot(v.p.x - b.x, v.p.z - b.z))) { const k = `${q(p.x, 2)},${q(p.y - s, 1)},${q(p.z, 2)},${e.n.x},${e.n.z}`; if (seen.has(k)) continue; seen.add(k);
     out.push({ type: p.y < s + 2.35 ? 'grab' : 'jumpgrab', p: p.toArray(), n: [e.n.x, e.n.z], tier: p.y < s + 2.35 ? 'ground' : 'jump' }); }
@@ -75,7 +76,7 @@ function standMoves(n) { const b = sim.body.pos.clone(), s = b.y, out = [], R = 
 function doMove(m) { evs = [];
   if (m.type === 'hand' || m.type === 'foot') cmd(m.type, m.i, m.p);
   else if (m.type === 'W') holdKey({ cy: 1, mz: -1 }, 2.5);
-  else if (m.type === 'grab' || m.type === 'jumpgrab') { const [nx, nz] = m.n; if (!walkTo(m.p[0] + nx * 0.5, m.p[2] + nz * 0.5)) return '못 걸어감'; run(10, { mx: -nx, mz: -nz }); run(20);
+  else if (m.type === 'grab' || m.type === 'jumpgrab') { const [nx, nz] = m.n, ap = m.type === 'grab' ? 0.5 : 0.3; if (!walkTo(m.p[0] + nx * ap, m.p[2] + nz * ap)) return '못 걸어감'; run(10, { mx: -nx, mz: -nz }); run(20);
     if (m.type === 'grab') cmd('hand', 0, m.p); else { run(40, { jump: true, look: m.p }); run(1, { jump: true, look: m.p, cmd: [{ type: 'hand', i: 0, p: m.p, hold: true }] }); run(60, { jump: true, look: m.p }); run(1, { jump: false }); let w = 0; while (w++ < 240 && !(K().act && K().act.kind === 'cc' && mode() !== 'ground')) run(1); settle(); } }
   else if (m.type === 'step') { if (!walkTo(m.to[0], m.to[1])) { for (let t = 0; t < 360 && !(K().act && K().act.step); t++) { const b = sim.body.pos, dx = m.to[0] - b.x, dz = m.to[1] - b.z, d = Math.hypot(dx, dz) || 1; run(1, { mx: dx / d, mz: dz / d }); } settle(); run(30); } }
   else if (m.type === 'walk') { walkTo(m.to[0], m.to[1], 0.3); }
