@@ -11,6 +11,7 @@ import { makeClimb, command, stepClimb, poseClimb, groundHands, outBlend, afterP
 import {observeImpact,watchImpact,stepImpact,clearImpact} from './impact.js';
 import {impactGrabTick} from './impactgrab.js';
 import { DIM } from './rig.js';
+import { snapSave, snapLoad } from './simsnap.js';
 
 // clips = 캡처 동작 자료(없으면 null → 자작 모션만). S.useClip으로 두 모션을 바꾼다(자료가 있을 때만).
 // 벽 문맥(W2): 손이 턱을 잡으면 S.climb.on. 그동안은 지상 이동 대신 climb.js의 물리·자세가 돈다. 손을 다 놓으면 속도를 그대로 가지고 지상 이동으로 돌아온다.
@@ -80,6 +81,9 @@ export function makeSim(rig, world, clips = null, acts = null) {
     S.gw[i] += (gwT - S.gw[i]) * (1 - Math.exp(-(gwT > S.gw[i] ? 12 : 20) * dt)); } };
   // 설정이 실제로 켜는 것(계산과 같은 식 — climb.js optEffect). 화면 표시와 시험 기록이 읽는다
   S.effect = () => ({ ...optEffect(S.opt), posture: S.climb ? S.climb.post : null });
+  // p3d-0.22.9 계산 상태 저장·되돌리기(맵 검사기 — 시험 도구만). 시야 상자 목록(cull)도 같이 — 되돌린 뒤 같은 걸음이 같은 결과
+  S.save = () => snapSave(S, { viewAt, boxes: view.boxes });
+  S.load = s => { const x = snapLoad(S, s); viewAt = x.viewAt; if (big) { view.boxes = x.boxes; view.edges = null; view.edgesN = -1; } };
   S.reset();
   return S;
 }

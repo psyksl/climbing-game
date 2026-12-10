@@ -1,0 +1,126 @@
+// p3d-0.22.9 맵 검사기(맵 설계 계획 2단계) — 스크립트 입력(사람 손 아님).
+//   게임과 같은 설정으로 시작 자리에서 실제 입력(손 클릭 · 발 클릭 · W · 걷기 · 뛰어 잡기 · 배관)을 넣어 갈 수 있는 자세를 넓게 찾는다.
+//   자세마다 계산 상태를 저장해 두고(sim.save — p3d-0.22.9) 거기서 다음 동작을 하나씩 해 본다. 판정은 모두 게임 걸음(손발이 실제로 잡고 디딤 · 몸 충돌 포함).
+//   찾은 자세와 이동으로 그래프를 만들고: 정상(도착 지붕)까지 이어지는 자세(살아 있음) · 높이 경계마다 정상까지 이어지는 서로 떨어진 통로 수 · 합류점(서는 면) · 막다른 곳 · 이동 단계(닿는 범위 단계표).
+//   한계(문서에 적음): 자세는 칸(가로 1m · 높이 0.5m)마다 몇 개만 펼친다 · 벽에서 뛰어 잡기는 아직 안 함 · 발은 모서리 윗면과 벽면 몇 점만 해 본다.
+// 사용: [MAP=quay] [MAXN=2500] [MAXT=1800(초)] [CELL=3] [OUT=파일.json] [VERB=1] node test/map_check.mjs
+import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
+const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href), E = process.env;
+const THREE = await import('three'); const { buildCharacter, DIM } = await imp('rig.js'), { makeSim } = await imp('sim.js'), { makeAlleyWorld, alleyLanded } = await imp('alley.js'), { reachProbe } = await imp('climb.js');
+const { poles } = await imp('pole.js'), { walkable, groundWalk } = await imp('world.js');
+const UTA = path.join(HERE, '../assets_local/uta'); if (!fs.existsSync(path.join(UTA, 'acts_merged.json'))) { console.log('받은 동작 자료 없음'); process.exit(0); }
+const ACTS = JSON.parse(fs.readFileSync(path.join(UTA, 'acts_merged.json'), 'utf8')), CLIPS = JSON.parse(fs.readFileSync(path.join(UTA, 'clips_uta.json'), 'utf8'));
+const MAPS = { quay: '부두사무동_R7', alley: '골목_p3d-0.17.38', pump: '양수장_p3d-0.20.0' }, DIR = path.join(HERE, '../docs', MAPS[E.MAP || 'quay']), rd = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
+const trav = fs.existsSync(path.join(DIR, 'traversal.json')) ? rd('traversal.json') : null;
+const world = makeAlleyWorld({ map: rd('alley-map.json'), coll: rd('alley-collision.json'), trav }, { gripAll: true }), rig = buildCharacter(), sim = makeSim(rig, world, CLIPS, ACTS);
+const OPT = { clipClimb: true, ccPick: true, topUta: true, topClip: true, posture: 'fb', powerJump: true, relJump: true, bodyKeys: true };
+const V = (x, y, z) => new THREE.Vector3(x, y, z), f2 = v => v.toFixed(2), ARM = DIM.upperArm + DIM.foreArm, K = () => sim.climb;
+sim.reset(world.spawn); Object.assign(sim.opt, OPT);
+// ---- 입력(m2_quay_run과 같은 꼴)
+let evs = []; const mode = () => { const k = K(); return k.act ? (k.act.kind === 'cc' ? k.act.mode : k.act.kind) : k.on ? 'wall' : 'ground'; };
+const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { const cmd = inp.cmd && i === 0 ? inp.cmd : [], x = { mx: 0, mz: 0, cx: 0, cy: 0, ...inp, cmd }; sim.step(x); for (const e of K().events) if (e.type === 'cc' || e.type === 'mantle' || e.why) evs.push(e.why || e.type); } };
+const settle = () => { let w = 0; while (mode() !== 'idle' && mode() !== 'ground' && w < 900) { run(1); w++; } run(6); };
+const cmd = (type, i, p) => { run(1, { look: p, cmd: [{ type, i, p, hold: true }] }); for (let w = 0; w < 240 && mode() === 'ground'; w++) run(1, { look: p }); settle(); };
+const holdKey = (k, sec) => { for (let i = 0; i < Math.round(sec * 120); i++) { run(1, k); const a = K().act; if (a && a.kind !== 'cc') { for (let j = 0; j < 900 && mode() !== 'ground'; j++) run(1, k); break; } } settle(); };
+const walkTo = (x, z, tol = 0.1) => { let best = 1e9, still = 0; for (let t = 0; t < 2400; t++) { const b = sim.body.pos, dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz); if (d < tol || mode() !== 'ground') break;
+    if (d < best - 0.01) { best = d; still = 0; } else if (++still > 180) return false; const k = Math.min(1, d / 0.4 + 0.25); run(1, { mx: dx / d * k, mz: dz / d * k }); } run(30); return mode() === 'ground'; };
+// ---- 상태
+const landed = () => alleyLanded(world, sim.body, K().on || K().act);
+const standBox = () => { const p = sim.body.pos; let best = null; for (const b of world.boxes) if (p.x >= b.min.x - 0.05 && p.x <= b.max.x + 0.05 && p.z >= b.min.z - 0.05 && p.z <= b.max.z + 0.05 && Math.abs(b.max.y - p.y) < 0.04 && (!best || b.max.y > best.max.y)) best = b; return best; };
+const boxId = b => (b ? `${b.name || b.kind}@${f2(b.min.x)},${f2(b.min.z)}` : '?');
+const CELL = +(E.CELL || 3), q = (v, s) => Math.round(v / s);
+function describe() { const m = mode(), b = sim.body.pos;
+  if (m === 'ground' && sim.body.onGround) { const sb = standBox(); return { kind: 'stand', key: `S:${boxId(sb)}:${q(b.x, 3)},${q(b.z, 3)}`, cell: `S:${boxId(sb)}:${q(b.x, 3)},${q(b.z, 3)}`, y: b.y, top: b.y, pos: b.toArray(), box: sb ? sb.name || sb.kind : '?', summit: landed() }; }
+  const A = K().act; if (m === 'idle' && A && A.kind === 'cc') { const hw = A.hw.map(p => p && p.toArray()), fb = A.fb.map(p => p && p.toArray()), top = Math.max(...A.hw.filter(Boolean).map(p => p.y));
+    return { kind: 'wall', key: `W:${hw.map(p => (p ? p.map(v => q(v, 0.3)).join(',') : '-')).join('|')}/${fb.map(p => (p ? q(p[1], 0.4) : '-')).join('|')}`, cell: `W:${q(b.x, 1)},${q(b.y, 0.5)},${q(b.z, 1)}`, y: b.y, top, pos: b.toArray(), hw, fb, summit: false }; }
+  return null; }
+const nodes = [], byKey = new Map(), cellN = new Map(), edges = [], queue = []; let nExp = 0;
+function addNode(d, via) { let n = byKey.get(d.key); if (n) return { n, fresh: false };
+  const c = cellN.get(d.cell) || []; if (c.length >= (d.kind === 'stand' ? 1 : CELL)) return { n: c[0], fresh: false, merged: true };
+  n = { id: nodes.length, ...d, snap: sim.save(), via }; nodes.push(n); byKey.set(d.key, n); c.push(n); cellN.set(d.cell, c); if (!d.summit) queue.push(n); return { n, fresh: true }; }
+// ---- 이동 후보
+const TIER = { direct: 0, body: 1, wasd: 2, jump: 3, ground: 1, walk: 0, up: 1, pole: 1, step: 1 };
+const edgePts = (filter, step) => { const out = []; for (const e of reachProbe.edges(sim)) { const ab = e.b.clone().sub(e.a), L = ab.length(); if (L < 0.08) continue; const m = Math.min(0.06, L / 2), k = Math.max(1, Math.floor((L - 2 * m) / step));
+  for (let j = 0; j <= k; j++) { const p = e.a.clone().addScaledVector(ab, (m + (L - 2 * m) * (k ? j / k : 0.5)) / L); if (filter(p, e)) out.push({ p, e }); } } return out; };
+function wallMoves(n) { { const A = K().act; if (E.VERB > 1) console.log(`  벽 자세 ${n.id} n ${A.n.toArray().map(f2)} hw ${JSON.stringify(n.hw)} 모서리 ${reachProbe.edges(sim).length}`); } const A = K().act, sh = ['L', 'R'].map(s => rig.bones[`upperArm.${s}`].getWorldPosition(V(0, 0, 0))), out = [], hy = Math.min(...A.hw.filter(Boolean).map(p => p.y)), hip = sim.body.pos;
+  // 손: 어깨에서 팔 + 0.8m 안의 모서리 점(0.35m 간격) → 클릭 판정(ccReach)이 그냥·몸인 것 · 손마다 위 셋(가로로 퍼지게) · 옆 둘(왼·오른)
+  for (const i of [0, 1]) { const C = [];
+    for (const { p, e } of edgePts((p, e) => e.n.dot(A.n) > 0.7 && p.distanceTo(sh[i]) < ARM + 0.8 && !(A.hw[i] && p.distanceTo(A.hw[i]) < 0.2), 0.35)) { const r = reachProbe.limb(sim, i, p); if (E.VERB > 1) console.log(`    손${i} ${p.toArray().map(f2)} ${r.tier} ${r.why || ''}`); if (r.tier === 'direct' || r.tier === 'body') C.push({ p, tier: r.tier, dy: p.y - (A.hw[i] ? A.hw[i].y : hy), dx: p.clone().sub(hip).dot(V(-A.n.z, 0, A.n.x)) }); else if (r.tier === 'wasd') n.wasd = (n.wasd || 0) + 1; }
+    const up = C.filter(c => c.dy > 0.15).sort((a, b) => b.dy - a.dy), pick = [];
+    for (const c of up) if (pick.length < 3 && pick.every(o => Math.abs(o.dx - c.dx) > 0.3 || Math.abs(o.dy - c.dy) > 0.3)) pick.push(c);
+    const side = C.filter(c => Math.abs(c.dy) <= 0.15); for (const s of [-1, 1]) { const c = side.filter(c => c.dx * s > 0.2).sort((a, b) => Math.abs(b.dx) - Math.abs(a.dx))[0]; if (c) pick.push(c); }
+    for (const c of pick) out.push({ type: 'hand', i, p: c.p.toArray(), tier: c.tier }); }
+  // 발: 손 아래 0.4~1.9m · 몸에서 가로 0.7m 안의 모서리 윗면 점 + 벽면(몸 아래 세 높이) → 클릭 판정이 그냥·몸 · 발마다 높은 쪽 셋
+  for (const i of [0, 1]) { const C = [], pts = edgePts((p, e) => e.n.dot(A.n) > 0.7 && p.y < hy - 0.4 && p.y > hy - 1.9 && Math.hypot(p.x - hip.x, p.z - hip.z) < 1.0, 0.3).map(o => o.p);
+    for (const dy of [-0.5, -0.8, -1.1]) pts.push(V(hip.x + (i ? -0.15 : 0.15) * A.n.z, hip.y + dy, hip.z + (i ? 0.15 : -0.15) * A.n.x).addScaledVector(A.n, -0.35));
+    for (const p of pts) { const r = reachProbe.limb(sim, 2 + i, p); if (r.tier === 'direct' || r.tier === 'body') C.push({ p, tier: r.tier }); }
+    C.sort((a, b) => b.p.y - a.p.y); const pick = []; for (const c of C) if (pick.length < 3 && pick.every(o => o.p.distanceTo(c.p) > 0.25)) pick.push(c);
+    for (const c of pick) out.push({ type: 'foot', i, p: c.p.toArray(), tier: c.tier }); }
+  out.push({ type: 'W', tier: 'up' }); return out; }
+const standOk = (x, z, s) => { const g = groundWalk(world, x, z, s + 0.3); if (!g.box || Math.abs(g.y - s) > 0.35) return false; for (const y of [s + 0.5, s + 1.2]) if (world.boxes.some(b => b.kind !== 'floor' && x > b.min.x - 0.2 && x < b.max.x + 0.2 && z > b.min.z - 0.2 && z < b.max.z + 0.2 && y > b.min.y && y < b.max.y)) return false; return true; };
+function standMoves(n) { const b = sim.body.pos.clone(), s = b.y, out = [], R = 9;
+  // 땅에서 손 잡기(클릭 — 다가가 붙음) · 높은 턱은 Space 모았다 뛰어 잡기 — 2m 칸마다 하나
+  //   다가설 자리(턱 앞 0.5m)가 지금 면과 같은 높이로 걸어 닿는 땅이고 몸이 들어갈 틈이 있을 때만(아니면 걸어 보지 않음)
+  const seen = new Set(); for (const { p, e } of edgePts((p, e) => Math.abs(e.n.y) < 0.5 && p.y > s + 1.1 && p.y < s + 3.3 && Math.hypot(p.x - b.x, p.z - b.z) < R && standOk(p.x + e.n.x * 0.5, p.z + e.n.z * 0.5, s), 1.0).sort((u, v) => Math.hypot(u.p.x - b.x, u.p.z - b.z) - Math.hypot(v.p.x - b.x, v.p.z - b.z))) { const k = `${q(p.x, 2)},${q(p.y - s, 1)},${q(p.z, 2)},${e.n.x},${e.n.z}`; if (seen.has(k)) continue; seen.add(k);
+    out.push({ type: p.y < s + 2.35 ? 'grab' : 'jumpgrab', p: p.toArray(), n: [e.n.x, e.n.z], tier: p.y < s + 2.35 ? 'ground' : 'jump' }); }
+  // 낮은 단 올라서기 · 이어진 다른 면: 설 수 있는 윗면 s+0.1~1.05 · 가로 R 안 — 상자마다 가까운 점으로 걸어 들어감
+  for (const x of world.boxes) { if (x.kind === 'floor' || !walkable(x) || x.max.y < s + 0.1 || x.max.y > s + 1.05 || (x.max.x - x.min.x) < 0.5 || (x.max.z - x.min.z) < 0.5) continue; const cx = THREE.MathUtils.clamp(b.x, x.min.x + 0.3, x.max.x - 0.3), cz = THREE.MathUtils.clamp(b.z, x.min.z + 0.3, x.max.z - 0.3);
+    if (Math.hypot(cx - b.x, cz - b.z) < R && standOk(cx, cz, x.max.y)) out.push({ type: 'step', to: [cx, cz], box: x.name, tier: 'step' }); }
+  // 배관(세로 물체): 붙어 오름 → 꼭대기에서 A·D
+  for (const L of poles(world)) if (Math.hypot(L.axis.x - b.x, L.axis.z - b.z) < R && L.bottom < s + 1.5 && L.top > s + 1.8) for (const cx of [-1, 1]) out.push({ type: 'pole', id: L.id || 'pole', ax: [L.axis.x, L.axis.z], n: [L.n.x, L.n.z], cx, tier: 'pole' });
+  // 같은 면의 다른 곳으로 걷기(6m 간격 — 면이 넓을 때)
+  const sb = standBox(); if (sb && sb.kind === 'floor') for (const [dx, dz] of [[6, 0], [-6, 0], [0, 6], [0, -6]]) if (standOk(b.x + dx, b.z + dz, s)) out.push({ type: 'walk', to: [b.x + dx, b.z + dz], tier: 'walk' });
+  return out; }
+// ---- 이동 해 보기(그 자세의 저장에서)
+function doMove(m) { evs = [];
+  if (m.type === 'hand' || m.type === 'foot') cmd(m.type, m.i, m.p);
+  else if (m.type === 'W') holdKey({ cy: 1, mz: -1 }, 2.5);
+  else if (m.type === 'grab' || m.type === 'jumpgrab') { const [nx, nz] = m.n; if (!walkTo(m.p[0] + nx * 0.5, m.p[2] + nz * 0.5)) return '못 걸어감'; run(10, { mx: -nx, mz: -nz }); run(20);
+    if (m.type === 'grab') cmd('hand', 0, m.p); else { run(40, { jump: true, look: m.p }); run(1, { jump: true, look: m.p, cmd: [{ type: 'hand', i: 0, p: m.p, hold: true }] }); run(60, { jump: true, look: m.p }); run(1, { jump: false }); let w = 0; while (w++ < 240 && !(K().act && K().act.kind === 'cc' && mode() !== 'ground')) run(1); settle(); } }
+  else if (m.type === 'step') { if (!walkTo(m.to[0], m.to[1])) { for (let t = 0; t < 360 && !(K().act && K().act.step); t++) { const b = sim.body.pos, dx = m.to[0] - b.x, dz = m.to[1] - b.z, d = Math.hypot(dx, dz) || 1; run(1, { mx: dx / d, mz: dz / d }); } settle(); run(30); } }
+  else if (m.type === 'walk') { walkTo(m.to[0], m.to[1], 0.3); }
+  else if (m.type === 'pole') { const [ax, az] = m.ax, [nx, nz] = m.n; if (!walkTo(ax + nx * 0.6, az + nz * 0.6)) return '못 걸어감'; const p = [ax, sim.body.pos.y + 1.3, az]; run(1, { cmd: [{ type: 'hand', i: 1, p, w: p }] });
+    let on = false; for (let t = 0; t < 20 * 120; t++) { const A = K().act || {}; const top = !!(A.pole && A.topWhy); run(1, top ? { cx: m.cx } : { cy: 1 }); if ((K().act || {}).pole) on = true; if (on && mode() === 'ground') break; } settle(); run(60); if (!on) return '배관에 못 붙음'; }
+  return null; }
+// ---- 탐색
+const t0 = Date.now(), MAXN = +(E.MAXN || 2500), MAXT = +(E.MAXT || 1800); run(30);
+addNode(describe(), null);
+const failWhy = new Map(), probeMiss = [];
+while (queue.length && nodes.length < MAXN && (Date.now() - t0) / 1000 < MAXT) { const n = queue.shift(); sim.load(n.snap); nExp++; n.done = true;
+  const moves = n.kind === 'wall' ? wallMoves(n) : standMoves(n); n.tried = moves.length; n.ok = 0;
+  for (const m of moves) { sim.load(n.snap); const why = doMove(m), d = why ? null : describe();
+    if (!d || d.key === n.key) { const w = why || evs.filter(e => /못|없음|닿지|거부|막/.test(e)).slice(-1)[0] || (d ? '그대로' : `끝 상태 ${mode()}`); { const k = `${m.type}: ${w}`.replace(/\(\d+cm\)|\d+cm/g, ''); failWhy.set(k, (failWhy.get(k) || 0) + 1); } if (m.tier === 'direct' || m.tier === 'body') probeMiss.push({ n: n.id, m, w }); (n.fails || (n.fails = [])).push(`${m.type}: ${w}`.slice(0, 80)); continue; }
+    if (d.kind === 'stand' && d.y < n.y - 0.5 && n.kind === 'wall') { (n.fails || (n.fails = [])).push(`${m.type}: 떨어짐`); failWhy.set('떨어짐', (failWhy.get('떨어짐') || 0) + 1); continue; }
+    const r = addNode(d, { from: n.id, m }); edges.push({ a: n.id, b: r.n.id, type: m.type, tier: m.tier, merged: !!r.merged }); n.ok++;
+    if (r.fresh && r.n.summit) console.log(`  정상 도착 자세 ${r.n.id} (${((Date.now() - t0) / 1000).toFixed(0)}초 · 자세 ${nodes.length})`); }
+  if (E.VERB || nExp % 100 === 0) console.log(`  펼침 ${nExp} · 자세 ${nodes.length} · 대기 ${queue.length} · 가장 높이 ${f2(Math.max(...nodes.map(x => x.top)))}m · ${((Date.now() - t0) / 1000).toFixed(0)}초`); }
+const tAll = (Date.now() - t0) / 1000;
+// ---- 그래프 읽기
+const out = new Map(), inn = new Map(); for (const e of edges) { (out.get(e.a) || out.set(e.a, []).get(e.a)).push(e); (inn.get(e.b) || inn.set(e.b, []).get(e.b)).push(e); }
+const live = new Set(nodes.filter(n => n.summit).map(n => n.id)); { const st = [...live]; while (st.length) { const v = st.pop(); for (const e of inn.get(v) || []) if (!live.has(e.a)) { live.add(e.a); st.push(e.a); } } }
+const summit = nodes.filter(n => n.summit), topY = Math.max(...nodes.map(n => n.y));
+console.log(`\n맵 ${E.MAP || 'quay'} · 자세 ${nodes.length}(펼친 것 ${nExp} · 남은 대기 ${queue.length}) · 이동 ${edges.length} · ${tAll.toFixed(0)}초 · 정상 자세 ${summit.length} · 살아 있는 자세 ${live.size}`);
+// 가장 적은 이동으로 정상까지(그리고 그 길의 단계)
+const path0 = (() => { const prev = new Map([[0, null]]), Q = [0]; while (Q.length) { const v = Q.shift(); if (nodes[v].summit) { const P = []; let x = v; while (prev.get(x)) { P.unshift(prev.get(x)); x = prev.get(x).a; } return P; } for (const e of out.get(v) || []) if (!prev.has(e.b)) { prev.set(e.b, e); Q.push(e.b); } } return null; })();
+if (path0) { const c = {}; for (const e of path0) c[e.type] = (c[e.type] || 0) + 1; console.log(`가장 짧은 길: 이동 ${path0.length} (${Object.entries(c).map(([k, v]) => `${k} ${v}`).join(' · ')}) · 서는 면: ${path0.map(e => nodes[e.b]).filter(n => n.kind === 'stand').map(n => `${n.box}(${f2(n.y)})`).filter((v, i, a) => a.indexOf(v) === i).join(' → ')}`); }
+else console.log('정상까지 이어진 길 없음');
+// 높이 경계마다 통로: 살아 있는 이동 중 경계를 넘는 것(아래 → 위) · 경계 ±0.75m 안의 살아 있는 자세를 가로 1.2m 안이면 같은 통로로 묶음(옆으로 이어진 것은 하나)
+const H = (E.BANDS || '1,3,6,9,12,15,18,21,24').split(',').map(Number), hz = (a, b) => Math.hypot(a.pos[0] - b.pos[0], a.pos[2] - b.pos[2]);
+const bands = H.map(h => { const cross = edges.filter(e => live.has(e.a) && live.has(e.b) && nodes[e.a].y < h && nodes[e.b].y >= h), win = nodes.filter(n => live.has(n.id) && Math.abs(n.y - h) < 0.75);
+  for (const e of cross) for (const v of [nodes[e.a], nodes[e.b]]) if (!win.includes(v)) win.push(v);
+  const par = new Map(win.map(n => [n.id, n.id])), f = x => { while (par.get(x) !== x) x = par.get(x); return x; };
+  for (let i = 0; i < win.length; i++) for (let j = i + 1; j < win.length; j++) if (hz(win[i], win[j]) < 1.2) par.set(f(win[i].id), f(win[j].id));
+  for (const e of cross) par.set(f(e.a), f(e.b)); const G = new Map(); for (const e of cross) { const r = f(e.b); if (!G.has(r)) G.set(r, []); G.get(r).push(nodes[e.b]); }
+  return { h, n: G.size, at: [...G.values()].map(L => `x ${f2(Math.min(...L.map(v => v.pos[0])))}~${f2(Math.max(...L.map(v => v.pos[0])))} z ${f2(L[0].pos[2])}`) }; });
+console.log(`\n높이(몸)   정상까지 이어진 통로 · 자리`); for (const b of bands) console.log(`${String(b.h).padStart(4)}m   ${String(b.n).padStart(3)}   ${b.at.join(' | ')}`);
+// 합류점: 살아 있는 서는 면 중 서로 다른 아래 통로(들어온 이동의 출발 자세가 가로 2m 넘게 떨어짐)가 둘 이상 모이는 곳
+const merges = []; { const S = new Map(); for (const n of nodes) if (n.kind === 'stand' && live.has(n.id)) { const k = n.box; if (!S.has(k)) S.set(k, []); S.get(k).push(n); }
+  for (const [k, L] of S) { const src = L.flatMap(n => (inn.get(n.id) || []).map(e => nodes[e.a]).filter(v => v.kind === 'wall' || v.box !== k)), grp = []; for (const v of src) if (!grp.some(g => hz(g, v) < 2)) grp.push(v); if (grp.length >= 2) merges.push(`${k}(${f2(L[0].y)}m — 들어오는 길 ${grp.length})`); } }
+console.log(`합류점(서는 면): ${merges.join(' · ') || '없음'}`);
+// 막다른 곳: 펼쳤는데 정상으로 못 이어지는 자세 중 높은 것(위로 실패한 까닭)
+const dead = nodes.filter(n => n.done && !live.has(n.id)).sort((a, b) => b.top - a.top).slice(0, 8);
+console.log(`막다른 곳(높은 순): ${dead.map(n => `\n  ${n.kind === 'wall' ? '벽' : '섬'} 손 ${f2(n.top)}m 몸 ${n.pos.map(f2).join(',')} · 해 본 ${n.tried} 된 ${n.ok} · ${(n.fails || []).slice(0, 3).join(' / ')}`).join('')}`);
+const tc = {}; for (const e of edges.filter(e => live.has(e.a) && live.has(e.b))) tc[e.tier] = (tc[e.tier] || 0) + 1;
+console.log(`클릭 판정은 됨인데 실제로 안 된 이동 ${probeMiss.length} / 판정 됨 ${edges.filter(e => e.tier === 'direct' || e.tier === 'body').length + probeMiss.length}: ${[...probeMiss.reduce((M, x) => M.set(x.w, (M.get(x.w) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+console.log(`살아 있는 이동의 단계: ${Object.entries(tc).map(([k, v]) => `${k} ${v}`).join(' · ')} · 실패 까닭 많은 순: ${[...failWhy].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+if (E.OUT) fs.writeFileSync(E.OUT, JSON.stringify({ map: E.MAP || 'quay', t: tAll, nodes: nodes.map(({ snap, ...n }) => ({ ...n, live: live.has(n.id) })), edges, bands, merges, probeMiss }, null, 0));
