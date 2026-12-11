@@ -22,7 +22,7 @@ import { groundWalk } from './world.js';
 import { arenaInside } from './arena.js';
 import { ladderEnter, ladderStep } from './ladder.js';
 import { GRID_PAD, cellBoxes } from './boxgrid.js';
-import { terrSolid, terrSolidBox } from './terrain.js';
+import { terrSolid, terrSolidBox, terrRay, terrBox } from './terrain.js';
 import { poleEnter, poleStep } from './pole.js';
 import { duckEnter, duckStep } from './duck.js';
 import { stepEnter, stepStep } from './stepup.js';
@@ -56,8 +56,10 @@ const nearBoxes = (W, p, r) => r > GRID_PAD ? W.boxes.filter(x => x.kind !== 'fl
 const clearNeed = (W, p0, n, r) => { const p = p0.clone(); for (let it = 0; it < 3; it++) { const x = solid(W, p, r); if (!x) break; const fr = Math.max(x.min.x * n.x, x.max.x * n.x) + Math.max(x.min.z * n.z, x.max.z * n.z), s = fr + r - p.dot(n); if (s <= 0 || s > CC.CLEAR_MAX) break; p.addScaledVector(n, s + 1e-3); } return p.sub(p0).dot(n); };
 const clearOut = (W, A, k, p, n, r, dt) => { if (globalThis.OLDCCCLEAR) return p; A.clr = A.clr || [0, 0, 0, 0]; const want = clearNeed(W, p, n, r), dv = CC.CLEAR_V * dt; A.clr[k] += Math.max(-dv, Math.min(dv, want - A.clr[k])); return p.addScaledVector(n, A.clr[k]); };
 // 반직선과 상자들: 가장 가까운 면(t · 면의 바깥 방향)
+// p3d-0.23.1 면 지형(world.terrain)이면 바위 면도 본다 — 발은 바위 어디에나(손 턱이 아닌 면에 비비기 · 턱 윗면 디딤). 손 턱 상자(terrHold)는 면에 이미 있는 모양이라 빼고 면으로
 function rayBoxes(W, o, d, maxT, skipFloor = true) { let best = null;
-  for (const x of W.boxes) { if (skipFloor && x.kind === 'floor') continue; let t0 = 0, t1 = maxT, ax = -1, sg = 0;
+  if (W.terrain) { const s = terrRay(W.terrain, o, o.clone().addScaledVector(d, maxT)); if (s < 1) { const N = W.terrain.N, t = W.terrain.hitTri, n = V(N[t * 3], N[t * 3 + 1], N[t * 3 + 2]), p = o.clone().addScaledVector(d, s * maxT); best = { t: s * maxT, n, box: terrBox(p.x, p.y, p.z, n) }; } }
+  for (const x of W.boxes) { if (skipFloor && x.kind === 'floor') continue; if (W.terrain && x.terrHold != null) continue; let t0 = 0, t1 = maxT, ax = -1, sg = 0;
     for (const [k, i] of [['x', 0], ['y', 1], ['z', 2]]) { const dk = d[k], ok = o[k]; if (Math.abs(dk) < 1e-9) { if (ok < x.min[k] || ok > x.max[k]) { t0 = 9; break; } continue; }
       let a = (x.min[k] - ok) / dk, b = (x.max[k] - ok) / dk; if (a > b) [a, b] = [b, a]; if (a > t0) { t0 = a; ax = i; sg = dk > 0 ? -1 : 1; } if (b < t1) t1 = b; if (t0 > t1) break; }
     if (t0 <= t1 && t0 < maxT && ax >= 0 && (!best || t0 < best.t)) { const n = V(); n.setComponent(ax, sg); best = { t: t0, n, box: x }; } }
@@ -537,7 +539,7 @@ function pickPlan(S, api, A, k, T) {
     // 발볼 공이 지형에 들면(튀어나온 판 바로 밑 · 턱 윗면에 걸침) 6cm 안에서 가까운 쪽부터 위·아래로 틈을 찾는다 — 그 자리에 두면 끝 걸음에 빼던 발이 10cm 튀었다. OLDCCFOOTGAP = 전처럼
     if (!globalThis.OLDCCFOOTGAP && solid(S.worldAll || S.world, to, CC.CLEAR_RF)) { let ok = false; for (let i = 1; i <= 12 && !ok; i++) { const dy = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.01, f2 = footAt(S, T.clone().setY(to.y + dy), n, A.floorY); if (f2 && !solid(S.worldAll || S.world, f2.p, CC.CLEAR_RF)) { to = f2.p; ok = true; } } if (!ok) return { why: '발 넣을 틈이 없음' }; }
     // 손이 잡고 있는 자리의 발 면은 막는다(사용자 결정 ⑤ — 손을 놓은 뒤엔 쓸 수 있다). 긴 턱(창턱 1.8m)은 손에서 CC.FOOT_HAND_GAP 넘게 떨어진 곳이면 디딜 수 있다(M1)
-    if (A.g.some(g => g && g.edge && g.edge.box === f.box && Math.hypot(g.p.x - to.x, g.p.z - to.z) < CC.FOOT_HAND_GAP)) return { why: '손이 잡고 있는 홀드' };
+    if (A.g.some(g => g && g.edge && (g.edge.box === f.box || (f.box.terrain && Math.abs(g.p.y - to.y) < 0.12)) && Math.hypot(g.p.x - to.x, g.p.z - to.z) < CC.FOOT_HAND_GAP)) return { why: '손이 잡고 있는 홀드' };
     const o = A.fb[1 - e]; if (o && to.distanceTo(o) < 0.08) return { why: '다른 발과 너무 붙음' }; if (A.fb[e] && to.distanceTo(A.fb[e]) < 0.03) return { why: '이미 디디고 있음' }; fb1[e] = to; footBox = f.box; }
   const W = S.worldAll || S.world, key = k < 2 ? 'wrist' : 'ball', from = limbFrom(A, k);
   const d = from ? to.clone().sub(from) : V();

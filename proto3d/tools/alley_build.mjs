@@ -8,12 +8,14 @@ const MAPS = { alley: { dir: '골목_p3d-0.17.38', glb: 'Alley_Terrace.glb', tit
   quay: { dir: '부두사무동_R7', glb: 'Quay_Office_R7.glb', title: '부두 사무동', trav: 'traversal.json' },
   quay8: { dir: '부두사무동_R8', glb: 'Quay_Office_R8.glb', title: '부두 사무동 R8', trav: 'traversal.json' },
   // p3d-0.23.0 자연 지형(면 지형 — src/terrain.js): 충돌 GLB를 tools/terrain_lib.mjs로 옮겨 P3D_TERRAIN으로 넣는다
-  rock: { dir: '자연지형/rock', glb: 'rock.glb', title: '화강암 암벽', terrain: true }, cliff: { dir: '자연지형/cliff', glb: 'cliff.glb', title: '해안 층리절벽', terrain: true }, snow: { dir: '자연지형/snow', glb: 'snow.glb', title: '북릉 설산', terrain: true } };
+  rock: { dir: '자연지형/rock', glb: 'rock.glb', title: '화강암 암벽', terrain: true }, cliff: { dir: '자연지형/cliff', glb: 'cliff.glb', title: '해안 층리절벽', terrain: true }, snow: { dir: '자연지형/snow', glb: 'snow.glb', title: '북릉 설산', terrain: true },
+  // p3d-0.23.1 자연 바위 시험장(src/natrock.js가 씨앗으로 지음 — 자료·GLB 없음 · SEED)
+  natrock: { gen: 'natrock', title: '바위 시험장' } };
 const M = MAPS[process.env.MAP || 'alley']; if (!M) throw new Error('MAP = ' + Object.keys(MAPS).join(' | '));
-const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = path.join(HERE, '../docs', M.dir), [src, out] = process.argv.slice(2);
+const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = M.gen ? null : path.join(HERE, '../docs', M.dir), [src, out] = process.argv.slice(2);
 if (!src || !out) { console.error('사용: node tools/alley_build.mjs 빌드.html 출력.html'); process.exit(1); }
-const read = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')), map = M.terrain ? null : read('alley-map.json'), coll = M.terrain ? null : read('alley-collision.json'), trav = M.trav ? read(M.trav) : null, glb = fs.readFileSync(path.join(DIR, M.glb));
-const terr = M.terrain ? (await import('./terrain_lib.mjs')).terrainFromFolder(DIR).out : null;
+const read = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')), map = M.terrain || M.gen ? null : read('alley-map.json'), coll = M.terrain || M.gen ? null : read('alley-collision.json'), trav = M.trav ? read(M.trav) : null, glb = M.gen ? null : fs.readFileSync(path.join(DIR, M.glb));
+const gen = M.gen ? { gen: M.gen, seed: +(process.env.SEED || 1) } : null, terr = M.terrain ? (await import('./terrain_lib.mjs')).terrainFromFolder(DIR).out : null;
 let PROFILE = (fs.readFileSync(path.join(HERE, 'play_build.mjs'), 'utf8').match(/const PROFILE = '([^']+)'/) || [])[1]; if (!PROFILE) throw new Error('play_build.mjs의 PROFILE을 못 읽음');
 // CC=1 = 동작 중심 등반(p3d-0.18.0 clipClimb — 받은 동작 UTA가 든 빌드에서만 뜻이 있다)
 if (process.env.CC === '1') PROFILE += '&cc=1';
@@ -21,6 +23,6 @@ if (process.env.CC === '1') PROFILE += '&cc=1';
 if (process.env.CCPICK === '1') PROFILE += '&cc=1&ccpick=1';
 let h = fs.readFileSync(src, 'utf8'); const i = h.indexOf('<script'); if (i < 0) throw new Error('script 없음');
 const js = v => JSON.stringify(v).replace(/</g, '\\u003c');
-h = h.slice(0, i) + `<script>${terr ? `globalThis.P3D_TERRAIN=${js(terr)};` : `globalThis.P3D_ALLEY=${js({ map, coll, trav })};`}globalThis.P3D_ALLEY_GLB=${js(glb.toString('base64'))};globalThis.P3D_PROFILE=${js(PROFILE)};globalThis.P3D_QUIET=true;</script>\n` + h.slice(i);
+h = h.slice(0, i) + `<script>${gen ? `globalThis.P3D_TERRAIN=${js(gen)};` : terr ? `globalThis.P3D_TERRAIN=${js(terr)};` : `globalThis.P3D_ALLEY=${js({ map, coll, trav })};`}${glb ? `globalThis.P3D_ALLEY_GLB=${js(glb.toString('base64'))};` : ''}globalThis.P3D_PROFILE=${js(PROFILE)};globalThis.P3D_QUIET=true;</script>\n` + h.slice(i);
 h = h.replace('<title>등반 3D 모션 시제품</title>', `<title>${M.title}</title>`);
-fs.writeFileSync(out, h); console.log(out, `${(h.length / 1e6).toFixed(1)}MB · ${terr ? `면 지형 ${terr.id} ${terr.revision} · 삼각형 ${terr.tris.length / 3} · 손 턱 선 ${terr.holds.length}` : `골목 ${map.id} ${map.revision} · 충돌 상자 ${coll.boxes.length}`} · 설정 ${PROFILE}`);
+fs.writeFileSync(out, h); console.log(out, `${(h.length / 1e6).toFixed(1)}MB · ${gen ? `바위 시험장 씨앗 ${gen.seed}` : terr ? `면 지형 ${terr.id} ${terr.revision} · 삼각형 ${terr.tris.length / 3} · 손 턱 선 ${terr.holds.length}` : `골목 ${map.id} ${map.revision} · 충돌 상자 ${coll.boxes.length}`} · 설정 ${PROFILE}`);

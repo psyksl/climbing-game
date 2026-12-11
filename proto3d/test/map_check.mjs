@@ -3,16 +3,17 @@
 //   자세마다 계산 상태를 저장해 두고(sim.save — p3d-0.22.9) 거기서 다음 동작을 하나씩 해 본다. 판정은 모두 게임 걸음(손발이 실제로 잡고 디딤 · 몸 충돌 포함).
 //   찾은 자세와 이동으로 그래프를 만들고: 정상(도착 지붕)까지 이어지는 자세(살아 있음) · 높이 경계마다 정상까지 이어지는 서로 떨어진 통로 수 · 합류점(서는 면) · 막다른 곳 · 이동 단계(닿는 범위 단계표).
 //   한계(문서에 적음): 자세는 칸(가로 1m · 높이 0.5m)마다 몇 개만 펼친다 · 벽에서 뛰어 잡기는 아직 안 함 · 발은 모서리 윗면과 벽면 몇 점만 해 본다.
-// 사용: [MAP=quay] [MAXN=2500] [MAXT=1800(초)] [CELL=3] [OUT=파일.json] [VERB=1] node test/map_check.mjs
+// 사용: [MAP=quay|quay8|alley|pump|natrock] [SEED=1] [MAXN=2500] [MAXT=1800(초)] [ORDER=top] [CELL=3] [OUT=파일.json] [VERB=1] node test/map_check.mjs
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href), E = process.env;
 const THREE = await import('three'); const { buildCharacter, DIM } = await imp('rig.js'), { makeSim } = await imp('sim.js'), { makeAlleyWorld, alleyLanded } = await imp('alley.js'), { reachProbe } = await imp('climb.js');
 const { poles } = await imp('pole.js'), { walkable, groundWalk } = await imp('world.js');
 const UTA = path.join(HERE, '../assets_local/uta'); if (!fs.existsSync(path.join(UTA, 'acts_merged.json'))) { console.log('받은 동작 자료 없음'); process.exit(0); }
 const ACTS = JSON.parse(fs.readFileSync(path.join(UTA, 'acts_merged.json'), 'utf8')), CLIPS = JSON.parse(fs.readFileSync(path.join(UTA, 'clips_uta.json'), 'utf8'));
-const MAPS = { quay: '부두사무동_R7', quay8: '부두사무동_R8', alley: '골목_p3d-0.17.38', pump: '양수장_p3d-0.20.0' }, DIR = path.join(HERE, '../docs', MAPS[E.MAP || 'quay']), rd = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
-const trav = fs.existsSync(path.join(DIR, 'traversal.json')) ? rd('traversal.json') : null;
-const world = makeAlleyWorld({ map: rd('alley-map.json'), coll: rd('alley-collision.json'), trav }, { gripAll: true }), rig = buildCharacter(), sim = makeSim(rig, world, CLIPS, ACTS);
+const MAPS = { quay: '부두사무동_R7', quay8: '부두사무동_R8', alley: '골목_p3d-0.17.38', pump: '양수장_p3d-0.20.0' }, rd = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
+// p3d-0.23.1 MAP=natrock(자연 바위 시험장 · SEED) = 면 지형(terrain.js)
+const NAT = E.MAP === 'natrock', DIR = NAT ? null : path.join(HERE, '../docs', MAPS[E.MAP || 'quay']), trav = !NAT && fs.existsSync(path.join(DIR, 'traversal.json')) ? rd('traversal.json') : null;
+const world = NAT ? (await imp('terrain.js')).makeTerrainWorld((await imp('natrock.js')).natRock(+(E.SEED || 1))) : makeAlleyWorld({ map: rd('alley-map.json'), coll: rd('alley-collision.json'), trav }, { gripAll: true }), rig = buildCharacter(), sim = makeSim(rig, world, CLIPS, ACTS);
 const OPT = { clipClimb: true, ccPick: true, topUta: true, topClip: true, posture: 'fb', powerJump: true, relJump: true, bodyKeys: true };
 const V = (x, y, z) => new THREE.Vector3(x, y, z), f2 = v => v.toFixed(2), ARM = DIM.upperArm + DIM.foreArm, K = () => sim.climb;
 sim.reset(world.spawn); Object.assign(sim.opt, OPT);
@@ -151,7 +152,9 @@ if (E.REPLAY) {
 const t0 = Date.now(), MAXN = +(E.MAXN || 2500), MAXT = +(E.MAXT || 1800); run(30);
 addNode(describe(), null);
 const failWhy = new Map(), probeMiss = []; let nSame = 0, nSameP = 0;
-while (queue.length && nodes.length < MAXN && (Date.now() - t0) / 1000 < MAXT) { const n = queue.shift(); sim.load(n.snap); nExp++; n.done = true;
+// ORDER=top: 가장 높은 자세부터 펼침(넓게 다 보지 않고 위로 곧장 — 턱이 많은 자연 바위는 자세 하나에 20초쯤 걸려 넓게 보면 정상까지 못 감)
+const nextNode = () => { if (E.ORDER !== 'top') return queue.shift(); let k = 0; for (let j = 1; j < queue.length; j++) if (queue[j].top > queue[k].top + 0.05) k = j; return queue.splice(k, 1)[0]; };
+while (queue.length && nodes.length < MAXN && (Date.now() - t0) / 1000 < MAXT) { const n = nextNode(); sim.load(n.snap); nExp++; n.done = true;
   const moves = n.kind === 'wall' ? wallMoves(n) : standMoves(n); n.tried = moves.length; n.ok = 0;
   for (const m of moves) { sim.load(n.snap); const why = doMove(m), d = why ? null : describe();
     // 같은 자세 칸으로 끝났는데 실패 문구가 없으면 된 것(발이 같은 높이 칸 안에서 옮겨짐 등) — 실패로 세지 않음

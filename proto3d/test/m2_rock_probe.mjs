@@ -1,22 +1,23 @@
 // p3d-0.23.0 자연 지형 면 자료 시험(스크립트 입력 — 사람 손 아님): rock(화강암 암벽)을 게임 지형으로 열고
 //   ① 묻는 함수의 값·걸리는 시간(terrGround·terrSolid·terrRay·terrPush) ② 손 턱(돌린 상자) 수 ③ 공터에서 걷기 · 바위에 막힘 ④ 낮은 턱을 눌러 붙기 → 매달림
-// 사용: [MAP=rock|cliff|snow] [VERB=1] node test/m2_rock_probe.mjs   (받은 동작 = assets_local/uta/ — 없으면 ③④는 건너뜀)
+// 사용: [MAP=rock|cliff|snow|natrock] [SEED=1(natrock)] [VERB=1] node test/m2_rock_probe.mjs   (받은 동작 = assets_local/uta/ — 없으면 ③④는 건너뜀)
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href), E = process.env;
 const { terrainFromFolder } = await import(pathToFileURL(path.join(HERE, '../tools/terrain_lib.mjs')).href);
 const { makeTerrainWorld, terrGround, terrSolid, terrRay, terrWind } = await imp('terrain.js'), { groundWalk, pushOut, rayHit } = await imp('world.js'), THREE = await import('three');
 const V = (x, y, z) => new THREE.Vector3(x, y, z), f2 = v => v.toFixed(2);
-const NAME = E.MAP || 'rock', J = terrainFromFolder(path.join(HERE, '../docs/자연지형', NAME)).out, world = makeTerrainWorld(J), T = world.terrain;
+const NAME = E.MAP || 'rock', J = NAME === 'natrock' ? (await imp('natrock.js')).natRock(+(E.SEED || 1)) : terrainFromFolder(path.join(HERE, '../docs/자연지형', NAME)).out, world = makeTerrainWorld(J), T = world.terrain;
 let fail = 0; const ok = (c, msg) => { console.log(`${c ? '통과' : '실패'} ${msg}`); if (!c) fail++; };
 console.log(`${J.title} ${J.revision} · 삼각형 ${T.n} · 칸 ${T.cells.size} · 손 턱 ${world.boxes.length - 1}/${J.holds.length}(손 자리 없어 뺌 ${world.terrainInfo.dropped})`);
 // ① 값
-{ const g = terrGround(T, J.spawn[0], J.spawn[2], 5); ok(g && Math.abs(g.y - J.spawn[1]) < 0.02, `시작 자리 땅 높이 ${g ? f2(g.y) : '없음'} (자료 ${f2(J.spawn[1])})`);
+// 시작 자리 땅: 자료 면(시험 바위는 바닥 상자 — floorGround)
+{ const g = J.floorGround ? (gw => ({ y: typeof gw === "number" ? gw : gw.y }))(groundWalk(world, J.spawn[0], J.spawn[2], 0.5)) : terrGround(T, J.spawn[0], J.spawn[2], 5); ok(g && Math.abs(g.y - J.spawn[1]) < 0.02, `시작 자리 땅 높이 ${g ? f2(g.y) : '없음'} (자료 ${f2(J.spawn[1])})`);
   const rnd0 = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(3), tops = []; for (let k = 0; k < 400; k++) { const x = -15 + rnd0() * 30, z = -20 + rnd0() * 20, g2 = terrGround(T, x, z, 40, -1); if (g2) tops.push([x, g2.y, z]); }
   // 점이 바위 안인가(위로 쏜 감김 수)를 아래로 쏜 감김 수와 견줌(닫힌 면이면 같다 — 두께와 상관없는 검사) · 맨 윗면 위 1cm는 밖
   let wBad = 0, outBad = 0, nIn = 0; const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(7);
-  for (let k = 0; k < 4000; k++) { const p = V(-15 + rnd() * 30, rnd() * 22, -20 + rnd() * 20), up = terrWind(T, p) > 0, dn = terrWind(T, p, true) > 0; if (up !== dn) wBad++; if (!!terrSolid(T, p) !== up) wBad++; if (up) nIn++; }
+  for (let k = 0; k < 4000; k++) { const p = V(-15 + rnd() * 30, rnd() * 22, -20 + rnd() * 20), up = terrWind(T, p) > 0, dn = terrWind(T, p, true) > 0; if (up !== dn && !J.openBottom) wBad++; if (!!terrSolid(T, p) !== up) wBad++; if (up) nIn++; }
   for (const [x, y, z] of tops) if (terrSolid(T, V(x, y + 0.01, z))) outBad++;
-  ok(wBad === 0 && outBad === 0, `바위 안 판정: 위·아래 감김 수가 같음 (4000곳 중 안 ${nIn} · 틀림 ${wBad}) · 맨 윗면 위 1cm는 밖 (${tops.length}곳 · 틀림 ${outBad})`);
+  ok(wBad === 0 && outBad === 0, `바위 안 판정: ${J.openBottom ? '(밑면 열림 — 위로 쏜 감김만) ' : ''}위·아래 감김 수가 같음 (4000곳 중 안 ${nIn} · 틀림 ${wBad}) · 맨 윗면 위 1cm는 밖 (${tops.length}곳 · 틀림 ${outBad})`);
   let rayBad = 0; for (const [x, y, z] of tops.slice(0, 200)) { const t = terrRay(T, V(x, y + 3, z), V(x, y - 3, z)); if (Math.abs(t - 0.5) > 0.002) rayBad++; } ok(rayBad === 0, `위에서 아래로 쏜 선이 윗면에 닿음 (틀림 ${rayBad}/200)`);
   const ms = (fn, n) => { const t0 = performance.now(); for (let k = 0; k < n; k++) fn(k); return ((performance.now() - t0) / n * 1000).toFixed(1); };
   const P = tops.map(([x, y, z]) => V(x, y + 0.3, z)), Q = tops.map(([x, y, z]) => V(x + 2, y + 1.5, z - 2));
@@ -31,7 +32,8 @@ const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { sim.step({ mx: 0, m
 const where = () => { const b = sim.body.pos; return `${f2(b.x)},${f2(b.y)},${f2(b.z)}`; };
 run(60); ok(sim.body.onGround && Math.abs(sim.body.pos.y - J.spawn[1]) < 0.05, `시작 자리에 섬 (${where()})`);
 // 가장 낮은 손 턱 가운데 시작 자리에서 가까운 것(높이 1.3~2.0m · 앞쪽 땅이 걷는 면)
-const holds = world.boxes.filter(b => b.terrHold !== undefined).map(b => { const R = b.arenaRotation, p = R.origin.clone().addScaledVector(R.v, R.half.y).addScaledVector(R.normal, R.half.z), n = R.normal, g = terrGround(T, p.x + n.x * 0.5, p.z + n.z * 0.5, p.y);
+//   바닥 상자가 있는 맵(floorGround — 시험 바위)은 서는 높이를 바닥·바위 둘 다에서(groundWalk) — 바위 면만 보면 땅 밑에 묻힌 치마(−0.4m)에 세워 바닥 상자 안에서 떨어졌다
+const holds = world.boxes.filter(b => b.terrHold !== undefined).map(b => { const R = b.arenaRotation, p = R.origin.clone().addScaledVector(R.v, R.half.y).addScaledVector(R.normal, R.half.z), n = R.normal, gx = p.x + n.x * 0.5, gz = p.z + n.z * 0.5, g = J.floorGround ? (gw => gw == null ? null : { y: typeof gw === 'number' ? gw : gw.y })(groundWalk(world, gx, gz, p.y)) : terrGround(T, gx, gz, p.y);
   return { b, p, n, fy: g ? g.y : -9, len: R.half.x * 2 }; }).filter(h => h.p.y - h.fy > 1.3 && h.p.y - h.fy < 2.0 && h.fy > -0.5);
 // 붙기는 두 손이 다 잡아야 한다(한 손 = 누른 턱 · 다른 손 = 어깨너비쯤 옆의 잡을 곳): 길이 0.55m 넘는 턱이거나 옆 0.25~0.7m·높이 ±0.25m 안에 같은 쪽을 보는 턱이 있는 것
 //   누르는 손 = 짝이 오른쪽(벽을 볼 때)이면 왼손(0) · 왼쪽이면 오른손(1) — 붙기는 다른 손을 누른 손의 바깥쪽에서 찾는다

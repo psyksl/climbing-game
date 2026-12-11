@@ -22,11 +22,12 @@ import { mountArenaMenu } from './arena_menu.js';
 import { mountPause } from './pause_menu.js';
 import { isAlleyData, makeAlleyWorld, alleyLanded, addAlleyArt, addAlleyDebug } from './alley.js';
 import { isTerrainData, makeTerrainWorld } from './terrain.js';
+import { natRock, natRockMesh } from './natrock.js';
 import { makeRun, runStep, runReset, fmtTime } from './run.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.23.0';
+export const VERSION = 'p3d-0.23.1';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -54,13 +55,16 @@ const HOLD_SHAPE = params.get('shape') === '1';
 // p3d-0.17.38 골목 맵(GPT 시안 — tools/alley_build.mjs가 P3D_ALLEY(접촉·충돌 자료)와 P3D_ALLEY_GLB(보이는 모델)를 넣은 빌드): 그 맵을 연다. ?world=gym이면 클라이밍장
 const ALLEY = isAlleyData(globalThis.P3D_ALLEY) && !params.get('world') ? globalThis.P3D_ALLEY : null;
 // p3d-0.23.0 자연 지형(tools/alley_build.mjs MAP=rock|cliff|snow가 P3D_TERRAIN(면 자료 — tools/terrain_lib.mjs)과 P3D_ALLEY_GLB(보이는 모델)를 넣은 빌드): 면 지형(terrain.js)으로 연다
-const TERR = isTerrainData(globalThis.P3D_TERRAIN) && !params.get('world') ? globalThis.P3D_TERRAIN : null;
+// p3d-0.23.1 자연 바위 시험장(src/natrock.js — 씨앗으로 짓는 바위 · ?world=natrock&seed=N 또는 빌드의 P3D_TERRAIN = { gen: 'natrock', seed })
+const NATGEN = params.get('world') === 'natrock' ? { seed: +(params.get('seed') || 1) } : globalThis.P3D_TERRAIN?.gen === 'natrock' && !params.get('world') ? { seed: +(params.get('seed') || globalThis.P3D_TERRAIN.seed || 1) } : null;
+const TERR = NATGEN ? natRock(NATGEN.seed) : isTerrainData(globalThis.P3D_TERRAIN) && !params.get('world') ? globalThis.P3D_TERRAIN : null;
 // p3d-0.18.0 동작 중심 등반(?cc=1 — clipclimb.js): 꼭대기는 받은 동작(UTA) 올라서기로 넘기고(topUta), 골목은 보이는 턱을 모두 잡을 수 있게(손 모서리 — 설계 2절)
 const world = TERR ? makeTerrainWorld(TERR) : ALLEY ? makeAlleyWorld(ALLEY, { gripAll: params.get('alleygrip') === 'all' || params.get('cc') === '1' }) : WNAME === 'corner' ? makeFixtureWorld() : WNAME === 'old' ? makeWorld() : WALLDATA ? makeGymData(WALLDATA) : makeGym(), ARENA_ART = WALLDATA && world.arena && globalThis.P3D_ARENA ? globalThis.P3D_ARENA : null; buildWorldMeshes(world, scene, { shape: HOLD_SHAPE, arena: ARENA_ART });
 if (world.gym) { Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 13, bottom: -3 }); sun.shadow.mapSize.set(2048, 2048); sun.position.set(2, 14, 8); scene.fog = new THREE.Fog('#cfd6dc', 40, 90); }
 if (world.alley) { { const w = world.alley.id === 'seowon-repair-alley' ? 7 : world.terrain ? 24 : 11; Object.assign(sun.shadow.camera, { left: -w, right: w, top: w, bottom: -3 }); } sun.shadow.mapSize.set(2048, 2048); sun.position.set(-4, 9, 7); sun.shadow.bias = -0.0005; scene.background = new THREE.Color('#9fb0c0'); scene.fog = world.terrain ? new THREE.Fog('#9fb0c0', 40, 120) : new THREE.Fog('#9fb0c0', 25, 60);
   const g = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: '#5d666b', roughness: 1 })); g.rotation.x = -Math.PI / 2; g.position.y = -0.15; g.receiveShadow = true; scene.add(g);
-  if (globalThis.P3D_ALLEY_GLB) addAlleyArt(scene, globalThis.P3D_ALLEY_GLB, GLTFLoader).catch(e => console.error('골목 GLB 읽기 실패', e));
+  if (NATGEN) scene.add(natRockMesh(TERR));
+  else if (globalThis.P3D_ALLEY_GLB) addAlleyArt(scene, globalThis.P3D_ALLEY_GLB, GLTFLoader).catch(e => console.error('골목 GLB 읽기 실패', e));
   if (params.get('boxes') === '1') addAlleyDebug(scene, world); }
 if (ARENA_ART) addArenaArt(THREE, scene, world, ARENA_ART); // 클라이밍장은 12m 벽을 멀리서도 보게 안개를 멀리
 const rig = buildCharacter(); scene.add(rig.root);

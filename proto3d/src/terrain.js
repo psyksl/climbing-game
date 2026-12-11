@@ -62,13 +62,14 @@ export function terrSolid(T, p, r = 0) { const u = upCross(T, p.x, p.y, p.z), in
   if (!inside && r <= 0) return null; const nb = terrNearest(T, p); if (inside) return { inside, d: nb ? nb.d : 0, p: nb && nb.d < TERR.PAD ? nb.p : [p.x, u.top, p.z] };
   return nb && nb.d < r ? { inside, d: nb.d, p: nb.p } : null; }
 // 선분 a → b가 처음 닿는 면까지의 비율(0~1, 닿지 않으면 1) — 가로 칸을 선을 따라 걷는다(Amanatides–Woo)
-export function terrRay(T, a, b) { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, P = T.P, I = T.I; let best = 1; const q = ++T.q;
+// 맞은 삼각형은 T.hitTri(p3d-0.23.1 — 발 자리가 면의 법선을 읽음 · 안 맞으면 -1)
+export function terrRay(T, a, b) { const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, P = T.P, I = T.I; let best = 1; const q = ++T.q; T.hitTri = -1;
   const test = L => { for (const t of L) { if (T.stamp[t] === q) continue; T.stamp[t] = q; const i0 = I[t * 3] * 3, i1 = I[t * 3 + 1] * 3, i2 = I[t * 3 + 2] * 3;
     const e1x = P[i1] - P[i0], e1y = P[i1 + 1] - P[i0 + 1], e1z = P[i1 + 2] - P[i0 + 2], e2x = P[i2] - P[i0], e2y = P[i2 + 1] - P[i0 + 1], e2z = P[i2 + 2] - P[i0 + 2];
     const hx = dy * e2z - dz * e2y, hy = dz * e2x - dx * e2z, hz = dx * e2y - dy * e2x, det = e1x * hx + e1y * hy + e1z * hz; if (Math.abs(det) < 1e-12) continue;
     const f = 1 / det, sx = a.x - P[i0], sy = a.y - P[i0 + 1], sz = a.z - P[i0 + 2], u = f * (sx * hx + sy * hy + sz * hz); if (u < 0 || u > 1) continue;
     const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, v = f * (dx * qx + dy * qy + dz * qz); if (v < 0 || u + v > 1) continue;
-    const s = f * (e2x * qx + e2y * qy + e2z * qz); if (s > 0 && s < best) best = s; } };
+    const s = f * (e2x * qx + e2y * qy + e2z * qz); if (s > 0 && s < best) { best = s; T.hitTri = t; } } };
   const S = TERR.CELL; let i = Math.floor(a.x / S), j = Math.floor(a.z / S); const i1 = Math.floor(b.x / S), j1 = Math.floor(b.z / S), si = Math.sign(dx), sj = Math.sign(dz);
   let tx = dx ? ((si > 0 ? (i + 1) * S - a.x : a.x - i * S) / Math.abs(dx)) : Infinity, tz = dz ? ((sj > 0 ? (j + 1) * S - a.z : a.z - j * S) / Math.abs(dz)) : Infinity; const ddx = dx ? S / Math.abs(dx) : Infinity, ddz = dz ? S / Math.abs(dz) : Infinity;
   for (let k = 0; k < 4096; k++) { const L = T.cells.get(key(i, j)); if (L) test(L); if (Math.min(tx, tz) > best) break; if (i === i1 && j === j1) break; if (tx < tz) { i += si; tx += ddx; } else { j += sj; tz += ddz; } }
@@ -91,6 +92,26 @@ export function terrPush(T, pos, r, y0, y1, stepUp) { let hit = null; const lo =
 export const terrBox = (x, y, z, n = null) => ({ name: '바위', kind: 'terrain', terrain: true, min: V(x - 0.5, y - 1, z - 0.5), max: V(x + 0.5, y, z + 0.5), n });
 // 점에 닿은 면 조각(클립 등반의 solid 자리) — min=max = 가장 가까운 면의 점(앞면 = 그 점 · clearNeed가 그 점에서 바깥으로 민다)
 export const terrSolidBox = h => ({ name: '바위', kind: 'terrain', terrain: true, min: V(h.p[0], h.p[1], h.p[2]), max: V(h.p[0], h.p[1], h.p[2]) });
+
+// ── 손 턱 선 찾기(맵 모양에서) ── tools/terrain_lib.mjs(GPT 충돌 GLB)와 src/natrock.js(시험 바위)가 함께 쓴다 · p3d-0.22.3 계산 그대로(p3d-0.23.1에 여기로 옮김)
+//   두 삼각형이 나눈 모서리 가운데 한쪽이 윗면 · 다른 쪽이 가파른 면이고 볼록(윗면의 남은 꼭짓점이 가파른 면 뒤)
+//   문턱(실험값): TOP_NY = 윗면 법선 y 하한 · SIDE_NY = 가파른 면 |법선 y| 상한 · DEPTH = 윗면이 모서리에서 안쪽으로 든 깊이 하한 · LEN = 모서리 길이 하한
+//   p3d-0.23.1 SIDE_NY 0.35 → 0.5: 슬랩(60~70°)의 턱도 손 턱 — 바위 시험장 아래 슬랩 66°·꼭대기 둥근 곳에 턱이 하나도 안 잡히던 것(GPT 화강암 904 → 1288 · 절벽 1677 → 2054 · 설산 559 → 944)
+export const LIP = { TOP_NY: 0.6, SIDE_NY: 0.5, DEPTH: 0.03, LEN: 0.15 };
+export function findLips(P, I, H = LIP) { const nt = I.length / 3, X = i => [P[3 * i], P[3 * i + 1], P[3 * i + 2]];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], len = a => Math.hypot(...a), nz = a => { const l = len(a) || 1; return a.map(x => x / l); };
+  const N = []; for (let t = 0; t < nt; t++) { const a = X(I[3 * t]), b = X(I[3 * t + 1]), c = X(I[3 * t + 2]); N.push(nz(cross(sub(b, a), sub(c, a)))); }
+  const E = new Map(); for (let t = 0; t < nt; t++) for (let k = 0; k < 3; k++) { const a = I[3 * t + k], b = I[3 * t + (k + 1) % 3], kk = a < b ? a + ',' + b : b + ',' + a; if (!E.has(kk)) E.set(kk, []); E.get(kk).push(t); }
+  const holds = []; let open = 0;
+  for (const [kk, ts] of E) { if (ts.length !== 2) { open++; continue; } const [a, b] = kk.split(',').map(Number), A = X(a), B = X(b);
+    for (const [ti, si] of [[ts[0], ts[1]], [ts[1], ts[0]]]) { const nt_ = N[ti], ns = N[si]; if (nt_[1] < H.TOP_NY || Math.abs(ns[1]) > H.SIDE_NY) continue;
+      const far = [I[3 * ti], I[3 * ti + 1], I[3 * ti + 2]].find(v => v !== a && v !== b), mid = A.map((x, i) => (x + B[i]) / 2), toFar = sub(X(far), mid);
+      // 볼록이 아니면(윗면이 가파른 면 앞) 뺌
+      if (dot(ns, toFar) > -1e-4) continue;
+      const n = nz([ns[0], 0, ns[2]]), d = -dot(toFar, n), L = len(sub(B, A));
+      if (d < H.DEPTH || L < H.LEN) continue;
+      holds.push({ a: A, b: B, n: n.map(x => +x.toFixed(4)), depth: +d.toFixed(3), tri: ti }); break; } }
+  return { holds, open }; }
 
 // ── 자연 지형 맵 ── terrain.json → 게임 지형(바닥 상자 + 손 턱 돌린 상자 + world.terrain) · 시작·도착은 맵 자료
 export function holdBox(h, i) { const a = V(...h.a), b = V(...h.b), u = b.clone().sub(a), L = u.length(); u.normalize();
