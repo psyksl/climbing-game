@@ -3,7 +3,7 @@
 //   자세마다 계산 상태를 저장해 두고(sim.save — p3d-0.22.9) 거기서 다음 동작을 하나씩 해 본다. 판정은 모두 게임 걸음(손발이 실제로 잡고 디딤 · 몸 충돌 포함).
 //   찾은 자세와 이동으로 그래프를 만들고: 정상(도착 지붕)까지 이어지는 자세(살아 있음) · 높이 경계마다 정상까지 이어지는 서로 떨어진 통로 수 · 합류점(서는 면) · 막다른 곳 · 이동 단계(닿는 범위 단계표).
 //   한계(문서에 적음): 자세는 칸(가로 1m · 높이 0.5m)마다 몇 개만 펼친다 · 벽에서 뛰어 잡기는 아직 안 함 · 발은 모서리 윗면과 벽면 몇 점만 해 본다.
-// 사용: [MAP=quay|quay8|alley|pump|natrock|scan] [SEED=1] [MAXN=2500] [MAXT=1800(초)] [ORDER=top] [CELL=3] [OUT=파일.json] [VERB=1] node test/map_check.mjs
+// 사용: [MAP=quay|quay8|alley|pump|natrock|scan] [SEED=1] [MAXN=2500] [MAXT=1800(초)] [ORDER=top] [CELL=3] [XR=x0,x1] [OUT=파일.json] [VERB=1] node test/map_check.mjs
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href), E = process.env;
 const THREE = await import('three'); const { buildCharacter, DIM } = await imp('rig.js'), { makeSim } = await imp('sim.js'), { makeAlleyWorld, alleyLanded } = await imp('alley.js'), { reachProbe } = await imp('climb.js');
@@ -28,6 +28,8 @@ const walkTo = (x, z, tol = 0.1) => { let best = 1e9, still = 0; for (let t = 0;
     if (d < best - 0.01) { best = d; still = 0; } else if (++still > 180) return false; const k = Math.min(1, d / 0.4 + 0.25); run(1, { mx: dx / d * k, mz: dz / d * k }); } run(30); return mode() === 'ground'; };
 // ---- 상태
 const landed = () => alleyLanded(world, sim.body, K().on || K().act);
+// p3d-0.23.4 스캔 바위는 앞면 한 장(올라설 윗면 없음): 손이 맨 위 손 턱 높이 0.3m 안에 닿은 벽 자세를 정상으로 센다(도착 점 = 맨 위 손 턱 − 2.2m · terrain.js landing)
+const SCAN_TOP = SCAN ? world.alley.landing.min.y + 2.2 - 0.3 : null;
 const standBox = () => { const p = sim.body.pos; let best = null; for (const b of world.boxes) if (p.x >= b.min.x - 0.05 && p.x <= b.max.x + 0.05 && p.z >= b.min.z - 0.05 && p.z <= b.max.z + 0.05 && Math.abs(b.max.y - p.y) < 0.04 && (!best || b.max.y > best.max.y)) best = b; return best; };
 const boxId = b => (b ? `${b.name || b.kind}@${f2(b.min.x)},${f2(b.min.z)}` : '?');
 const CELL = +(E.CELL || 3), q = (v, s) => Math.round(v / s);
@@ -35,7 +37,7 @@ const CELL = +(E.CELL || 3), q = (v, s) => Math.round(v / s);
 function describe() { const m = mode(), b = sim.body.pos;
   if (m === 'ground' && sim.body.onGround) { const sb = standBox(); return { kind: 'stand', key: `S:${boxId(sb)}:${q(b.x, 3)},${q(b.z, 3)}`, cell: `S:${boxId(sb)}:${q(b.x, 3)},${q(b.z, 3)}`, y: b.y, top: b.y, pos: b.toArray(), box: sb ? sb.name || sb.kind : '?', summit: landed() }; }
   const A = K().act; if (m === 'idle' && A && A.kind === 'cc') { const hw = A.hw.map(p => p && p.toArray()), fb = A.fb.map(p => p && p.toArray()), top = Math.max(...A.hw.filter(Boolean).map(p => p.y));
-    return { kind: 'wall', key: `W:${hw.map(p => (p ? p.map(v => q(v, 0.3)).join(',') : '-')).join('|')}/${fb.map(p => (p ? q(p[1], 0.4) : '-')).join('|')}`, cell: `W:${q(b.x, 1)},${q(b.y, 0.5)},${q(b.z, 1)}/${q(top, 0.3)},${q(Math.min(...A.hw.filter(Boolean).map(p => p.y)), 0.3)}`, y: b.y, top, pos: b.toArray(), hw, fb, summit: false }; }
+    return { kind: 'wall', key: `W:${hw.map(p => (p ? p.map(v => q(v, 0.3)).join(',') : '-')).join('|')}/${fb.map(p => (p ? q(p[1], 0.4) : '-')).join('|')}`, cell: `W:${q(b.x, 1)},${q(b.y, 0.5)},${q(b.z, 1)}/${q(top, 0.3)},${q(Math.min(...A.hw.filter(Boolean).map(p => p.y)), 0.3)}`, y: b.y, top, pos: b.toArray(), hw, fb, summit: SCAN_TOP !== null && top >= SCAN_TOP }; }
   return null; }
 const nodes = [], byKey = new Map(), cellN = new Map(), edges = [], queue = []; let nExp = 0;
 function addNode(d, via) { let n = byKey.get(d.key); if (n) return { n, fresh: false };
@@ -43,7 +45,9 @@ function addNode(d, via) { let n = byKey.get(d.key); if (n) return { n, fresh: f
   n = { id: nodes.length, ...d, snap: sim.save(), via }; nodes.push(n); byKey.set(d.key, n); c.push(n); cellN.set(d.cell, c); if (!d.summit) queue.push(n); return { n, fresh: true }; }
 // ---- 이동 후보
 const TIER = { direct: 0, body: 1, wasd: 2, jump: 3, ground: 1, walk: 0, up: 1, pole: 1, step: 1 };
-const edgePts = (filter, step, mid = false) => { const out = []; for (const e of reachProbe.edges(sim)) { const ab = e.b.clone().sub(e.a), L = ab.length(); if (L < 0.08) continue; const m = Math.min(0.06, L / 2), k = Math.max(1, Math.floor((L - 2 * m) / step));
+// p3d-0.23.4 XR=x0,x1: 손·발 모서리 점을 그 가로 범위 안으로만(한 길씩 따로 재기 — 스캔 바위는 넓게 보면 너무 느림)
+const XR = E.XR ? E.XR.split(',').map(Number) : null;
+const edgePts = (filter0, step, mid = false) => { const filter = XR ? (p, e) => p.x >= XR[0] && p.x <= XR[1] && filter0(p, e) : filter0; const out = []; for (const e of reachProbe.edges(sim)) { const ab = e.b.clone().sub(e.a), L = ab.length(); if (L < 0.08) continue; const m = Math.min(0.06, L / 2), k = Math.max(1, Math.floor((L - 2 * m) / step));
   for (const t of [...Array(k + 1).keys()].map(j => (k ? j / k : 0.5)).concat(mid && k ? [0.5] : [])) { const p = e.a.clone().addScaledVector(ab, (m + (L - 2 * m) * t) / L); if (filter(p, e)) out.push({ p, e }); } } return out; };
 function wallMoves(n) { { const A = K().act; if (E.VERB > 1) console.log(`  벽 자세 ${n.id} n ${A.n.toArray().map(f2)} hw ${JSON.stringify(n.hw)} 모서리 ${reachProbe.edges(sim).length}`); } const A = K().act, sh = ['L', 'R'].map(s => rig.bones[`upperArm.${s}`].getWorldPosition(V(0, 0, 0))), out = [], hy = Math.min(...A.hw.filter(Boolean).map(p => p.y)), hip = sim.body.pos;
   // 손: 어깨에서 팔 + 0.8m 안의 모서리 점(0.35m 간격) → 클릭 판정(ccReach)이 그냥·몸인 것 · 손마다 위 셋(가로로 퍼지게) · 옆 둘(왼·오른)
