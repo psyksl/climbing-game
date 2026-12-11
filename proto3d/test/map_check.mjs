@@ -29,7 +29,10 @@ const walkTo = (x, z, tol = 0.1) => { let best = 1e9, still = 0; for (let t = 0;
 // ---- 상태
 const landed = () => alleyLanded(world, sim.body, K().on || K().act);
 // p3d-0.23.4 스캔 바위는 앞면 한 장(올라설 윗면 없음): 손이 맨 위 손 턱 높이 0.3m 안에 닿은 벽 자세를 정상으로 센다(도착 점 = 맨 위 손 턱 − 2.2m · terrain.js landing)
+//   정상 문턱은 몸과 가로(x) 1m 안 맨 위 손 턱(앞뒤 z는 안 봄 — 땅에 선 몸은 바위에서 멀어 둘레로 재면 낮은 턱만 듦) − 0.3m — 바위·길마다 높이가 달라서(나마콸란드 5~6.6m · 산비탈 10m · 처음엔 전체 맨 위 하나라 나마콸란드 길은 정상으로 못 셌다)
+const SCAN_HOLDS = SCAN ? world.boxes.filter(b => b.terrHold != null).map(b => [(b.min.x + b.max.x) / 2, b.max.y, (b.min.z + b.max.z) / 2]) : [];
 const SCAN_TOP = SCAN ? world.alley.landing.min.y + 2.2 - 0.3 : null;
+const scanTop = b => { let t = -1e9; for (const h of SCAN_HOLDS) if (Math.abs(h[0] - b.x) < 1) t = Math.max(t, h[1]); return t > -1e8 ? Math.min(SCAN_TOP, t - 0.3) : SCAN_TOP; };
 const standBox = () => { const p = sim.body.pos; let best = null; for (const b of world.boxes) if (p.x >= b.min.x - 0.05 && p.x <= b.max.x + 0.05 && p.z >= b.min.z - 0.05 && p.z <= b.max.z + 0.05 && Math.abs(b.max.y - p.y) < 0.04 && (!best || b.max.y > best.max.y)) best = b; return best; };
 const boxId = b => (b ? `${b.name || b.kind}@${f2(b.min.x)},${f2(b.min.z)}` : '?');
 const CELL = +(E.CELL || 3), q = (v, s) => Math.round(v / s);
@@ -37,7 +40,7 @@ const CELL = +(E.CELL || 3), q = (v, s) => Math.round(v / s);
 function describe() { const m = mode(), b = sim.body.pos;
   if (m === 'ground' && sim.body.onGround) { const sb = standBox(); return { kind: 'stand', key: `S:${boxId(sb)}:${q(b.x, 3)},${q(b.z, 3)}`, cell: `S:${boxId(sb)}:${q(b.x, 3)},${q(b.z, 3)}`, y: b.y, top: b.y, pos: b.toArray(), box: sb ? sb.name || sb.kind : '?', summit: landed() }; }
   const A = K().act; if (m === 'idle' && A && A.kind === 'cc') { const hw = A.hw.map(p => p && p.toArray()), fb = A.fb.map(p => p && p.toArray()), top = Math.max(...A.hw.filter(Boolean).map(p => p.y));
-    return { kind: 'wall', key: `W:${hw.map(p => (p ? p.map(v => q(v, 0.3)).join(',') : '-')).join('|')}/${fb.map(p => (p ? q(p[1], 0.4) : '-')).join('|')}`, cell: `W:${q(b.x, 1)},${q(b.y, 0.5)},${q(b.z, 1)}/${q(top, 0.3)},${q(Math.min(...A.hw.filter(Boolean).map(p => p.y)), 0.3)}`, y: b.y, top, pos: b.toArray(), hw, fb, summit: SCAN_TOP !== null && top >= SCAN_TOP }; }
+    return { kind: 'wall', key: `W:${hw.map(p => (p ? p.map(v => q(v, 0.3)).join(',') : '-')).join('|')}/${fb.map(p => (p ? q(p[1], 0.4) : '-')).join('|')}`, cell: `W:${q(b.x, 1)},${q(b.y, 0.5)},${q(b.z, 1)}/${q(top, 0.3)},${q(Math.min(...A.hw.filter(Boolean).map(p => p.y)), 0.3)}`, y: b.y, top, pos: b.toArray(), hw, fb, summit: SCAN_TOP !== null && top >= scanTop(b) }; }
   return null; }
 const nodes = [], byKey = new Map(), cellN = new Map(), edges = [], queue = []; let nExp = 0;
 function addNode(d, via) { let n = byKey.get(d.key); if (n) return { n, fresh: false };

@@ -20,7 +20,7 @@ export function scanCuts(L) { const k = L.asset + ':' + JSON.stringify(L.routes 
     // 새겨 보고 손 턱이 안 나오면(면이 크게 튀어나온 자리 — 곧은 토막 15cm가 없음) 옆·위아래로 옮겨 다시(새김 둘레 물리 면 = 그림 그물이라 그림 그물로 잰다)
     const tryCut = c => { c.z = zmid(c); return c.z != null && cutHolds(carveVerts(V, [c]), T, [c]).length > 0; };
     for (const c of cuts) { const x0 = c.x, y0 = c.y; let ok = tryCut(c);
-      for (const [dx, dy] of [[0.1, 0], [-0.1, 0], [0.2, 0], [-0.2, 0], [0, -0.06], [0.1, -0.06], [-0.1, -0.06], [0, 0.06]]) { if (ok) break; c.x = +(x0 + dx).toFixed(3); c.y = +(y0 + dy).toFixed(3); ok = tryCut(c); }
+      for (const [dx, dy] of [[0.1, 0], [-0.1, 0], [0.2, 0], [-0.2, 0], [0, -0.06], [0.1, -0.06], [-0.1, -0.06], [0, 0.06], [0.3, 0], [-0.3, 0], [0, -0.12], [0, 0.12], [0.2, -0.12], [-0.2, -0.12], [0.2, 0.12], [-0.2, 0.12]]) { if (ok) break; c.x = +(x0 + dx).toFixed(3); c.y = +(y0 + dy).toFixed(3); ok = tryCut(c); }
       if (!ok) { c.x = x0; c.y = y0; c.z = zmid(c); c.miss = true; } } }
   cutCache.set(k, cuts); return cuts; }
 const RES = '2k', CELL = 0.01, SM = 2, GAP = 3, TOL = 0.015;
@@ -107,8 +107,9 @@ export function cutHolds(V, T, cuts, H = SCAN_LIP) { const holds = [];
       best = Math.max(best, V[A + 2] + u * (V[B + 2] - V[A + 2]) + v * (V[C + 2] - V[A + 2])); } return best; };
     const ch = []; for (let x = x0; x <= x1 + 1e-9; x += 0.01) { const y = yl(x) - 0.01, z = front(x, yl(x) - 0.045); if (z > -1e8) ch.push({ x, y, z }); }
     let s = 0; while (s < ch.length - 1) { let e = s + 1; const fits = (a, b) => { const A = ch[a], B = ch[b]; for (let m = a + 1; m < b; m++) { const q = (ch[m].x - A.x) / (B.x - A.x); if (Math.abs(A.y + (B.y - A.y) * q - ch[m].y) > 0.015 || Math.abs(A.z + (B.z - A.z) * q - ch[m].z) > 0.015) return false; } return true; };
-      while (e + 1 < ch.length && fits(s, e + 1) && ch[e + 1].x - ch[e].x < 0.025) e++; const A = ch[s], B = ch[e], L = Math.hypot(B.x - A.x, B.y - A.y, B.z - A.z);
-      if (L >= H.LEN) { const sx = (B.z - A.z) / (B.x - A.x), nl = Math.hypot(sx, 1); holds.push({ a: [A.x, A.y, A.z], b: [B.x, B.y, B.z], n: [-sx / nl, 0, 1 / nl], depth: +Math.min(c.d, 0.12).toFixed(3), cut: true }); } s = e; } }
+      while (e + 1 < ch.length && fits(s, e + 1) && ch[e + 1].x - ch[e].x < 0.025 && Math.abs(ch[e + 1].z - ch[e].z) < 0.02) e++; const A = ch[s], B = ch[e], L = Math.hypot(B.x - A.x, B.y - A.y, B.z - A.z);
+      // p3d-0.23.4 z 뜀(뒤 바위가 앞으로 튀어나온 자리)을 이은 토막은 턱이 아님 — 옆을 보는 "턱"이 생겨 새김을 옮기지 않던 결함(산비탈 x 3 길 2.55m)
+      if (L >= H.LEN && Math.abs(B.z - A.z) < 0.5 * Math.abs(B.x - A.x)) { const sx = (B.z - A.z) / (B.x - A.x), nl = Math.hypot(sx, 1); holds.push({ a: [A.x, A.y, A.z], b: [B.x, B.y, B.z], n: [-sx / nl, 0, 1 / nl], depth: +Math.min(c.d, 0.12).toFixed(3), cut: true }); } s = e; } }
   return holds; }
 
 // 물리 면 줄이기(꼭짓점 모으기 — 칸 PHYS(m) 안의 꼭짓점을 평균 한 점으로): 그림은 원본 그물 · 0.05는 손 턱 1/6 붙음·밀기 1.1ms · 0.12는 2/6(물리 면이 거칠어 턱이 묻힘) → 0.08(5/6)
