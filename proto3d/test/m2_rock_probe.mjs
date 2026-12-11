@@ -1,12 +1,12 @@
 // p3d-0.23.0 자연 지형 면 자료 시험(스크립트 입력 — 사람 손 아님): rock(화강암 암벽)을 게임 지형으로 열고
 //   ① 묻는 함수의 값·걸리는 시간(terrGround·terrSolid·terrRay·terrPush) ② 손 턱(돌린 상자) 수 ③ 공터에서 걷기 · 바위에 막힘 ④ 낮은 턱을 눌러 붙기 → 매달림
-// 사용: [MAP=rock|cliff|snow|natrock] [SEED=1(natrock)] [VERB=1] node test/m2_rock_probe.mjs   (받은 동작 = assets_local/uta/ — 없으면 ③④는 건너뜀)
+// 사용: [MAP=rock|cliff|snow|natrock|scan(p3d-0.23.3 스캔 바위 — assets_local/polyhaven)] [SEED=1(natrock)] [VERB=1] node test/m2_rock_probe.mjs   (받은 동작 = assets_local/uta/ — 없으면 ③④는 건너뜀)
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href), E = process.env;
 const { terrainFromFolder } = await import(pathToFileURL(path.join(HERE, '../tools/terrain_lib.mjs')).href);
 const { makeTerrainWorld, terrGround, terrSolid, terrRay, terrWind } = await imp('terrain.js'), { groundWalk, pushOut, rayHit } = await imp('world.js'), THREE = await import('three');
 const V = (x, y, z) => new THREE.Vector3(x, y, z), f2 = v => v.toFixed(2);
-const NAME = E.MAP || 'rock', J = NAME === 'natrock' ? (await imp('natrock.js')).natRock(+(E.SEED || 1)) : terrainFromFolder(path.join(HERE, '../docs/자연지형', NAME)).out, world = makeTerrainWorld(J), T = world.terrain;
+const NAME = E.MAP || 'rock', J = NAME === 'scan' ? (await import(pathToFileURL(path.join(HERE, '../tools/scan_map.mjs')).href)).scanMap() : NAME === 'natrock' ? (await imp('natrock.js')).natRock(+(E.SEED || 1)) : terrainFromFolder(path.join(HERE, '../docs/자연지형', NAME)).out, world = makeTerrainWorld(J), T = world.terrain;
 let fail = 0; const ok = (c, msg) => { console.log(`${c ? '통과' : '실패'} ${msg}`); if (!c) fail++; };
 console.log(`${J.title} ${J.revision} · 삼각형 ${T.n} · 칸 ${T.cells.size} · 손 턱 ${world.boxes.length - 1}/${J.holds.length}(손 자리 없어 뺌 ${world.terrainInfo.dropped})`);
 // ① 값

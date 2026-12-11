@@ -10,6 +10,11 @@
 
 `src/human_data.json`(메시·뼈를 옮긴 값). CC0이라 고지 의무는 없지만 출처를 적어 둔다.
 
+## Poly Haven 사진 스캔 바위 (CC0)
+
+p3d-0.23.3부터 개인 빌드 `MAP=scan`(스캔 바위 시험장)에만 들어간다. 저장소에는 넣지 않는다(크기). `tools/fetch_polyhaven.mjs`가 받는다.
+- `mountainside`, `namaqualand_cliff_02` — https://polyhaven.com (CC0 · https://polyhaven.com/license). 그물과 질감을 그대로 쓰고, 물리 면은 그물을 줄여서 만든다(`tools/scan_map.mjs`). CC0이라 고지 의무는 없지만 출처를 적어 둔다.
+
 ## Immersive Web Emulation Runtime (IWER) — 손 자세 자료 (MIT)
 
 - 쓴 것: `packages/iwer/src/device/configs/hand/`의 `relaxed.ts`·`pinch.ts`(손 관절 행렬)와 `library.ts`의 `handPoseAngles`(자세 각), `builder.ts`의 자세 만드는 셈.

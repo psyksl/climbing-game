@@ -19,9 +19,17 @@ export function makeTerrain(J) {
     const x0 = Math.min(P[a], P[b], P[c]) - TERR.PAD, x1 = Math.max(P[a], P[b], P[c]) + TERR.PAD, z0 = Math.min(P[a + 2], P[b + 2], P[c + 2]) - TERR.PAD, z1 = Math.max(P[a + 2], P[b + 2], P[c + 2]) + TERR.PAD;
     for (let i = Math.floor(x0 / TERR.CELL); i <= Math.floor(x1 / TERR.CELL); i++) for (let j = Math.floor(z0 / TERR.CELL); j <= Math.floor(z1 / TERR.CELL); j++) { const k = key(i, j); let L = cells.get(k); if (!L) cells.set(k, L = []); L.push(t); } }
   for (const [k, L] of cells) cells.set(k, Int32Array.from(L));
-  return { P, I, N, n, cells, stamp: new Uint32Array(n), q: 0, id: J.id, part: J.triPart || null };
+  // 삼각형의 높이 범위(p3d-0.23.3 — 높은 스캔 절벽은 1m 칸 기둥에 삼각형이 수천: 높이로 먼 것은 가장 가까운 점·감김 계산을 건너뛴다 · 결과는 같다)
+  const Y0 = new Float64Array(n), Y1 = new Float64Array(n); for (let t = 0; t < n; t++) { const a = I[t * 3] * 3 + 1, b = I[t * 3 + 1] * 3 + 1, c = I[t * 3 + 2] * 3 + 1; Y0[t] = Math.min(P[a], P[b], P[c]); Y1[t] = Math.max(P[a], P[b], P[c]); }
+  //   칸마다 높이 층(SLAB m)으로도 나눔(삼각형 높이 범위가 걸친 층 모두) — 가장 가까운 면은 그 높이의 층부터, 높이 차가 지금 거리보다 작은 층까지만 본다
+  const slabs = new Map(); for (const [k, L] of cells) { const m = new Map(); for (const t of L) for (let q = Math.floor(Y0[t] / SLAB); q <= Math.floor(Y1[t] / SLAB); q++) { let A = m.get(q); if (!A) m.set(q, A = []); A.push(t); }
+    slabs.set(k, new Map([...m].map(([q, A]) => [q, Int32Array.from(A)]))); }
+  return { P, I, N, n, cells, slabs, Y0, Y1, stamp: new Uint32Array(n), q: 0, id: J.id, part: J.triPart || null };
 }
-const NONE = new Int32Array(0);
+const NONE = new Int32Array(0), SLAB = 0.5;
+// 높이 y에서 가까운 층부터 — visit(삼각형 목록)이 지금 가장 가까운 거리를 돌려주면 그보다 높이 차가 큰 층은 보지 않는다(결과는 칸 전체를 본 것과 같다 — 같은 거리면 작은 삼각형 번호)
+function nearSlabs(T, x, z, y, visit) { const S = T.slabs.get(key(Math.floor(x / TERR.CELL), Math.floor(z / TERR.CELL))); if (!S) return; const q0 = Math.floor(y / SLAB); let d = visit(S.get(q0) || NONE);
+  for (let k = 1; k < 400; k++) { const up = (q0 + k) * SLAB - y, dn = y - (q0 - k + 1) * SLAB; if (up >= d && dn >= d) break; if (up < d) d = visit(S.get(q0 + k) || NONE); if (dn < d) d = visit(S.get(q0 - k) || NONE); } }
 export const terrCell = (T, x, z) => T.cells.get(key(Math.floor(x / TERR.CELL), Math.floor(z / TERR.CELL))) || NONE;
 // (x,z)가 삼각형 t의 가로 투영 안이면 그 자리의 면 높이, 아니면 NaN(가장자리 1e-9 포함)
 function triY(T, t, x, z) { const P = T.P, I = T.I, a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, ny = T.N[t * 3 + 1]; if (Math.abs(ny) < 1e-6) return NaN;
@@ -34,7 +42,7 @@ export function terrGround(T, x, z, yMax, minNy = TERR.WALK_NY) { let best = nul
   if (best) best.n = V(T.N[best.t * 3], T.N[best.t * 3 + 1], T.N[best.t * 3 + 2]); return best; }
 // 점 위로 지나는 면의 감김 수(위로 쏜 반직선이 지나는 면: 위를 보는 면(나감) +1 · 아래를 보는 면(들어옴) −1 — 같은 높이·같은 쪽 둘은 한 번으로(이웃 삼각형의 모서리)).
 //   1 이상이면 바위 안. 겹친 조각(조각한 턱이 본 바위에 겹쳐 붙음)이 있어 홀짝(짝수 번 지나면 밖)은 틀린다 — 400곳 가운데 2곳(p3d-0.23.0 시험)
-function upCross(T, x, y, z, down = false) { const ys = []; for (const t of terrCell(T, x, z)) { const h = triY(T, t, x, z); if (down ? h < y : h > y) ys.push([h, (T.N[t * 3 + 1] > 0) !== down ? 1 : -1]); } ys.sort((a, b) => (down ? b[0] - a[0] : a[0] - b[0]));
+function upCross(T, x, y, z, down = false) { const ys = []; for (const t of terrCell(T, x, z)) { if (down ? T.Y0[t] >= y : T.Y1[t] <= y) continue; const h = triY(T, t, x, z); if (down ? h < y : h > y) ys.push([h, (T.N[t * 3 + 1] > 0) !== down ? 1 : -1]); } ys.sort((a, b) => (down ? b[0] - a[0] : a[0] - b[0]));
   let w = 0, last = NaN, ls = 0; for (const [h, sg] of ys) { if (!(Math.abs(h - last) <= 1e-5) || sg !== ls) w += sg; last = h; ls = sg; } return { w, top: ys.length ? ys[0][0] : null }; }
 // 시험용: 위로·아래로 쏜 감김 수(닫힌 면이면 같다)
 export const terrWind = (T, p, down = false) => upCross(T, p.x, p.y, p.z, down).w;
@@ -55,7 +63,7 @@ function closest(T, t, px, py, pz, out) { const P = T.P, I = T.I, a = I[t * 3] *
 const C = [0, 0, 0];
 // 점에서 가장 가까운 면의 점(그 칸 안 — PAD 안에서만 믿을 수 있다) — { d, p:[x,y,z], t } 또는 null
 export function terrNearest(T, p, filter = null) { let best = null;
-  for (const t of terrCell(T, p.x, p.z)) { if (filter && !filter(t)) continue; closest(T, t, p.x, p.y, p.z, C); const d = Math.hypot(p.x - C[0], p.y - C[1], p.z - C[2]); if (!best || d < best.d) best = { d, p: [C[0], C[1], C[2]], t }; }
+  nearSlabs(T, p.x, p.z, p.y, L => { for (const t of L) { if (best && (T.Y0[t] - p.y >= best.d || p.y - T.Y1[t] >= best.d)) continue; if (filter && !filter(t)) continue; closest(T, t, p.x, p.y, p.z, C); const d = Math.hypot(p.x - C[0], p.y - C[1], p.z - C[2]); if (!best || d < best.d || (d === best.d && t < best.t)) best = { d, p: [C[0], C[1], C[2]], t }; } return best ? best.d : Infinity; });
   return best; }
 // 점이 바위 안이거나 면에서 r 안이면 { p(가장 가까운 면의 점), inside, d } — 아니면 null
 export function terrSolid(T, p, r = 0) { const u = upCross(T, p.x, p.y, p.z), inside = u.w > 0;
@@ -80,8 +88,8 @@ export function terrPush(T, pos, r, y0, y1, stepUp) { let hit = null; const lo =
   for (let y = lo; y < y1; y += 0.2) hs.push(y); hs.push(y1);
   for (let it = 0; it < 3; it++) { let worst = null;
     for (const y of hs) { let nb = null;
-      for (const t of terrCell(T, pos.x, pos.z)) { if (T.N[t * 3 + 1] >= TERR.WALK_NY) continue; closest(T, t, pos.x, y, pos.z, C); if (C[1] < lo - 1e-6 || C[1] > y1 + 1e-6) continue;
-        const d = Math.hypot(pos.x - C[0], y - C[1], pos.z - C[2]); if (!nb || d < nb.d) nb = { d, t, cx: C[0], cz: C[2], cy: C[1] }; }
+      nearSlabs(T, pos.x, pos.z, y, L => { for (const t of L) { if (T.N[t * 3 + 1] >= TERR.WALK_NY || T.Y1[t] < lo - 1e-6 || T.Y0[t] > y1 + 1e-6 || (nb && (T.Y0[t] - y >= nb.d || y - T.Y1[t] >= nb.d))) continue; closest(T, t, pos.x, y, pos.z, C); if (C[1] < lo - 1e-6 || C[1] > y1 + 1e-6) continue;
+        const d = Math.hypot(pos.x - C[0], y - C[1], pos.z - C[2]); if (!nb || d < nb.d || (d === nb.d && t < nb.t)) nb = { d, t, cx: C[0], cz: C[2], cy: C[1] }; } return nb ? nb.d : Infinity; });
       if (!nb) continue; const t = nb.t, nx = T.N[t * 3], nz = T.N[t * 3 + 2], nxz = Math.hypot(nx, nz); if (nxz < 1e-6) continue;
       const hx = pos.x - nb.cx, hz = pos.z - nb.cz, hd = Math.hypot(hx, hz), front = hx * nx + (y - nb.cy) * T.N[t * 3 + 1] + hz * nz >= 0;
       let s, dx, dz; if (!front && upCross(T, pos.x, y, pos.z).w > 0) { s = hd + r; dx = nx / nxz; dz = nz / nxz; } else { if (nb.d >= r || hd < 1e-6) continue; s = r - hd; dx = hx / hd; dz = hz / hd; }

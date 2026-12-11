@@ -182,6 +182,8 @@ function farHills() { const g = new THREE.CylinderGeometry(1, 1, 1, 160, 6, true
 export function natRockMesh(J, opt = {}) {
   const mat = natRockMaterial(), m = new THREE.Mesh(natRockGeometry(J, opt), mat), side = new THREE.Mesh(sideGeometry(J), mat); m.castShadow = side.castShadow = true; m.receiveShadow = side.receiveShadow = true; m.name = '바위 시험장'; side.name = '바위 옆면';
   const grp = new THREE.Group(); grp.add(m, side, ...groundMesh(J), farHills()); return grp; }
+// p3d-0.23.3 둘레만(땅 · 잔돌 · 먼 산 — 스캔 바위 시험장: 바위 그림은 스캔 GLB)
+export function natScenery(J) { const grp = new THREE.Group(); grp.add(...groundMesh(J), farHills()); grp.name = '바위 시험장 둘레'; return grp; }
 // 빛·하늘(바위 시험장만): 비스듬한 해(결이 드러나게) · 하늘빛과 땅빛 · 영화식 톤 · 하늘 그러데이션 · 먼 안개
 export function natRockLight(scene, renderer, sun, camera) {
   for (const o of scene.children) if (o.isHemisphereLight) { o.color.set('#cbd9ea'); o.groundColor.set('#6e604c'); o.intensity = 1.25; }

@@ -10,12 +10,15 @@ const MAPS = { alley: { dir: '골목_p3d-0.17.38', glb: 'Alley_Terrace.glb', tit
   // p3d-0.23.0 자연 지형(면 지형 — src/terrain.js): 충돌 GLB를 tools/terrain_lib.mjs로 옮겨 P3D_TERRAIN으로 넣는다
   rock: { dir: '자연지형/rock', glb: 'rock.glb', title: '화강암 암벽', terrain: true }, cliff: { dir: '자연지형/cliff', glb: 'cliff.glb', title: '해안 층리절벽', terrain: true }, snow: { dir: '자연지형/snow', glb: 'snow.glb', title: '북릉 설산', terrain: true },
   // p3d-0.23.1 자연 바위 시험장(src/natrock.js가 씨앗으로 지음 — 자료·GLB 없음 · SEED)
-  natrock: { gen: 'natrock', title: '바위 시험장' } };
+  natrock: { gen: 'natrock', title: '바위 시험장' },
+  // p3d-0.23.3 스캔 바위 시험장(tools/scan_map.mjs — Poly Haven CC0 사진 스캔 · 원본은 assets_local/polyhaven · tools/fetch_polyhaven.mjs로 받음)
+  scan: { scan: true, title: '바위 시험장(스캔)' } };
 const M = MAPS[process.env.MAP || 'alley']; if (!M) throw new Error('MAP = ' + Object.keys(MAPS).join(' | '));
-const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = M.gen ? null : path.join(HERE, '../docs', M.dir), [src, out] = process.argv.slice(2);
+const HERE = path.dirname(fileURLToPath(import.meta.url)), DIR = M.gen || M.scan ? null : path.join(HERE, '../docs', M.dir), [src, out] = process.argv.slice(2);
 if (!src || !out) { console.error('사용: node tools/alley_build.mjs 빌드.html 출력.html'); process.exit(1); }
-const read = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')), map = M.terrain || M.gen ? null : read('alley-map.json'), coll = M.terrain || M.gen ? null : read('alley-collision.json'), trav = M.trav ? read(M.trav) : null, glb = M.gen ? null : fs.readFileSync(path.join(DIR, M.glb));
-const gen = M.gen ? { gen: M.gen, seed: +(process.env.SEED || 1) } : null, terr = M.terrain ? (await import('./terrain_lib.mjs')).terrainFromFolder(DIR).out : null;
+const SCAN = M.scan ? await import('./scan_map.mjs') : null;
+const read = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8')), map = M.terrain || M.gen || M.scan ? null : read('alley-map.json'), coll = M.terrain || M.gen || M.scan ? null : read('alley-collision.json'), trav = M.trav ? read(M.trav) : null, glb = M.gen ? null : SCAN ? SCAN.scanGlb() : fs.readFileSync(path.join(DIR, M.glb));
+const gen = M.gen ? { gen: M.gen, seed: +(process.env.SEED || 1) } : null, terr = SCAN ? SCAN.scanMap() : M.terrain ? (await import('./terrain_lib.mjs')).terrainFromFolder(DIR).out : null;
 let PROFILE = (fs.readFileSync(path.join(HERE, 'play_build.mjs'), 'utf8').match(/const PROFILE = '([^']+)'/) || [])[1]; if (!PROFILE) throw new Error('play_build.mjs의 PROFILE을 못 읽음');
 // CC=1 = 동작 중심 등반(p3d-0.18.0 clipClimb — 받은 동작 UTA가 든 빌드에서만 뜻이 있다)
 if (process.env.CC === '1') PROFILE += '&cc=1';
