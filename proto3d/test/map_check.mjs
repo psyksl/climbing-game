@@ -112,6 +112,8 @@ function standMoves(n) { const b = sim.body.pos.clone(), s = b.y, out = [], R = 
 function doMove(m) { evs = [];
   if (m.type === 'hand' || m.type === 'foot') cmd(m.type, m.i, m.p);
   else if (m.type === 'W') holdKey({ cy: 1, mz: -1 }, 2.5);
+  // p3d-0.23.5 몸 위로 잠깐(다시 넣기에서만 — 손이 안 닿을 때)
+  else if (m.type === 'body') { run(Math.round(m.sec * 120), m.key); settle(); }
   else if (m.type === 'grab' || m.type === 'jumpgrab') { const [nx, nz] = m.n, ap = m.type === 'grab' ? (m.ap || 0.5) : Math.max(0.3, (m.ap || 0.5) - 0.2); if (!goTo(m.p[0] + nx * ap, m.p[2] + nz * ap) && (m.type !== 'grab' || mode() !== 'ground')) return '못 걸어감'; run(10, { mx: -nx, mz: -nz }); run(20);
     if (m.type === 'grab') cmd('hand', 0, m.p); else { run(40, { jump: true, look: m.p }); run(1, { jump: true, look: m.p, cmd: [{ type: 'hand', i: 0, p: m.p, hold: true }] }); run(60, { jump: true, look: m.p }); run(1, { jump: false }); let w = 0; while (w++ < 240 && !(K().act && K().act.kind === 'cc' && mode() !== 'ground')) run(1); settle(); } }
   else if (m.type === 'step') { if (!walkTo(m.to[0], m.to[1])) { for (let t = 0; t < 360 && !(K().act && K().act.step); t++) { const b = sim.body.pos, dx = m.to[0] - b.x, dz = m.to[1] - b.z, d = Math.hypot(dx, dz) || 1; run(1, { mx: dx / d, mz: dz / d }); } settle(); run(30); } }
@@ -153,6 +155,10 @@ if (E.REPLAY) {
       for (const m of cand) { sim.load(s0); steps = st0; const why = doMove(m), d = why ? null : describe(); if (!d) continue; const sc = d.key === tgt.key ? 3 : d.cell === tgt.cell ? 2 : (d.summit || d.y > N[e.a].y - 0.3) && d.key !== N[e.a].key ? 1 : 0; if (sc > (best ? best.sc : 0)) best = { m, sc }; if (sc === 3) break; }
       // 걷기로 못 가면(벽에 붙은 땅 자리 등) 원래 이동들로
       if (!best && e.alt) { sim.load(s0); steps = st0; P.splice(k, 0, ...e.alt); continue; }
+      // p3d-0.23.5 손이 "몸을 위로 옮기면 닿아요"로 안 되면 사람처럼 W(몸 위로)를 잠깐 누른 뒤 같은 손을 다시 — 앞 자세가 몇 cm 달라 탐색 때 된 손이 안 닿는 것(암장 R1)
+      if (!best && e.type === 'hand') for (const sec of [0.4, 0.8]) { sim.load(s0); steps = st0; const up = { type: 'body', key: { cy: 1, mz: -1 }, sec }; doMove(up); const s1 = sim.save(), st1 = steps;
+        for (const m of cand) { sim.load(s1); steps = st1; const why = doMove(m), d = why ? null : describe(); if (d && (d.key === tgt.key || d.cell === tgt.cell || d.y > N[e.a].y - 0.3)) { best = { m, up }; break; } } if (best) break; }
+      if (best && best.up) { sim.load(s0); steps = st0; doMove(best.up); chosen.push(best.up); doMove(best.m); chosen.push(best.m); if (describe() && describe().summit) break; continue; }
       if (!best) { fail = { k, at: N[e.a].pos, want: e.type, ev: evs.slice(-3) }; break; }
       sim.load(s0); steps = st0; doMove(best.m); chosen.push(best.m); if (describe() && describe().summit) break; }
     const t1 = steps / 120; let ok2 = false, t2 = 0;
