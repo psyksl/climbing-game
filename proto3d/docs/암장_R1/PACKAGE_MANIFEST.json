@@ -1,0 +1,174 @@
+{
+  "files": [
+    {
+      "path": "00_READ_FIRST.md",
+      "bytes": 2081,
+      "sha256": "99fbdb351e4f6a25c32f68479aa88cd88a789e56a44d10147f9640a0f896ae76"
+    },
+    {
+      "path": "01_MEASUREMENTS.md",
+      "bytes": 3286,
+      "sha256": "afc2d7dcf0caeda8f14e084a78af304d13914762565e6f69a0c087f379db8a85"
+    },
+    {
+      "path": "02_IMPORT_AND_CHECK.md",
+      "bytes": 3364,
+      "sha256": "8e88496c8da54538b862e72586df352a32b64882038c4a913fe11afba89ba889"
+    },
+    {
+      "path": "03_REBUILD.md",
+      "bytes": 1242,
+      "sha256": "b33a7fba1542f0e3294a891b1308c5b5b5f62d1c571e6f8b1b3ccb8cab368fd7"
+    },
+    {
+      "path": "ASSET_NOTICES.md",
+      "bytes": 681,
+      "sha256": "e7cd9d0b1811e4ea9009e4fb8c3814d75dbaab439387ab7f867930ace802a8a2"
+    },
+    {
+      "path": "CLAUDE_MESSAGE.txt",
+      "bytes": 863,
+      "sha256": "2c4e6503b63e4202a5034acd7cf4b6c46894fdafcda15fcd680db64ed5e3edce"
+    },
+    {
+      "path": "checks/checker_guard_validation.json",
+      "bytes": 191,
+      "sha256": "979eae8a427ad8abc22799e63aed6268d4a8946440b09edac7d5db0d6a4189d4"
+    },
+    {
+      "path": "checks/render_metadata.json",
+      "bytes": 14555,
+      "sha256": "6b9c48f937a5e51d4745aa1fbb049e53363ff604c84f37697f755578dd36a21e"
+    },
+    {
+      "path": "checks/reproducibility.json",
+      "bytes": 838,
+      "sha256": "04b99b6a6618f3bb8f436a73f8a9e36cf387c39a5237dfc0f2a9d616089284bd"
+    },
+    {
+      "path": "checks/terrain.json",
+      "bytes": 237024,
+      "sha256": "e63e9ae873dfea7c6111fb8dcedd8b74a1f19c6018bc1ff8e727a9a884a82f9a"
+    },
+    {
+      "path": "checks/texture_validation.json",
+      "bytes": 1166,
+      "sha256": "da27e6126526873a664cb51a5b64d00ce6e3e8ae97d7a1a2b84245525c71584a"
+    },
+    {
+      "path": "crag/crag.glb",
+      "bytes": 14114232,
+      "sha256": "f4324b12de6712f2e36a2fa711a724e0f726c1f1fc91b082c8c40c5d9c7ec74b"
+    },
+    {
+      "path": "crag/crag.json",
+      "bytes": 258857,
+      "sha256": "f7870be550a62eba6c071baf8bdc7cb25e24da0cc2359fe1be3e895a783064a4"
+    },
+    {
+      "path": "crag/crag_Collision.glb",
+      "bytes": 95968,
+      "sha256": "6c1a6007669b12b4314b7fc7a70ba1a265fd45eb94095fc1cb52e3a578db9662"
+    },
+    {
+      "path": "crag/crag_front.png",
+      "bytes": 2348970,
+      "sha256": "af4b58df1364ff543bb65416a65a2f406b0206d20245f7172cf5dc24ac2974b6"
+    },
+    {
+      "path": "crag/crag_routes.png",
+      "bytes": 1884451,
+      "sha256": "86aa2926be2227357840ba29d1cbac54bb688b0fc4bb3724e98f2fc13c684987"
+    },
+    {
+      "path": "crag/crag_side.png",
+      "bytes": 2246396,
+      "sha256": "8a5c18d05c2b650ec41a94853763640505a449b259d5154f41774671239215e4"
+    },
+    {
+      "path": "crag/validation.json",
+      "bytes": 24623,
+      "sha256": "532b7d2c06f1d6e32f2f35e2110b6543c831ea2f93eab11c7f72025957d8a8d8"
+    },
+    {
+      "path": "reference/PROVENANCE.json",
+      "bytes": 359,
+      "sha256": "16c59e80e72ef3077477ac9add283fc666c5b3a6e1819ae53290a30c3c7d818e"
+    },
+    {
+      "path": "reference/REQUEST.md",
+      "bytes": 8875,
+      "sha256": "2f544c83de2a50441213b66d09174174d3dd0b10c11f074be294e91e86ca1739"
+    },
+    {
+      "path": "reference/package.json",
+      "bytes": 267,
+      "sha256": "e740c1815b879a3449cae53773c2bba6a43f0b5f04a9dabea10af4fd4e437740"
+    },
+    {
+      "path": "reference/scan_feedback.md",
+      "bytes": 6751,
+      "sha256": "50e6890ed9102777cf398e3a467acb63ccefa6f3aebad9ac0c200e96065ecd1a"
+    },
+    {
+      "path": "reference/src/terrain.js",
+      "bytes": 24371,
+      "sha256": "894cf4d309e921b41dc25777cb00be9f26d6fe774212db2b6496e49785e24616"
+    },
+    {
+      "path": "reference/test/map_check.mjs",
+      "bytes": 35910,
+      "sha256": "fc7730f9447dd49320ffe3bf037f7f628b200395c8408532ce9d5bd99b451e41"
+    },
+    {
+      "path": "reference/tools/terrain_lib.mjs",
+      "bytes": 3538,
+      "sha256": "8b4a044a54fcacd6496acd2701448b3b016fca554f2efeb646da587ce0873757"
+    },
+    {
+      "path": "reference/tools/terrain_map.mjs",
+      "bytes": 1580,
+      "sha256": "b0290b3e8a1dfb1858796beba017803ceed44adf2b99dfdcb21c72a8b35155b7"
+    },
+    {
+      "path": "source/build_crag.py",
+      "bytes": 1033,
+      "sha256": "8801131baba378d96b12d2937bf994397b31152948d53ae3f305e2788851c777"
+    },
+    {
+      "path": "source/export_crag.py",
+      "bytes": 4544,
+      "sha256": "99204307455898a1cc1e62375dd65da3abebd69dbe805ca9ecc13570528aa78d"
+    },
+    {
+      "path": "source/make_crag.py",
+      "bytes": 19684,
+      "sha256": "288ddca458f6ace6fc57503fa2f980797b4d6b93e0648165fcc6313e8a45da12"
+    },
+    {
+      "path": "source/render_crag.py",
+      "bytes": 2434,
+      "sha256": "613aa0bba251fec507daa5371d1e783b8b3769ad1bfdfcd1a6367c4ec53c231a"
+    },
+    {
+      "path": "source/validate_crag.mjs",
+      "bytes": 11723,
+      "sha256": "51e9f31548b26d5c912fe5eb0d1a25d3391e5dda9dbd2dcd43f0a256f361adc3"
+    },
+    {
+      "path": "tools/draw_routes.py",
+      "bytes": 2624,
+      "sha256": "0d32ee73be98fdc5b0bd8e3addbfaf957e11f8e5c8aa39dd299045105a05d0e6"
+    },
+    {
+      "path": "tools/inspect_textures.py",
+      "bytes": 837,
+      "sha256": "a4ed690a10badd4f041b114f671e1b4329b7b1803113c7228f7508a7627a51d6"
+    },
+    {
+      "path": "tools/run_game_check.mjs",
+      "bytes": 4971,
+      "sha256": "5f589ec0f71065674d29db978d31ead2cfe05fb11a03722fcefc11692135e343"
+    }
+  ]
+}

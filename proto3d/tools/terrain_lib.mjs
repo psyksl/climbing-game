@@ -10,6 +10,7 @@ function readGlb(file) { const b = fs.readFileSync(file), L = b.readUInt32LE(12)
   return js.nodes.filter(n => n.mesh != null).map(n => { const p = js.meshes[n.mesh].primitives[0]; if (n.rotation || n.scale || n.matrix) throw new Error('노드 변환이 있음: ' + n.name);
     const t = n.translation || [0, 0, 0]; return { name: n.name, pos: acc(p.attributes.POSITION).map(q => q.map((x, i) => x + t[i])), idx: p.indices != null ? acc(p.indices) : null }; }); }
 export const B2G = p => [p[0], p[2], -p[1]];
+// p3d-0.23.5 goals = 길마다 정상 점(암장 R1처럼 길마다 top_height_m이 있을 때만 — 도착 범위가 세 정상을 다 덮게)
 // SRC = 푼 묶음의 rock|cliff|snow 폴더 → { out(terrain.json 내용), NAME, open(열린 모서리 수), holds, route, J(자료 JSON) }
 export function terrainFromFolder(SRC) { const NAME = path.basename(path.resolve(SRC)), J = JSON.parse(fs.readFileSync(path.join(SRC, NAME + '.json'), 'utf8'));
 // 꼭짓점 붙이기(1mm) · 조각 이름은 삼각형마다
@@ -20,5 +21,5 @@ for (const m of readGlb(path.join(SRC, NAME + '_Collision.glb'))) { parts.push(m
 const { holds: lips, open } = findLips(V.flat(), T.flat(), H), holds = lips.map(h => ({ a: h.a, b: h.b, n: h.n, depth: h.depth, part: parts[part[h.tri]] }));
 const route = J.routes.map(r => ({ id: r.id, label: r.label, stops: r.stops.map(s => ({ id: s.id, label: s.label, action: s.action, kind: s.contact_kind || null, p: B2G(s.p), n: s.normal ? B2G(s.normal) : null })) }));
 const out = { id: J.id, revision: J.revision, title: J.title, subtitle: J.subtitle, height: J.height, unit: 'meter', coordinate_system: 'game Y-up (= Blender (x, z, -y))', source: NAME + '_Collision.glb',
-  thresholds: H, parts, verts: V.flat(), tris: T.flat(), triPart: part, holds, route, spawn: B2G(J.start_position), goal: B2G(J.goal_position), zones: (J.zones || []).map(z => ({ id: z.id, behavior: z.behavior, min: B2G(z.min), max: B2G(z.max) })) };
+  thresholds: H, parts, verts: V.flat(), tris: T.flat(), triPart: part, holds, route, spawn: B2G(J.start_position), goal: B2G(J.goal_position), goals: J.routes.every(r => r.top_height_m != null) ? J.routes.map(r => B2G(r.stops[r.stops.length - 1].p)) : null, zones: (J.zones || []).map(z => ({ id: z.id, behavior: z.behavior, min: B2G(z.min), max: B2G(z.max) })) };
 return { out, NAME, open, holds, route, J }; }

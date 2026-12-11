@@ -1,0 +1,71 @@
+{
+  "embedded_only": true,
+  "images": [
+    {
+      "index": 0,
+      "name": "granite_normal",
+      "size": [
+        2048,
+        2048
+      ],
+      "mode": "RGB",
+      "mime": "image/png",
+      "bytes": 3238789
+    },
+    {
+      "index": 1,
+      "name": "granite_basecolor",
+      "size": [
+        2048,
+        2048
+      ],
+      "mode": "RGB",
+      "mime": "image/png",
+      "bytes": 5435868
+    },
+    {
+      "index": 2,
+      "name": "granite_roughness",
+      "size": [
+        2048,
+        2048
+      ],
+      "mode": "RGB",
+      "mime": "image/png",
+      "bytes": 3252752
+    },
+    {
+      "index": 3,
+      "name": "ground_normal",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "mime": "image/png",
+      "bytes": 4544
+    },
+    {
+      "index": 4,
+      "name": "ground_basecolor",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "mime": "image/png",
+      "bytes": 1116238
+    },
+    {
+      "index": 5,
+      "name": "ground_roughness",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "mime": "image/png",
+      "bytes": 647346
+    }
+  ]
+}

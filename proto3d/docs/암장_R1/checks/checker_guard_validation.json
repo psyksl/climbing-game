@@ -1,0 +1,6 @@
+{
+  "exit_code": 1,
+  "output": "필요한 로컬 게임 파일 없음: src/rig.js — 검사를 실행하지 않았습니다.",
+  "created_report": false,
+  "full_physics_execution": false
+}

@@ -9,6 +9,8 @@ const MAPS = { alley: { dir: '골목_p3d-0.17.38', glb: 'Alley_Terrace.glb', tit
   quay8: { dir: '부두사무동_R8', glb: 'Quay_Office_R8.glb', title: '부두 사무동 R8', trav: 'traversal.json' },
   // p3d-0.23.0 자연 지형(면 지형 — src/terrain.js): 충돌 GLB를 tools/terrain_lib.mjs로 옮겨 P3D_TERRAIN으로 넣는다
   rock: { dir: '자연지형/rock', glb: 'rock.glb', title: '화강암 암벽', terrain: true }, cliff: { dir: '자연지형/cliff', glb: 'cliff.glb', title: '해안 층리절벽', terrain: true }, snow: { dir: '자연지형/snow', glb: 'snow.glb', title: '북릉 설산', terrain: true },
+  // p3d-0.23.5 GPT 솔바람 암장 R1(일반 암장 · 길 셋 — docs/암장_R1)
+  crag: { dir: '자연지형/crag', glb: 'crag.glb', title: '솔바람 암장', terrain: true },
   // p3d-0.23.1 자연 바위 시험장(src/natrock.js가 씨앗으로 지음 — 자료·GLB 없음 · SEED)
   natrock: { gen: 'natrock', title: '바위 시험장' },
   // p3d-0.23.3 스캔 바위 시험장(tools/scan_map.mjs — Poly Haven CC0 사진 스캔 · 원본은 assets_local/polyhaven · tools/fetch_polyhaven.mjs로 받음)

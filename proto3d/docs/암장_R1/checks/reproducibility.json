@@ -1,0 +1,33 @@
+{
+  "fresh_directory": true,
+  "tool_versions": {
+    "Blender": "4.3.2"
+  },
+  "files": [
+    {
+      "file": "crag.glb",
+      "bytes": 14114232,
+      "sha256": "f4324b12de6712f2e36a2fa711a724e0f726c1f1fc91b082c8c40c5d9c7ec74b",
+      "byte_identical": true
+    },
+    {
+      "file": "crag_Collision.glb",
+      "bytes": 95968,
+      "sha256": "6c1a6007669b12b4314b7fc7a70ba1a265fd45eb94095fc1cb52e3a578db9662",
+      "byte_identical": true
+    },
+    {
+      "file": "crag.json",
+      "bytes": 258857,
+      "sha256": "f7870be550a62eba6c071baf8bdc7cb25e24da0cc2359fe1be3e895a783064a4",
+      "byte_identical": true
+    },
+    {
+      "file": "validation.json",
+      "bytes": 24623,
+      "sha256": "532b7d2c06f1d6e32f2f35e2110b6543c831ea2f93eab11c7f72025957d8a8d8",
+      "byte_identical": true
+    }
+  ],
+  "all_identical": true
+}
