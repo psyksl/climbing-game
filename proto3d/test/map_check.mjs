@@ -47,6 +47,7 @@ function addNode(d, via) { let n = byKey.get(d.key); if (n) return { n, fresh: f
 const TIER = { direct: 0, body: 1, wasd: 2, jump: 3, ground: 1, walk: 0, up: 1, pole: 1, step: 1 };
 // p3d-0.23.4 XR=x0,x1: 손·발 모서리 점을 그 가로 범위 안으로만(한 길씩 따로 재기 — 스캔 바위는 넓게 보면 너무 느림)
 const XR = E.XR ? E.XR.split(',').map(Number) : null;
+// p3d-0.23.4 땅에서 손 잡기: 턱 앞 0.5m까지 못 걸어가도(바위 발치가 울퉁불퉁) 멈춘 자리에서 누름 — 게임 땅 클릭은 스스로 다가가 붙음
 const edgePts = (filter0, step, mid = false) => { const filter = XR ? (p, e) => p.x >= XR[0] && p.x <= XR[1] && filter0(p, e) : filter0; const out = []; for (const e of reachProbe.edges(sim)) { const ab = e.b.clone().sub(e.a), L = ab.length(); if (L < 0.08) continue; const m = Math.min(0.06, L / 2), k = Math.max(1, Math.floor((L - 2 * m) / step));
   for (const t of [...Array(k + 1).keys()].map(j => (k ? j / k : 0.5)).concat(mid && k ? [0.5] : [])) { const p = e.a.clone().addScaledVector(ab, (m + (L - 2 * m) * t) / L); if (filter(p, e)) out.push({ p, e }); } } return out; };
 function wallMoves(n) { { const A = K().act; if (E.VERB > 1) console.log(`  벽 자세 ${n.id} n ${A.n.toArray().map(f2)} hw ${JSON.stringify(n.hw)} 모서리 ${reachProbe.edges(sim).length}`); } const A = K().act, sh = ['L', 'R'].map(s => rig.bones[`upperArm.${s}`].getWorldPosition(V(0, 0, 0))), out = [], hy = Math.min(...A.hw.filter(Boolean).map(p => p.y)), hip = sim.body.pos;
@@ -103,7 +104,7 @@ function standMoves(n) { const b = sim.body.pos.clone(), s = b.y, out = [], R = 
 function doMove(m) { evs = [];
   if (m.type === 'hand' || m.type === 'foot') cmd(m.type, m.i, m.p);
   else if (m.type === 'W') holdKey({ cy: 1, mz: -1 }, 2.5);
-  else if (m.type === 'grab' || m.type === 'jumpgrab') { const [nx, nz] = m.n, ap = m.type === 'grab' ? 0.5 : 0.3; if (!goTo(m.p[0] + nx * ap, m.p[2] + nz * ap)) return '못 걸어감'; run(10, { mx: -nx, mz: -nz }); run(20);
+  else if (m.type === 'grab' || m.type === 'jumpgrab') { const [nx, nz] = m.n, ap = m.type === 'grab' ? 0.5 : 0.3; if (!goTo(m.p[0] + nx * ap, m.p[2] + nz * ap) && (m.type !== 'grab' || mode() !== 'ground')) return '못 걸어감'; run(10, { mx: -nx, mz: -nz }); run(20);
     if (m.type === 'grab') cmd('hand', 0, m.p); else { run(40, { jump: true, look: m.p }); run(1, { jump: true, look: m.p, cmd: [{ type: 'hand', i: 0, p: m.p, hold: true }] }); run(60, { jump: true, look: m.p }); run(1, { jump: false }); let w = 0; while (w++ < 240 && !(K().act && K().act.kind === 'cc' && mode() !== 'ground')) run(1); settle(); } }
   else if (m.type === 'step') { if (!walkTo(m.to[0], m.to[1])) { for (let t = 0; t < 360 && !(K().act && K().act.step); t++) { const b = sim.body.pos, dx = m.to[0] - b.x, dz = m.to[1] - b.z, d = Math.hypot(dx, dz) || 1; run(1, { mx: dx / d, mz: dz / d }); } settle(); run(30); } }
   else if (m.type === 'walk') { if (!goTo(m.to[0], m.to[1], 0.3)) return '못 걸어감'; }
