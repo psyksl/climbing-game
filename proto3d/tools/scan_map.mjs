@@ -10,7 +10,8 @@ import { LIP } from '../src/terrain.js';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), SRC = path.join(HERE, '../assets_local/polyhaven');
 // 놓는 자리(게임 좌표 · 앞 = +z · 돌림 = y축): 산비탈(높이 10.3m · 가운데) · 나마콸란드 절벽 2(높이 7m · 오른쪽)
 // routes = 손 턱을 새겨 만든 길의 가로 가운데(바위의 제 좌표 · p3d-0.23.4 — 비우면 스캔 그대로)
-export const SCAN_LAYOUT = [{ asset: 'mountainside', pos: [0, 0, 0], rotY: 0, routes: [-3, 0.5, 3.5] }, { asset: 'namaqualand_cliff_02', pos: [16.5, 0, -0.4], rotY: -0.25, routes: [-4, 1] }];
+export const SCAN_LAYOUT = [{ asset: 'mountainside', pos: [0, 0, 0], rotY: 0, routes: [-3.8, 0.5, 3] }, { asset: 'namaqualand_cliff_02', pos: [16.5, 0, -0.4], rotY: -0.25, routes: [4.2, 8.8] }];
+//   길 자리: 땅에서 첫 턱(1.3~1.9m)에 손이 닿는 줄(아래 바위가 그 턱보다 앞으로 튀어나오지 않음 — 산비탈 x −3은 1m 높이 혹이 0.7m 튀어나와 첫 턱이 1.1m 멂)
 // 바위마다 새김(물리 면 = 줄인 그물에서 손 턱을 찾아 길을 짜고 새김 · 그림도 같은 새김)
 const cutCache = new Map();
 export function scanCuts(L) { const k = L.asset + ':' + JSON.stringify(L.routes || []); if (cutCache.has(k)) return cutCache.get(k); let cuts = [];
@@ -69,7 +70,8 @@ export function scanLips(V, T, H = SCAN_LIP) { let x0 = 1e9, x1 = -1e9, y0 = 1e9
 // ── 손 턱 새기기(p3d-0.23.4 — 사용자 "경로가 없으면 경로를 만들 수는 없어?") ──
 //   바위의 제 좌표(앞 = +z)에서 새김 c = { x, y, w, d, tilt, seed }: 가로 |x − c.x| ≤ w/2(양 끝 EDGE m는 줄어듦)에서 턱 선(y = c.y + tilt·(x − c.x) + 잔 물결) 아래 H 띠의 면을 앞(+z)으로 d만큼 내민다.
 //   내미는 양: 선 아래 FULL(물리 면 칸 PHYS보다 큼 — 줄인 그물에서도 턱이 뭉개지지 않게)은 d 그대로 · 그 아래 H까지 제곱으로 줆(턱 밑이 서거나 조금 엎어짐) · 선 위는 그대로 → 선을 걸친 삼각형이 윗면(손 턱)이 된다. 그림(원본 그물)과 물리(줄인 그물)에 같은 함수 · 손 턱은 새긴 물리 면에서 찾는 그대로(scanLips).
-export const CARVE = { H: 0.25, FULL: 0.1, FLAT: 0.75, PULL: 0.1, EDGE: 0.06, D: 0.12, W: 0.42, GAP: 0.55, SIDE: 0.3, START: 1.25, COL: 0.6 };
+//   GAP·SIDE: 턱 0.45m마다 좌우 0.44m 엇갈림 · NAT: 스캔 제 손 턱으로 빈칸 메우기(끔 — 제 턱은 옆을 보거나 줄에서 0.6m 벗어나 길이 끊김: 손 2.76·3.26m에서 막힘)
+export const CARVE = { H: 0.25, FULL: 0.1, FLAT: 0.75, PULL: 0.1, EDGE: 0.06, D: 0.12, W: 0.42, GAP: 0.5, SIDE: 0.22, START: 1.25, COL: 0.6, NAT: false };
 const frac = v => v - Math.floor(v), rnd = (s, k) => frac(Math.sin(s * 127.1 + k * 311.7) * 43758.5453);
 //   턱 앞면 고르기: 그 자리 바위 면의 가운데 깊이(c.z)로 FLAT만큼 당김(±PULL까지) — 면이 울퉁불퉁해도 턱 선이 곧게(손 턱 = 곧은 토막)
 export function carveDz(x, y, z, cuts) { let dz = 0;
@@ -87,7 +89,7 @@ export function planCuts(V, holds, xc, seed = 1) { const mid = h => [(h.a[0] + h
   let top = -1e9; for (let i = 0; i < V.length; i += 3) if (Math.abs(V[i] - xc) < 0.5) top = Math.max(top, V[i + 1]);
   const ys = holds.map(mid).filter(([x]) => Math.abs(x - xc) <= CARVE.COL).map(m => m[1]).sort((a, b) => a - b), cuts = [];
   let cur = CARVE.START, side = 1, k = 0;
-  while (cur < top - 0.35 && k < 60) { const nx = ys.filter(y => y > cur + 0.05 && y <= cur + CARVE.GAP); k++;
+  while (cur < top - 0.35 && k < 60) { const nx = CARVE.NAT ? ys.filter(y => y > cur + 0.05 && y <= cur + CARVE.GAP) : []; k++;
     if (nx.length) { cur = Math.max(...nx); continue; }
     const y = Math.min(cur + CARVE.GAP * 0.9, top - 0.3), r = i => rnd(seed * 97 + k, i);
     cuts.push({ x: +(xc + side * CARVE.SIDE + (r(1) - 0.5) * 0.12).toFixed(3), y: +y.toFixed(3), w: +(CARVE.W * (0.8 + 0.4 * r(2))).toFixed(3), d: +(CARVE.D * (0.85 + 0.3 * r(3))).toFixed(3), tilt: +((r(4) - 0.5) * 0.18).toFixed(3), seed: +(r(5) * 6.28).toFixed(3) });
