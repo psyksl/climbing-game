@@ -24,8 +24,43 @@ export function makeTerrain(J) {
   //   칸마다 높이 층(SLAB m)으로도 나눔(삼각형 높이 범위가 걸친 층 모두) — 가장 가까운 면은 그 높이의 층부터, 높이 차가 지금 거리보다 작은 층까지만 본다
   const slabs = new Map(); for (const [k, L] of cells) { const m = new Map(); for (const t of L) for (let q = Math.floor(Y0[t] / SLAB); q <= Math.floor(Y1[t] / SLAB); q++) { let A = m.get(q); if (!A) m.set(q, A = []); A.push(t); }
     slabs.set(k, new Map([...m].map(([q, A]) => [q, Int32Array.from(A)]))); }
-  return { P, I, N, n, cells, slabs, Y0, Y1, stamp: new Uint32Array(n), q: 0, id: J.id, part: J.triPart || null };
+  //   삼각형이 많은 칸(FINE_MIN 넘음)은 가로 FINE m 작은 칸으로도 나눔(PAD 없이 가로 범위가 걸친 작은 칸 — 감김 수는 그 점의 가로 투영을 지나는 면만 본다 · 칸 안 순서는 그대로라 결과가 같다)
+  const fine = new Map(), FN = Math.round(TERR.CELL / FINE), E = 1e-6;
+  for (const [k, L] of cells) { if (L.length <= FINE_MIN) continue; const i = Math.floor(k / 65537 + 0.5), j = k - i * 65537, sub = Array.from({ length: FN * FN }, () => []);
+    for (const t of L) { const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
+      const f0 = Math.max(i * FN, Math.floor((Math.min(P[a], P[b], P[c]) - E) / FINE)), f1 = Math.min(i * FN + FN - 1, Math.floor((Math.max(P[a], P[b], P[c]) + E) / FINE));
+      const g0 = Math.max(j * FN, Math.floor((Math.min(P[a + 2], P[b + 2], P[c + 2]) - E) / FINE)), g1 = Math.min(j * FN + FN - 1, Math.floor((Math.max(P[a + 2], P[b + 2], P[c + 2]) + E) / FINE));
+      for (let f = f0; f <= f1; f++) for (let g = g0; g <= g1; g++) sub[(f - i * FN) * FN + (g - j * FN)].push(t); }
+    fine.set(k, sub.map(A => Int32Array.from(A))); }
+  //   같은 칸은 가장 가까운 면 찾기용 3D 상자(가로 BIN m · 높이 BIN m)로도 나눔 — 칸 목록의 삼각형만(후보가 같아 결과가 같다) · 가장자리 상자는 바깥으로 끝없이(밖의 점도 아래 한계가 맞다)
+  const bins = new Map(), BX = Math.ceil((TERR.CELL + 2 * TERR.PAD) / BIN - 1e-9);
+  for (const k of fine.keys()) { const L = cells.get(k), i = Math.floor(k / 65537 + 0.5), j = k - i * 65537, ox = i * TERR.CELL - TERR.PAD, oz = j * TERR.CELL - TERR.PAD;
+    let oy = Infinity, ty = -Infinity; for (const t of L) { oy = Math.min(oy, Y0[t]); ty = Math.max(ty, Y1[t]); } const BY = Math.max(1, Math.ceil((ty - oy) / BIN));
+    const cl = (v, m) => Math.min(m - 1, Math.max(0, v)), A = Array.from({ length: BX * BX * BY }, () => []);
+    for (const t of L) { const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
+      const f0 = cl(Math.floor((Math.min(P[a], P[b], P[c]) - ox) / BIN), BX), f1 = cl(Math.floor((Math.max(P[a], P[b], P[c]) - ox) / BIN), BX), g0 = cl(Math.floor((Math.min(P[a + 2], P[b + 2], P[c + 2]) - oz) / BIN), BX), g1 = cl(Math.floor((Math.max(P[a + 2], P[b + 2], P[c + 2]) - oz) / BIN), BX);
+      const h0 = cl(Math.floor((Y0[t] - oy) / BIN), BY), h1 = cl(Math.floor((Y1[t] - oy) / BIN), BY);
+      for (let f = f0; f <= f1; f++) for (let g = g0; g <= g1; g++) for (let h = h0; h <= h1; h++) A[(f * BX + g) * BY + h].push(t); }
+    bins.set(k, { ox, oy, oz, BX, BY, A: A.map(x => Int32Array.from(x)) }); }
+  return { P, I, N, n, cells, slabs, fine, bins, Y0, Y1, stamp: new Uint32Array(n), q: 0, seen: new Uint32Array(n), sq: 0, id: J.id, part: J.triPart || null };
 }
+const BIN = 0.25;
+// 3D 상자로 가까운 것부터: 점의 상자에서 고리(체비쇼프 거리 r)로 넓혀 가며, 상자까지의 거리가 지금 가장 가까운 거리보다 크면 건너뛰고 고리 전체가 멀면 멈춘다
+function nearBins(B, x, y, z, visit, maxD = Infinity) { const { ox, oy, oz, BX, BY, A } = B, cl = (v, m) => Math.min(m - 1, Math.max(0, v));
+  const ci = cl(Math.floor((x - ox) / BIN), BX), cj = cl(Math.floor((z - oz) / BIN), BX), ck = cl(Math.floor((y - oy) / BIN), BY);
+  const gap = (p, o, idx, m) => { const lo = idx === 0 ? -Infinity : o + idx * BIN, hi = idx === m - 1 ? Infinity : o + (idx + 1) * BIN; return p < lo ? lo - p : p > hi ? p - hi : 0; };
+  let d = maxD; const R = Math.max(BX, BY);
+  for (let r = 0; r <= R; r++) { if (r > 0 && (r - 1) * BIN > d) break;
+    for (let a = Math.max(0, ci - r); a <= Math.min(BX - 1, ci + r); a++) { const ga = gap(x, ox, a, BX), ra = Math.abs(a - ci);
+      for (let b = Math.max(0, cj - r); b <= Math.min(BX - 1, cj + r); b++) { const gb = gap(z, oz, b, BX), rab = Math.max(ra, Math.abs(b - cj));
+        for (let c = Math.max(0, ck - r); c <= Math.min(BY - 1, ck + r); c++) { if (Math.max(rab, Math.abs(c - ck)) !== r) continue; const L = A[(a * BX + b) * BY + c]; if (!L.length) continue;
+          const gc = gap(y, oy, c, BY); if (Math.hypot(ga, gb, gc) > d) continue; d = Math.min(maxD, visit(L)); } } } } }
+// 가까운 면 찾기: 3D 상자가 있는 칸은 그것으로, 없으면 높이 층으로(같은 삼각형을 두 번 보지 않게 T.seen)
+function nearTris(T, x, z, y, visit, maxD = Infinity) { T.sq++; const B = T.bins.get(key(Math.floor(x / TERR.CELL), Math.floor(z / TERR.CELL))); if (B) nearBins(B, x, y, z, visit, maxD); else nearSlabs(T, x, z, y, visit); }
+const FINE = 0.1, FINE_MIN = 64;
+// 감김 수가 볼 삼각형: 작은 칸이 있으면 그 작은 칸, 없으면 1m 칸
+function crossCell(T, x, z) { const i = Math.floor(x / TERR.CELL), j = Math.floor(z / TERR.CELL), k = key(i, j), S = T.fine.get(k); if (!S) return T.cells.get(k) || NONE; const FN = Math.round(TERR.CELL / FINE);
+  const f = Math.min(FN - 1, Math.max(0, Math.floor(x / FINE) - i * FN)), g = Math.min(FN - 1, Math.max(0, Math.floor(z / FINE) - j * FN)); return S[f * FN + g]; }
 const NONE = new Int32Array(0), SLAB = 0.5;
 // 높이 y에서 가까운 층부터 — visit(삼각형 목록)이 지금 가장 가까운 거리를 돌려주면 그보다 높이 차가 큰 층은 보지 않는다(결과는 칸 전체를 본 것과 같다 — 같은 거리면 작은 삼각형 번호)
 function nearSlabs(T, x, z, y, visit) { const S = T.slabs.get(key(Math.floor(x / TERR.CELL), Math.floor(z / TERR.CELL))); if (!S) return; const q0 = Math.floor(y / SLAB); let d = visit(S.get(q0) || NONE);
@@ -38,11 +73,11 @@ function triY(T, t, x, z) { const P = T.P, I = T.I, a = I[t * 3] * 3, b = I[t * 
   return P[a + 1] - (T.N[t * 3] * (x - P[a]) + T.N[t * 3 + 2] * (z - P[a + 2])) / ny; }
 // (x,z)에서 yMax 아래 가장 높은 걷는 면 — { y, t, n } 또는 null
 export function terrGround(T, x, z, yMax, minNy = TERR.WALK_NY) { let best = null;
-  for (const t of terrCell(T, x, z)) { if (T.N[t * 3 + 1] < minNy) continue; const y = triY(T, t, x, z); if (!(y <= yMax + 1e-6) || (best && y <= best.y)) continue; best = { y, t }; }
+  for (const t of crossCell(T, x, z)) { if (T.N[t * 3 + 1] < minNy) continue; const y = triY(T, t, x, z); if (!(y <= yMax + 1e-6) || (best && y <= best.y)) continue; best = { y, t }; }
   if (best) best.n = V(T.N[best.t * 3], T.N[best.t * 3 + 1], T.N[best.t * 3 + 2]); return best; }
 // 점 위로 지나는 면의 감김 수(위로 쏜 반직선이 지나는 면: 위를 보는 면(나감) +1 · 아래를 보는 면(들어옴) −1 — 같은 높이·같은 쪽 둘은 한 번으로(이웃 삼각형의 모서리)).
 //   1 이상이면 바위 안. 겹친 조각(조각한 턱이 본 바위에 겹쳐 붙음)이 있어 홀짝(짝수 번 지나면 밖)은 틀린다 — 400곳 가운데 2곳(p3d-0.23.0 시험)
-function upCross(T, x, y, z, down = false) { const ys = []; for (const t of terrCell(T, x, z)) { if (down ? T.Y0[t] >= y : T.Y1[t] <= y) continue; const h = triY(T, t, x, z); if (down ? h < y : h > y) ys.push([h, (T.N[t * 3 + 1] > 0) !== down ? 1 : -1]); } ys.sort((a, b) => (down ? b[0] - a[0] : a[0] - b[0]));
+function upCross(T, x, y, z, down = false) { const ys = []; for (const t of crossCell(T, x, z)) { if (down ? T.Y0[t] >= y : T.Y1[t] <= y) continue; const h = triY(T, t, x, z); if (down ? h < y : h > y) ys.push([h, (T.N[t * 3 + 1] > 0) !== down ? 1 : -1]); } ys.sort((a, b) => (down ? b[0] - a[0] : a[0] - b[0]));
   let w = 0, last = NaN, ls = 0; for (const [h, sg] of ys) { if (!(Math.abs(h - last) <= 1e-5) || sg !== ls) w += sg; last = h; ls = sg; } return { w, top: ys.length ? ys[0][0] : null }; }
 // 시험용: 위로·아래로 쏜 감김 수(닫힌 면이면 같다)
 export const terrWind = (T, p, down = false) => upCross(T, p.x, p.y, p.z, down).w;
@@ -62,12 +97,13 @@ function closest(T, t, px, py, pz, out) { const P = T.P, I = T.I, a = I[t * 3] *
   const den = 1 / (va + vb + vc); return set(vb * den, vc * den); }
 const C = [0, 0, 0];
 // 점에서 가장 가까운 면의 점(그 칸 안 — PAD 안에서만 믿을 수 있다) — { d, p:[x,y,z], t } 또는 null
-export function terrNearest(T, p, filter = null) { let best = null;
-  nearSlabs(T, p.x, p.z, p.y, L => { for (const t of L) { if (best && (T.Y0[t] - p.y >= best.d || p.y - T.Y1[t] >= best.d)) continue; if (filter && !filter(t)) continue; closest(T, t, p.x, p.y, p.z, C); const d = Math.hypot(p.x - C[0], p.y - C[1], p.z - C[2]); if (!best || d < best.d || (d === best.d && t < best.t)) best = { d, p: [C[0], C[1], C[2]], t }; } return best ? best.d : Infinity; });
+//   maxD: 그보다 먼 면은 찾지 않아도 되면(돌려준 것이 maxD 이상이거나 null일 수 있다 — maxD 안의 답은 같다)
+export function terrNearest(T, p, filter = null, maxD = Infinity) { let best = null;
+  nearTris(T, p.x, p.z, p.y, L => { for (const t of L) { if (T.seen[t] === T.sq) continue; T.seen[t] = T.sq; if (best && (T.Y0[t] - p.y >= best.d || p.y - T.Y1[t] >= best.d)) continue; if (filter && !filter(t)) continue; closest(T, t, p.x, p.y, p.z, C); const d = Math.hypot(p.x - C[0], p.y - C[1], p.z - C[2]); if (!best || d < best.d || (d === best.d && t < best.t)) best = { d, p: [C[0], C[1], C[2]], t }; } return best ? best.d : Infinity; }, maxD);
   return best; }
 // 점이 바위 안이거나 면에서 r 안이면 { p(가장 가까운 면의 점), inside, d } — 아니면 null
 export function terrSolid(T, p, r = 0) { const u = upCross(T, p.x, p.y, p.z), inside = u.w > 0;
-  if (!inside && r <= 0) return null; const nb = terrNearest(T, p); if (inside) return { inside, d: nb ? nb.d : 0, p: nb && nb.d < TERR.PAD ? nb.p : [p.x, u.top, p.z] };
+  if (!inside && r <= 0) return null; const nb = terrNearest(T, p, null, inside ? Infinity : r); if (inside) return { inside, d: nb ? nb.d : 0, p: nb && nb.d < TERR.PAD ? nb.p : [p.x, u.top, p.z] };
   return nb && nb.d < r ? { inside, d: nb.d, p: nb.p } : null; }
 // 선분 a → b가 처음 닿는 면까지의 비율(0~1, 닿지 않으면 1) — 가로 칸을 선을 따라 걷는다(Amanatides–Woo)
 // 맞은 삼각형은 T.hitTri(p3d-0.23.1 — 발 자리가 면의 법선을 읽음 · 안 맞으면 -1)
@@ -88,7 +124,7 @@ export function terrPush(T, pos, r, y0, y1, stepUp) { let hit = null; const lo =
   for (let y = lo; y < y1; y += 0.2) hs.push(y); hs.push(y1);
   for (let it = 0; it < 3; it++) { let worst = null;
     for (const y of hs) { let nb = null;
-      nearSlabs(T, pos.x, pos.z, y, L => { for (const t of L) { if (T.N[t * 3 + 1] >= TERR.WALK_NY || T.Y1[t] < lo - 1e-6 || T.Y0[t] > y1 + 1e-6 || (nb && (T.Y0[t] - y >= nb.d || y - T.Y1[t] >= nb.d))) continue; closest(T, t, pos.x, y, pos.z, C); if (C[1] < lo - 1e-6 || C[1] > y1 + 1e-6) continue;
+      nearTris(T, pos.x, pos.z, y, L => { for (const t of L) { if (T.seen[t] === T.sq) continue; T.seen[t] = T.sq; if (T.N[t * 3 + 1] >= TERR.WALK_NY || T.Y1[t] < lo - 1e-6 || T.Y0[t] > y1 + 1e-6 || (nb && (T.Y0[t] - y >= nb.d || y - T.Y1[t] >= nb.d))) continue; closest(T, t, pos.x, y, pos.z, C); if (C[1] < lo - 1e-6 || C[1] > y1 + 1e-6) continue;
         const d = Math.hypot(pos.x - C[0], y - C[1], pos.z - C[2]); if (!nb || d < nb.d || (d === nb.d && t < nb.t)) nb = { d, t, cx: C[0], cz: C[2], cy: C[1] }; } return nb ? nb.d : Infinity; });
       if (!nb) continue; const t = nb.t, nx = T.N[t * 3], nz = T.N[t * 3 + 2], nxz = Math.hypot(nx, nz); if (nxz < 1e-6) continue;
       const hx = pos.x - nb.cx, hz = pos.z - nb.cz, hd = Math.hypot(hx, hz), front = hx * nx + (y - nb.cy) * T.N[t * 3 + 1] + hz * nz >= 0;
