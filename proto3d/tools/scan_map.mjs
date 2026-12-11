@@ -10,7 +10,7 @@ import { LIP } from '../src/terrain.js';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), SRC = path.join(HERE, '../assets_local/polyhaven');
 // 놓는 자리(게임 좌표 · 앞 = +z · 돌림 = y축): 산비탈(높이 10.3m · 가운데) · 나마콸란드 절벽 2(높이 7m · 오른쪽)
 // routes = 손 턱을 새겨 만든 길의 가로 가운데(바위의 제 좌표 · p3d-0.23.4 — 비우면 스캔 그대로)
-export const SCAN_LAYOUT = [{ asset: 'mountainside', pos: [0, 0, 0], rotY: 0, routes: [-3.8, 0.5, 3] }, { asset: 'namaqualand_cliff_02', pos: [16.5, 0, -0.4], rotY: -0.25, routes: [4.2, 8.8] }];
+export const SCAN_LAYOUT = [{ asset: 'mountainside', pos: [0, 0, 0], rotY: 0, routes: [-3.8, 0.5, 3] }, { asset: 'namaqualand_cliff_02', pos: [16.5, 0, -0.4], rotY: -0.25, routes: [4.2, -6.8] }];
 //   길 자리: 땅에서 첫 턱(1.3~1.9m)에 손이 닿는 줄(아래 바위가 그 턱보다 앞으로 튀어나오지 않음 — 산비탈 x −3은 1m 높이 혹이 0.7m 튀어나와 첫 턱이 1.1m 멂)
 // 바위마다 새김(물리 면 = 줄인 그물에서 손 턱을 찾아 길을 짜고 새김 · 그림도 같은 새김)
 const cutCache = new Map();
