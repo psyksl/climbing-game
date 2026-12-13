@@ -1,0 +1,8 @@
+{
+  "visible_objects": 142,
+  "exported_mesh_batches": 7,
+  "optional_collision_objects": 75,
+  "rendered_geometry_source": "crag.glb",
+  "scene_collision_sha256": "dffb3b86c8f932d05bfe659178ef4e4e47aaa2798fc8bd21231d2ae28ce45af2",
+  "vertex_colors_bake_macro_weathering": true
+}

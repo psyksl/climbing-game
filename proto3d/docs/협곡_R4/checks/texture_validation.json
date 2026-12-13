@@ -1,0 +1,82 @@
+{
+  "embedded_only": true,
+  "images": [
+    {
+      "index": 0,
+      "name": "granite_normal",
+      "size": [
+        2048,
+        2048
+      ],
+      "mode": "RGB",
+      "mime": "image/png",
+      "bytes": 4362398
+    },
+    {
+      "index": 1,
+      "name": "granite_scan_basecolor",
+      "size": [
+        1254,
+        1254
+      ],
+      "mode": "RGB",
+      "mime": "image/png",
+      "bytes": 3931360
+    },
+    {
+      "index": 2,
+      "name": "granite_roughness",
+      "size": [
+        2048,
+        2048
+      ],
+      "mode": "RGB",
+      "mime": "image/png",
+      "bytes": 3149597
+    },
+    {
+      "index": 3,
+      "name": "ground_normal",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "mime": "image/png",
+      "bytes": 5334
+    },
+    {
+      "index": 4,
+      "name": "ground_basecolor",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "mime": "image/png",
+      "bytes": 1303180
+    },
+    {
+      "index": 5,
+      "name": "ground_roughness",
+      "size": [
+        1024,
+        1024
+      ],
+      "mode": "RGB",
+      "mime": "image/png",
+      "bytes": 662300
+    },
+    {
+      "index": 6,
+      "name": "pine_needles",
+      "size": [
+        512,
+        512
+      ],
+      "mode": "RGBA",
+      "mime": "image/png",
+      "bytes": 85118
+    }
+  ]
+}

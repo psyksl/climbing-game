@@ -1,0 +1,30 @@
+{
+  "theme": "Wild granite gorge R4",
+  "colorSpace": "sRGB textures, linear lighting",
+  "fog": {
+    "type": "Fog",
+    "color": "#adc0b4",
+    "near": 26,
+    "far": 160
+  },
+  "directionalLight": {
+    "position_game": [
+      -22,
+      30,
+      18
+    ],
+    "color": "#fff1da",
+    "intensity": 2.8,
+    "shadowMap": 1024
+  },
+  "ambientLight": {
+    "sky": "#d0ddeb",
+    "intensity": 0.3
+  },
+  "recommended_exposure": 1.0,
+  "notes": [
+    "GLB contains geometry/materials, not render-only camera or light objects.",
+    "Native .blend includes editable lighting and a mist compositor.",
+    "Default crag_Collision already includes ground, talus and distant scenery. Do not load environment_Collision a second time."
+  ]
+}

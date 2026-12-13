@@ -1,0 +1,260 @@
+{
+  "revision": 4,
+  "files": [
+    {
+      "path": "00_READ_FIRST.md",
+      "bytes": 2050,
+      "sha256": "9a969bf6bc8fdfb2ac3c5aab625f32d66c8afe68b6a8a38340624548cd110436"
+    },
+    {
+      "path": "01_GAME_INTEGRATION.md",
+      "bytes": 2841,
+      "sha256": "00d795fd31632b1ba94970723b5fb7f194f22c1ec3708667cd11b2245cd98826"
+    },
+    {
+      "path": "02_VALIDATION.md",
+      "bytes": 2849,
+      "sha256": "9cf6baadfdb66bd2ea8665d79dd8eac3c4997e2e3d8d00d63291b38addede28b"
+    },
+    {
+      "path": "03_BLENDER_AND_REBUILD.md",
+      "bytes": 1818,
+      "sha256": "37dfd6fd5d2d6f7652d582ba766879eff92cf294f969df6f2a540586631115f3"
+    },
+    {
+      "path": "ASSET_NOTICES.md",
+      "bytes": 1099,
+      "sha256": "65df4f2ab5a036749db7d184e6b3f50a9618530fd90181558d7e42c3a9ef8e8a"
+    },
+    {
+      "path": "CLAUDE_MESSAGE.txt",
+      "bytes": 607,
+      "sha256": "c4855bb62d1146d699406a2dd812af697c72cf9583a51fea446fdf68f7ef2190"
+    },
+    {
+      "path": "Geology_Source_R4.blend",
+      "bytes": 1430804,
+      "sha256": "a3161c0d4f4c0f577bfb43802b8b0fff7b6012b3bf4b384272f287875670924f"
+    },
+    {
+      "path": "Wild_Gorge_R4.blend",
+      "bytes": 18933260,
+      "sha256": "957914aa5ca7d553f2fb3ed2ff59214286d52430ad1490d6de554620544cec71"
+    },
+    {
+      "path": "checks/art_build.json",
+      "bytes": 279,
+      "sha256": "6d6af61ac73251de84fa20d03fd82813138ffd630d66b54be2b2b4df996d68b7"
+    },
+    {
+      "path": "checks/geology_build.json",
+      "bytes": 31551,
+      "sha256": "07141418390900a2a09c0c257190d7fd6fd70d4fa311de8c61026966a6ebb276"
+    },
+    {
+      "path": "checks/hand_contact_samples.json",
+      "bytes": 15984,
+      "sha256": "7a99f22b1830bf81a7acaab9dde4796698151904c8e51c1b6c80a8eeba00c04a"
+    },
+    {
+      "path": "checks/native_project_validation.json",
+      "bytes": 754,
+      "sha256": "7584e84485bb5ec4a9c1c276b59371c33dd5c71b5ae8b4ee70807283e0b7af33"
+    },
+    {
+      "path": "checks/reproducibility.json",
+      "bytes": 1309,
+      "sha256": "6e3c23abc565ceed33322cb151e3e222933af6316e0e68aae132019f02d30b75"
+    },
+    {
+      "path": "checks/terrain.json",
+      "bytes": 424210,
+      "sha256": "b21e216a2d2553924e051746ab4ae321b3e915f8a4c13914d1fa314707b47a1b"
+    },
+    {
+      "path": "checks/texture_validation.json",
+      "bytes": 1352,
+      "sha256": "0eb4c62f9e331b39d26f71f1919271cca0d82c5e8ce05bfa0ee2b0a43be7520e"
+    },
+    {
+      "path": "checks/vertex_paint_validation.json",
+      "bytes": 1035,
+      "sha256": "0b619bbfcdbfc48d698d8e51f955941772e41bd00db21322045e7f5044dbf93a"
+    },
+    {
+      "path": "crag/crag.glb",
+      "bytes": 14955980,
+      "sha256": "48b722b2ee6ef30ee267631e315d91cd935d4d48911bf7db6edaa7be745d3674"
+    },
+    {
+      "path": "crag/crag.json",
+      "bytes": 345982,
+      "sha256": "0c208077c483e81d4f4f9ac87de11398925d2023ec16b3d5c5b455cf1886d934"
+    },
+    {
+      "path": "crag/crag_Collision.glb",
+      "bytes": 177720,
+      "sha256": "dffb3b86c8f932d05bfe659178ef4e4e47aaa2798fc8bd21231d2ae28ce45af2"
+    },
+    {
+      "path": "crag/crag_Collision_Core.glb",
+      "bytes": 122420,
+      "sha256": "fbe4f0b01b1cc79a349e06fc30ffb458ac32676c9e9c9e81954d0b61e99100b3"
+    },
+    {
+      "path": "crag/environment_Collision.glb",
+      "bytes": 58276,
+      "sha256": "fb3407ded0f50e74dfd3e0e098f6782dfbafdfa44a2547ed7218d17ff494b148"
+    },
+    {
+      "path": "crag/scene_lighting.json",
+      "bytes": 734,
+      "sha256": "cb4fd981cbcd26782fa9211c9416888f9102d023bd46d2fa566af758401c3294"
+    },
+    {
+      "path": "crag/validation.json",
+      "bytes": 4360,
+      "sha256": "48267ce2cee8580019abbecd9c6cc23bef019723413f5a12fe90a5cbecfbc06c"
+    },
+    {
+      "path": "mesh.json",
+      "bytes": 490467,
+      "sha256": "85592d85f3cae924301b5ba8dac52da065e50cc053a1a6eeb837868e68ec2c05"
+    },
+    {
+      "path": "reference/PROVENANCE.json",
+      "bytes": 423,
+      "sha256": "7eb756ddbb03e9c67fce515f5cc1a5c11b1b6b4e9350efb1ef598488d8141397"
+    },
+    {
+      "path": "reference/src/terrain.js",
+      "bytes": 24816,
+      "sha256": "e05346c6053274b4b84c35a472ea77187f14644a11e9ee0bdf626924df3e3051"
+    },
+    {
+      "path": "reference/test/crack_wall.mjs",
+      "bytes": 4647,
+      "sha256": "c28a514a8fd839bc903ec214769a12a7572b14389684a74b8a7c53a6da26ccef"
+    },
+    {
+      "path": "reference/test/map_check.mjs",
+      "bytes": 37863,
+      "sha256": "b10a5bc6aaf9a00dda2881b8feecba19980073b1b96cfe32fdb02312c1d3ea43"
+    },
+    {
+      "path": "reference/tools/terrain_lib.mjs",
+      "bytes": 3799,
+      "sha256": "fd496ef74613b1498a2c80bdcc37c53bdc7fde1aceb52507f4ccaf080c9d8868"
+    },
+    {
+      "path": "shots/R4_Geological_Closeup.png",
+      "bytes": 3398225,
+      "sha256": "b7d940b48f2fbaf76fd9a802f5a75c4d893263a0bd89f484b0be4d7d419d91d9"
+    },
+    {
+      "path": "shots/R4_Player_Approach.png",
+      "bytes": 2918662,
+      "sha256": "7ff655741e19813cdd564a1ee1f176830ba6213a6e28ad44511911c11e21bab2"
+    },
+    {
+      "path": "shots/R4_Wild_Gorge_Overview.png",
+      "bytes": 2750515,
+      "sha256": "2066c0e26b27000644e0b13228913a27986bb68d6ebef4ab8bf511ec6535008a"
+    },
+    {
+      "path": "shots/render_metadata.json",
+      "bytes": 839,
+      "sha256": "001306855e27bb738ed2d066cdcc31756e421d65ee0a4eeca5338088eabeb051"
+    },
+    {
+      "path": "source/build_art_scene.py",
+      "bytes": 23035,
+      "sha256": "6a1131e74c1e2dab48ea750f0365463b2e09d1306b9258d199d4f5a18be5d4fe"
+    },
+    {
+      "path": "source/build_geology.py",
+      "bytes": 11112,
+      "sha256": "ce67cdebdd627e279daf49b351c5b2305e802db9423e5859bddbc09a5abf9a07"
+    },
+    {
+      "path": "source/build_wild_gorge.py",
+      "bytes": 1107,
+      "sha256": "8fa6f3a7cf7d96745f6d4a09d94cf2bb7ec03de761ace299a7d60577e4394b6c"
+    },
+    {
+      "path": "source/make_art_textures.py",
+      "bytes": 2501,
+      "sha256": "a9f2061428811982d5df385a69ab10c4f816e22aa0188ddd6383098e44505f47"
+    },
+    {
+      "path": "source/render_art_scene.py",
+      "bytes": 3252,
+      "sha256": "4bab28945d54e1d0a394580afbca49fed08f17b756d38a45fee217432bf1a7fb"
+    },
+    {
+      "path": "source/validate_crag.mjs",
+      "bytes": 10174,
+      "sha256": "4941bb4f5ce9f83002ded2f2b51caaa5fe2a20bc4337cfb3f5fe89e10d0769bc"
+    },
+    {
+      "path": "textures/GENERATED_MATERIAL_PROMPT.txt",
+      "bytes": 1184,
+      "sha256": "0526715e8f45f395ca6717e421787ffbc731c635ca2b7cfa42a4df0b6c694292"
+    },
+    {
+      "path": "textures/granite_normal.png",
+      "bytes": 4362398,
+      "sha256": "3fed62248ba633b5c859a8d66cff92252369cdb70f0ee1be39d55c19d0823f10"
+    },
+    {
+      "path": "textures/granite_roughness.png",
+      "bytes": 1759008,
+      "sha256": "a44d314809868f4b598cd215df764e92a1892bc4a98d70a439b7900ddac57d55"
+    },
+    {
+      "path": "textures/granite_scan_basecolor.png",
+      "bytes": 3931360,
+      "sha256": "a83aaab9a92017c6346e79c7b4452f2800254ad8b312fc9b90c095391e13ddae"
+    },
+    {
+      "path": "textures/ground_basecolor.png",
+      "bytes": 1303180,
+      "sha256": "05fdaa7baca34eec38da9b449ba6239c74a57eaeea08f889ee8d85b4ed977566"
+    },
+    {
+      "path": "textures/ground_normal.png",
+      "bytes": 5334,
+      "sha256": "86993e9276b669289b91c2563b704bd0116c0c59af1949f08c79bfc2e2e8ff9b"
+    },
+    {
+      "path": "textures/ground_roughness.png",
+      "bytes": 356466,
+      "sha256": "7d8fb071d803bc9c3219c8adc9c160eba33c4a9d0b46531641ae6474f9b1d44e"
+    },
+    {
+      "path": "textures/pine_needles.png",
+      "bytes": 85118,
+      "sha256": "978f9e83b9923d23f3bfa028eafb4edb5226bed4389a704ac0cb2cc235dbafb6"
+    },
+    {
+      "path": "tools/glb_tools.py",
+      "bytes": 1844,
+      "sha256": "547b8d3320cad102d47f645dbdd18916b3b5e469f3f4232b37767c1070261c12"
+    },
+    {
+      "path": "tools/inspect_blend.py",
+      "bytes": 969,
+      "sha256": "dda6213f76286a349a45083181e7786bee693df91cd9309a24bc487a305e6f55"
+    },
+    {
+      "path": "tools/inspect_textures.py",
+      "bytes": 837,
+      "sha256": "2cc2d1851206c7618bcd89a17a00f5eab0a2d033558c761a8e8af0c84ad7e42b"
+    },
+    {
+      "path": "tools/run_game_check.mjs",
+      "bytes": 4765,
+      "sha256": "23db50ee73183bc4f1fc0de0f42902acd27f53c22441cf17a4935d5f8f63954b"
+    }
+  ]
+}

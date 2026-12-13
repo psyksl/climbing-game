@@ -1,0 +1,35 @@
+{
+  "fresh_folder_rebuild": true,
+  "files": [
+    {
+      "file": "mesh.json",
+      "sha256": "85592d85f3cae924301b5ba8dac52da065e50cc053a1a6eeb837868e68ec2c05",
+      "rebuild_sha256": "85592d85f3cae924301b5ba8dac52da065e50cc053a1a6eeb837868e68ec2c05",
+      "identical": true
+    },
+    {
+      "file": "crag/crag.glb",
+      "sha256": "48b722b2ee6ef30ee267631e315d91cd935d4d48911bf7db6edaa7be745d3674",
+      "rebuild_sha256": "48b722b2ee6ef30ee267631e315d91cd935d4d48911bf7db6edaa7be745d3674",
+      "identical": true
+    },
+    {
+      "file": "crag/crag_Collision.glb",
+      "sha256": "dffb3b86c8f932d05bfe659178ef4e4e47aaa2798fc8bd21231d2ae28ce45af2",
+      "rebuild_sha256": "dffb3b86c8f932d05bfe659178ef4e4e47aaa2798fc8bd21231d2ae28ce45af2",
+      "identical": true
+    },
+    {
+      "file": "crag/crag_Collision_Core.glb",
+      "sha256": "fbe4f0b01b1cc79a349e06fc30ffb458ac32676c9e9c9e81954d0b61e99100b3",
+      "rebuild_sha256": "fbe4f0b01b1cc79a349e06fc30ffb458ac32676c9e9c9e81954d0b61e99100b3",
+      "identical": true
+    },
+    {
+      "file": "crag/environment_Collision.glb",
+      "sha256": "fb3407ded0f50e74dfd3e0e098f6782dfbafdfa44a2547ed7218d17ff494b148",
+      "rebuild_sha256": "fb3407ded0f50e74dfd3e0e098f6782dfbafdfa44a2547ed7218d17ff494b148",
+      "identical": true
+    }
+  ]
+}

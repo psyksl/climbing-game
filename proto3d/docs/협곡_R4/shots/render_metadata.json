@@ -1,0 +1,51 @@
+{
+  "model_sha256": "48b722b2ee6ef30ee267631e315d91cd935d4d48911bf7db6edaa7be745d3674",
+  "source": "Delivered GLB imported into a clean scene",
+  "renderer": "Blender 4.3.2 Cycles",
+  "samples": 24,
+  "shots": [
+    {
+      "file": "R4_Wild_Gorge_Overview.png",
+      "camera": [
+        23,
+        -32,
+        10
+      ],
+      "at": [
+        0,
+        2,
+        7
+      ],
+      "lens": 43
+    },
+    {
+      "file": "R4_Player_Approach.png",
+      "camera": [
+        -9,
+        -16,
+        1.8
+      ],
+      "at": [
+        -2,
+        1.1,
+        7
+      ],
+      "lens": 27
+    },
+    {
+      "file": "R4_Geological_Closeup.png",
+      "camera": [
+        -1.8,
+        -5,
+        7.4
+      ],
+      "at": [
+        -0.3,
+        1.2,
+        7.7
+      ],
+      "lens": 42
+    }
+  ],
+  "game_lighting_not_measured": true
+}

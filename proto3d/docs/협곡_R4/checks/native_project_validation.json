@@ -1,0 +1,30 @@
+{
+  "project_sha256": "957914aa5ca7d553f2fb3ed2ff59214286d52430ad1490d6de554620544cec71",
+  "blender_version": "4.3.2",
+  "main_rock_vertex_paint_valid": true,
+  "all_used_file_images_packed": true,
+  "images": [
+    "granite_normal.png",
+    "granite_roughness.png",
+    "granite_scan_basecolor.png",
+    "ground_basecolor.png",
+    "ground_normal.png",
+    "ground_roughness.png",
+    "pine_needles.png"
+  ],
+  "collections": [
+    "00_Editable_Geology_Cutters",
+    "01_Climbing_Rock",
+    "02_Granite_Ridge",
+    "03_Forest_Floor",
+    "04_Pines",
+    "05_Undergrowth",
+    "06_Trail_Objects",
+    "89_Gameplay_Collision",
+    "90_Collision",
+    "98_Export_Batches",
+    "99_Lighting"
+  ],
+  "active_camera": "Camera_Hero",
+  "project_opens": true
+}

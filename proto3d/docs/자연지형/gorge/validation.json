@@ -1,0 +1,214 @@
+{
+  "revision": 4,
+  "method": "Actual delivered GLBs; exact pinned findLips/makeTerrain/terrSolid functions, 1mm weld",
+  "source_commit": "29b2fb81de9282d4dad185cbf0afaf7a55562379",
+  "budgets": {
+    "visible_triangles": 31024,
+    "collision_triangles": 12922,
+    "visible_bytes": 14955980
+  },
+  "topology": {
+    "open": 0,
+    "nonmanifold": 0,
+    "orientation_errors": 0
+  },
+  "contact_alignment": {
+    "missing_visible_rock_vertices": 0
+  },
+  "fissures": 7,
+  "summit_ground_height_m": 16.100188957798938,
+  "hand_lips": {
+    "detected": 563,
+    "rejected_by_palm_finger": 163,
+    "usable": 400
+  },
+  "candidate_contacts": {
+    "sampled": 62,
+    "snapped": 56,
+    "not_snapped": [
+      {
+        "joint": "J1",
+        "t": 0.6666666666666666,
+        "pass": false,
+        "lip": 533,
+        "p": [
+          -6.759,
+          -0.116,
+          3.562
+        ],
+        "normal": [
+          -0.2002,
+          -0.9797,
+          0
+        ],
+        "error_m": 0.25990358314767875
+      },
+      {
+        "joint": "J2",
+        "t": 0.26666666666666666,
+        "pass": false,
+        "lip": 396,
+        "p": [
+          -3.224,
+          0.449,
+          5.675
+        ],
+        "normal": [
+          0.7605,
+          -0.6493,
+          0
+        ],
+        "error_m": 0.18629353379052174
+      },
+      {
+        "joint": "J2",
+        "t": 0.6,
+        "pass": false,
+        "lip": 398,
+        "p": [
+          -1.286,
+          2.374,
+          6.627
+        ],
+        "normal": [
+          -0.2465,
+          -0.9692,
+          0
+        ],
+        "error_m": 0.2145609255119706
+      },
+      {
+        "joint": "J2",
+        "t": 0.7333333333333333,
+        "pass": false,
+        "lip": 419,
+        "p": [
+          -0.611,
+          2.35,
+          6.818
+        ],
+        "normal": [
+          0.1527,
+          -0.9883,
+          0
+        ],
+        "error_m": 0.38866961042512815
+      },
+      {
+        "joint": "J3",
+        "t": 1,
+        "pass": false,
+        "lip": 537,
+        "p": [
+          6.112,
+          0.722,
+          10.514
+        ],
+        "normal": [
+          -0.3679,
+          -0.9299,
+          0
+        ],
+        "error_m": 0.30356314345295116
+      },
+      {
+        "joint": "J4",
+        "t": 1,
+        "pass": false,
+        "lip": 386,
+        "p": [
+          7.898,
+          -0.386,
+          12.129
+        ],
+        "normal": [
+          -0.2557,
+          -0.9668,
+          0
+        ],
+        "error_m": 0.47565270131488047
+      }
+    ]
+  },
+  "entry_roof_samples": [
+    {
+      "x": 7.7,
+      "depth": 0.25,
+      "height": 14.149741423269873
+    },
+    {
+      "x": 7.7,
+      "depth": 0.75,
+      "height": 14.44960675702917
+    },
+    {
+      "x": 7.7,
+      "depth": 1.25,
+      "height": 14.724458856260519
+    },
+    {
+      "x": 8.175,
+      "depth": 0.25,
+      "height": 14.149707037355281
+    },
+    {
+      "x": 8.175,
+      "depth": 0.75,
+      "height": 14.449572371114575
+    },
+    {
+      "x": 8.175,
+      "depth": 1.25,
+      "height": 14.749437704873872
+    },
+    {
+      "x": 8.6,
+      "depth": 0.25,
+      "height": 14.149676271010645
+    },
+    {
+      "x": 8.6,
+      "depth": 0.75,
+      "height": 14.442103980439642
+    },
+    {
+      "x": 8.6,
+      "depth": 1.25,
+      "height": 14.704828782809619
+    }
+  ],
+  "routes": [
+    {
+      "id": "main",
+      "sampled_hand_contacts": 63,
+      "max_consecutive_contact_distance_m": 1.0182759922886957,
+      "max_vertical_step_m": 0.7498845559105369,
+      "physics_route_verified": false
+    },
+    {
+      "id": "talus",
+      "sampled_hand_contacts": 44,
+      "max_consecutive_contact_distance_m": 1.0182759922886957,
+      "max_vertical_step_m": 0.7498845559105369,
+      "physics_route_verified": false
+    },
+    {
+      "id": "slab",
+      "sampled_hand_contacts": 28,
+      "max_consecutive_contact_distance_m": 1.0182759922886957,
+      "max_vertical_step_m": 0.7498845559105369,
+      "physics_route_verified": false
+    }
+  ],
+  "issues": [],
+  "status": {
+    "mesh_static_pass": true,
+    "full_route_pass": false,
+    "game_replay": false,
+    "actual_game_fps_measured": false
+  },
+  "hashes": {
+    "collision": "dffb3b86c8f932d05bfe659178ef4e4e47aaa2798fc8bd21231d2ae28ce45af2",
+    "visual": "48b722b2ee6ef30ee267631e315d91cd935d4d48911bf7db6edaa7be745d3674"
+  }
+}
