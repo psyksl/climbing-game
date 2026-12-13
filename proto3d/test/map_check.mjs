@@ -7,7 +7,7 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href), E = process.env;
 const THREE = await import('three'); const { buildCharacter, DIM } = await imp('rig.js'), { makeSim } = await imp('sim.js'), { makeAlleyWorld, alleyLanded } = await imp('alley.js'), { reachProbe } = await imp('climb.js');
-const { poles } = await imp('pole.js'), { walkable, groundWalk } = await imp('world.js');
+const { CC } = await imp('clipclimb.js'), { poles } = await imp('pole.js'), { walkable, groundWalk } = await imp('world.js');
 const { terrGround, TERR: TERRC } = await imp('terrain.js');
 // p3d-0.23.7 WALKDEG=도(걷는 면 기울기 한도를 바꿔 견줘 보기 — 게임 기본 40°는 그대로) · START3=x,y,z(시작 자리 세 좌표) · WALKTEST="x,z;x,z"(그 자리부터 차례로 걸어 보고 끝냄)
 if (E.WALKDEG) TERRC.WALK_NY = Math.cos(+E.WALKDEG * Math.PI / 180);
@@ -66,7 +66,7 @@ const edgePts = (filter0, step, mid = false) => { const filter = XR ? (p, e) => 
 function wallMoves(n) { { const A = K().act; if (E.VERB > 1) console.log(`  벽 자세 ${n.id} n ${A.n.toArray().map(f2)} hw ${JSON.stringify(n.hw)} 모서리 ${reachProbe.edges(sim).length}`); } const A = K().act, sh = ['L', 'R'].map(s => rig.bones[`upperArm.${s}`].getWorldPosition(V(0, 0, 0))), out = [], hy = Math.min(...A.hw.filter(Boolean).map(p => p.y)), hip = sim.body.pos;
   // 손: 어깨에서 팔 + 0.8m 안의 모서리 점(0.35m 간격) → 클릭 판정(ccReach)이 그냥·몸인 것 · 손마다 위 셋(가로로 퍼지게) · 옆 둘(왼·오른)
   for (const i of [0, 1]) { const C = [];
-    for (const { p, e } of edgePts((p, e) => e.n.dot(A.n) > 0.7 && p.distanceTo(sh[i]) < ARM + 0.8 && !(A.hw[i] && p.distanceTo(A.hw[i]) < 0.2), 0.35)) { const r = reachProbe.limb(sim, i, p); if (E.VERB > 1) console.log(`    손${i} ${p.toArray().map(f2)} ${r.tier} ${r.why || ''}`); if (r.tier === 'direct' || r.tier === 'body') C.push({ p, tier: r.tier, dy: p.y - (A.hw[i] ? A.hw[i].y : hy), dx: p.clone().sub(hip).dot(V(-A.n.z, 0, A.n.x)) }); else if (r.tier === 'wasd') n.wasd = (n.wasd || 0) + 1; }
+    for (const { p, e } of edgePts((p, e) => e.n.dot(A.n) >= CC.FACE && p.distanceTo(sh[i]) < ARM + 0.8 && !(A.hw[i] && p.distanceTo(A.hw[i]) < 0.2), 0.35)) { const r = reachProbe.limb(sim, i, p); if (E.VERB > 1) console.log(`    손${i} ${p.toArray().map(f2)} ${r.tier} ${r.why || ''}`); if (r.tier === 'direct' || r.tier === 'body') C.push({ p, tier: r.tier, dy: p.y - (A.hw[i] ? A.hw[i].y : hy), dx: p.clone().sub(hip).dot(V(-A.n.z, 0, A.n.x)) }); else if (r.tier === 'wasd') n.wasd = (n.wasd || 0) + 1; }
     const up = C.filter(c => c.dy > 0.15).sort((a, b) => b.dy - a.dy), pick = [];
     for (const c of up) if (pick.length < 3 && pick.every(o => Math.abs(o.dx - c.dx) > 0.3 || Math.abs(o.dy - c.dy) > 0.3)) pick.push(c);
     const side = C.filter(c => Math.abs(c.dy) <= 0.15); for (const s of [-1, 1]) { const c = side.filter(c => c.dx * s > 0.2).sort((a, b) => Math.abs(b.dx) - Math.abs(a.dx))[0]; if (c) pick.push(c); }
@@ -184,6 +184,8 @@ if (E.WALKTEST) { run(30); for (const t of E.WALKTEST.split(';')) { const [x, z]
   console.log(`걷기 → ${x},${z} · 멈춤 없음 ${ok} · 도착 ${landed()} · 몸 ${sim.body.pos.toArray().map(f2)} · 땅 ${sim.body.onGround} · 사건 ${evs.slice(-6).join(' / ')}`); } process.exit(0); }
 // ---- 탐색
 const t0 = Date.now(), MAXN = +(E.MAXN || 2500), MAXT = +(E.MAXT || 1800); run(30);
+// p3d-0.23.7 PREWALK="x,z;x,z" = 탐색 전에 그 자리들을 차례로 걸어 둠(협곡 경사 암반 입구 → 테라스 — 탐색의 걷기 이동은 3m씩 여덟 방향이라 긴 비탈길을 못 찾음)
+if (E.PREWALK) { for (const t of E.PREWALK.split(';')) { const [x, z] = t.split(',').map(Number); walkTo(x, z, 0.3); } console.log(`미리 걸음 → 몸 ${sim.body.pos.toArray().map(f2)}`); run(30); }
 addNode(describe(), null);
 const failWhy = new Map(), probeMiss = []; let nSame = 0, nSameP = 0;
 // ORDER=top: 가장 높은 자세부터 펼침(넓게 다 보지 않고 위로 곧장 — 턱이 많은 자연 바위는 자세 하나에 20초쯤 걸려 넓게 보면 정상까지 못 감)

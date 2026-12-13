@@ -34,7 +34,8 @@ const rotY = (p, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); return V(
 // 값은 모두 실험값(그림을 보며 정함 — 결과 문서에 적는다)
 //   SNAP = 동작이 놓는 손목 자리에서 잡을 모서리를 찾는 거리 · SNAP_IN = 바닥에서 붙을 때(높이 차를 더 받는다) · TB = 앞 자세에서 섞는 시간 · HAND_W = 동작의 벽 면을 손 쪽(1)과 발 쪽(0) 사이 어디에 둘지
 //   DEPTH_W = 잡을 곳 거리에서 앞뒤(벽에서 튀어나온 정도)의 무게 · DEPTH_MAX = 앞뒤 차의 한계(턱 너머 윗면의 것을 잡지 않게) · FOOT_OFF = 발볼 뼈가 벽면에서 떨어진 거리(동작의 손바닥·발볼이 같은 면 z 0.37에 있고 그 면이 벽에서 4cm쯤) · OUT_MAX = 몸통이 지형에 들 때 벽에서 빼는 한계 · SEP = 두 손 사이 최소
-export const CC = { FOOT_HAND_GAP: 0.30, CLEAR_MAX: 0.30, CLEAR_RH: 0.03, CLEAR_RF: 0.04, CLEAR_V: 1.5, SNAP: 0.25, DEPTH_W: 0.35, DEPTH_MAX: 0.30, SNAP_IN: 0.45, TB: 0.16, TB_IN: 0.30, HAND_W: 0.65, FOOT_OFF: 0.045, OUT_MAX: 0.25, SEP: 0.14, RATE: 1.0, R_HIP: 0.13, R_CHEST: 0.14, R_HEAD: 0.11, NEAR_FLOOR: 0.55, WALL_D: 0.75,
+// p3d-0.23.7 CC.FACE = 손 턱 면이 몸이 향한 벽과 이루는 각의 한도(cos) — 0.7(45°) → 0.5(60°): 협곡 R4 J2 틈은 바위 모서리를 돌며 면이 58° 꺾여 다음 턱을 못 잡았다(사람은 모서리 너머 턱을 옆으로 당겨 잡는다 · 두 손이 잡히면 몸은 turnToGrips로 두 손 사이로 돎)
+export const CC = { FACE: 0.5, FOOT_HAND_GAP: 0.30, CLEAR_MAX: 0.30, CLEAR_RH: 0.03, CLEAR_RF: 0.04, CLEAR_V: 1.5, SNAP: 0.25, DEPTH_W: 0.35, DEPTH_MAX: 0.30, SNAP_IN: 0.45, TB: 0.16, TB_IN: 0.30, HAND_W: 0.65, FOOT_OFF: 0.045, OUT_MAX: 0.25, SEP: 0.14, RATE: 1.0, R_HIP: 0.13, R_CHEST: 0.14, R_HEAD: 0.11, NEAR_FLOOR: 0.55, WALL_D: 0.75,
   IDLE: 'UTA Wall_Climb_4Limbs_Hold_Idle', HANG_LEGS: 'UTA Ledge_Climb_HangingIdle', ENTER: ['UTA Wall_Climb_Start_fromStanding', 'UTA Movement_Jump_InPlace_to_Wall_Climb_4Limbs_Hold_Idle'], EXIT: 'UTA Wall_Climb_End_toStanding' };
 // 방향(동작 틀의 x = 몸의 왼쪽, y = 위) → 동작 이름(온 거리 · 반 거리). 위·아래는 앞서는 손을 번갈아(L/R)
 const MV = { up: ['Up_LeftHand', 'Up_RightHand'], down: ['Down_LeftHand', 'Down_RightHand'], left: ['Left'], right: ['Right'], upLeft: ['UpLeft'], upRight: ['UpRight'], downLeft: ['DownLeft'], downRight: ['DownRight'] };
@@ -69,7 +70,7 @@ const floorBelow = (W, p) => { let y = -99, box = null; for (const x of W.boxes)
 // 잡을 수 있는 모서리 위의 점(target 가까이 r 안): 지형의 위로 열린 앞 모서리(바깥 방향이 n 쪽), 손이 들어갈 자리(모서리 위·앞)가 비어 있어야 한다. 돌려주는 값 { edge, p, n, d }
 // 거리 = 벽 면 안의 거리 + 앞뒤(벽에서 튀어나온 정도)는 DEPTH_W배로 — 동작의 손은 벽 면 하나에 있고 실제 턱은 벽에서 튀어나온 정도가 저마다 다르다(앞뒤는 HAND_W로 메운다)
 export function gripNear(S, api, target, n, r, skip = null) { const W = S.worldAll || S.world; let best = null;
-  for (const e of api.gripEdges(W)) { if (e.n.dot(n) < 0.7 || (skip && skip(e))) continue; const ab = e.b.clone().sub(e.a), len = ab.length(); if (len < 0.08) continue;
+  for (const e of api.gripEdges(W)) { if (e.n.dot(n) < CC.FACE || (skip && skip(e))) continue; const ab = e.b.clone().sub(e.a), len = ab.length(); if (len < 0.08) continue;
     const m = Math.min(0.06, len / 2) / len, t = clamp(target.clone().sub(e.a).dot(ab) / (len * len), m, 1 - m), p = e.a.clone().addScaledVector(ab, t), dv = p.clone().sub(target), dn = dv.dot(n), d = Math.hypot(dv.addScaledVector(n, -dn).length(), dn * CC.DEPTH_W); if (Math.abs(dn) > CC.DEPTH_MAX) continue; if (d > r || (best && d >= best.d)) continue;
     // 손가락이 걸칠 윗면 위(3cm)와 손목이 올 앞(아래 4cm · 앞 5cm)이 다른 상자로 막혀 있지 않은가
     const up = !globalThis.OLDCCROTCONTACT && e.up ? e.up : UP;
