@@ -259,17 +259,19 @@ export function stepAct(S, inp, dt, api) { if (S.climb.act.kind === 'stand') ret
   // 손을 떼기 전에 W를 놓아 처음으로 돌아왔다 → 그만둔다(매달린 자세 그대로: 손·발의 상태는 건드리지 않았다)
   if (!A.commit && !up && A.t <= A.t0 + 1e-6) { b.pos.copy(A.pos0); b.vel.set(0, 0, 0); K.ref.copy(b.pos); K.act = A.ccBack || null; if (A.ccBack) A.ccBack.resume = true; api.note(S, 'mantle', null, 0, '올라서기를 그만둠(받은 동작)'); return; }
   A.w = clamp((A.t - A.t0) / ACT.TB, 0, 1);
+  // p3d-0.23.7 둥근 바위 꼭대기(clipclimb.js tryTopRock): 동작의 뒷부분(반부터 끝까지)에 걸쳐 동작과 윗면 높이(lipY)를 올라선 자리의 바위 높이(A.rise)만큼 올린다
+  const uR = A.rise ? sm((A.t - 0.5 * P.dur) / (0.5 * P.dur)) : 0; if (A.rise) A.lipY = A.lip0 + A.rise * uR;
   for (const e of [0, 1]) { A.hw[e] = f <= P.att[e] ? 1 : Math.max(0, 1 - (f - P.att[e]) / ACT.ATT_FADE); if (f > P.att[e] && A.commit && K.hands[e].st === 'hold') api.releaseHand(S, e, '올라서며 손을 뗌'); }
   // 동작 원점의 자리 = 맞춘 자리 + 벽에서 뺀 양. 붙어 있는 손에 팔이 닿지 않으면(손 사이 간격이 동작과 다르거나 몸을 뺀 만큼) 모자란 만큼 몸을 그 손 쪽으로 옮긴다(세 번 되풀이)
   scratch = scratch || buildCharacter(); if (A.land === undefined) A.land = landPlan(S, A, P);
-  const O = A.O0.clone().addScaledVector(A.n, lerpArr(A.out, f)); if (A.plShift) O.add(A.plShift); if (A.land) O.y += A.land.dy * sm((f - A.land.f0) / A.land.nf); let s = sample(scratch, S.acts, P.c, A.t, O, A.yaw); const fix = V(), REACH = 0.995 * (DIM.upperArm + DIM.foreArm);
+  const O = A.O0.clone().addScaledVector(A.n, lerpArr(A.out, f)); if (A.plShift) O.add(A.plShift); if (A.land) O.y += A.land.dy * sm((f - A.land.f0) / A.land.nf); O.y += A.rise ? A.rise * uR : 0; let s = sample(scratch, S.acts, P.c, A.t, O, A.yaw); const fix = V(), REACH = 0.995 * (DIM.upperArm + DIM.foreArm);
   for (let it = 0; it < 3; it++) { const add = V(); let k = 0; for (const e of [0, 1]) { if (A.hw[e] < 1) continue; const wt = palmGoal(A, e, f).sub(s.palm[e].clone().sub(s.wrist[e])), d = wt.clone().sub(s.sh[e].clone().add(fix)), L = d.length(); if (L > REACH) { add.addScaledVector(d, (L - REACH) / L); k++; } } if (!k) break; fix.addScaledVector(add, 1 / k); }
   A.fix.copy(fix); A.O.copy(O).add(fix); A.f = f; plantStep(S, A, s, fix, f, dt);
   A.ankW = s.ank.map(a => a.clone().add(fix)); A.ankMid = A.ankW[0].clone().add(A.ankW[1]).multiplyScalar(0.5); A.hipYaw = s.yaw;
   // 몸의 자리: 골반(섞기 전후) 아래 — 처음에는 매달린 몸의 원점, 끝에는 윗면을 디딘 두 발의 가운데(지상으로 넘길 자리)
   topStartPose(S, A);
   const wS = sm(A.w), hips = !globalThis.OLDTOPPOSEBLEND && A.startPose ? s.hips.clone().add(fix).addScaledVector(A.startPose.hip, 1 - wS) : A.hipW0.clone().lerp(s.hips.clone().add(fix), wS), u = sm((A.t - 0.5 * P.dur) / (0.5 * P.dur)), endXZ = rotY(P.endMid, A.yaw).add(A.mid);
-  b.pos.set(hips.x + (endXZ.x - hips.x) * u, hips.y - (A.off0 + (P.hipEnd - A.off0) * u) + (A.lipY - A.mid.y) * u, hips.z + (endXZ.z - hips.z) * u); b.vel.set(0, 0, 0); K.ref.copy(b.pos);
+  b.pos.set(hips.x + (endXZ.x - hips.x) * u, hips.y - (A.off0 + (P.hipEnd - A.off0) * u) + ((A.lip0 ?? A.lipY) - A.mid.y) * u, hips.z + (endXZ.z - hips.z) * u); b.vel.set(0, 0, 0); K.ref.copy(b.pos);
   // p3d-0.17.14: W를 뗀 채 동작의 끝(윗면에 웅크린 자세)에 닿았으면 일어서기로 넘기지 않고 거기서 멈춘다(A.req — 위의 멈춤이 그대로 맡는다: W = 일어서기 · 옆·아래 이동 키·점프 = 지상 조작).
   //   낮은 턱의 뛰어오르는 동작(두 손이 함께 떠남 — 공중에서는 지지가 없어 못 멈춘다)은 착지한 이 자리가 첫 유효 지지다. OLDACTHOLD = 전처럼 곧바로 일어섬
   if (A.t >= P.dur - 1e-6 && A.req && !up && !globalThis.OLDACTHOLD) return;

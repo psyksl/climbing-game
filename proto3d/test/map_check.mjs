@@ -8,6 +8,9 @@ import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFile
 const HERE = path.dirname(fileURLToPath(import.meta.url)), imp = f => import(pathToFileURL(path.join(HERE, '../src', f)).href), E = process.env;
 const THREE = await import('three'); const { buildCharacter, DIM } = await imp('rig.js'), { makeSim } = await imp('sim.js'), { makeAlleyWorld, alleyLanded } = await imp('alley.js'), { reachProbe } = await imp('climb.js');
 const { poles } = await imp('pole.js'), { walkable, groundWalk } = await imp('world.js');
+const { terrGround, TERR: TERRC } = await imp('terrain.js');
+// p3d-0.23.7 WALKDEG=도(걷는 면 기울기 한도를 바꿔 견줘 보기 — 게임 기본 40°는 그대로) · START3=x,y,z(시작 자리 세 좌표) · WALKTEST="x,z;x,z"(그 자리부터 차례로 걸어 보고 끝냄)
+if (E.WALKDEG) TERRC.WALK_NY = Math.cos(+E.WALKDEG * Math.PI / 180);
 const UTA = path.join(HERE, '../assets_local/uta'); if (!fs.existsSync(path.join(UTA, 'acts_merged.json'))) { console.log('받은 동작 자료 없음'); process.exit(0); }
 const ACTS = JSON.parse(fs.readFileSync(path.join(UTA, 'acts_merged.json'), 'utf8')), CLIPS = JSON.parse(fs.readFileSync(path.join(UTA, 'clips_uta.json'), 'utf8'));
 const MAPS = { quay: '부두사무동_R7', quay8: '부두사무동_R8', alley: '골목_p3d-0.17.38', pump: '양수장_p3d-0.20.0' }, rd = f => JSON.parse(fs.readFileSync(path.join(DIR, f), 'utf8'));
@@ -21,6 +24,7 @@ const world = E.MAP === 'crack' ? (await imp('terrain.js')).makeTerrainWorld((aw
 const OPT = { clipClimb: true, ccPick: true, topUta: true, topClip: true, posture: 'fb', powerJump: true, relJump: true, bodyKeys: true };
 const V = (x, y, z) => new THREE.Vector3(x, y, z), f2 = v => v.toFixed(2), ARM = DIM.upperArm + DIM.foreArm, K = () => sim.climb;
 if (E.START) { const [sx, sz] = E.START.split(',').map(Number); world.spawn = { ...world.spawn, pos: [sx, world.spawn.pos[1], sz] }; }
+if (E.START3) world.spawn = { ...world.spawn, pos: E.START3.split(',').map(Number) };
 sim.reset(world.spawn); Object.assign(sim.opt, OPT);
 // ---- 입력(m2_quay_run과 같은 꼴)
 let evs = []; const mode = () => { const k = K(); return k.act ? (k.act.kind === 'cc' ? k.act.mode : k.act.kind) : k.on ? 'wall' : 'ground'; };
@@ -28,7 +32,9 @@ let steps = 0; const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { step
 const settle = () => { let w = 0; while (mode() !== 'idle' && mode() !== 'ground' && w < 900) { run(1); w++; } run(+(E.SETTLE || 6)); };
 const cmd = (type, i, p) => { run(1, { look: p, cmd: [{ type, i, p, hold: true }] }); for (let w = 0; w < 240 && mode() === 'ground'; w++) run(1, { look: p }); settle(); };
 const holdKey = (k, sec) => { for (let i = 0; i < Math.round(sec * 120); i++) { run(1, k); const a = K().act; if (a && a.kind !== 'cc') { for (let j = 0; j < 900 && mode() !== 'ground'; j++) run(1, k); break; } } settle(); };
-const walkTo = (x, z, tol = 0.1) => { let best = 1e9, still = 0; for (let t = 0; t < 2400; t++) { const b = sim.body.pos, dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz); if (d < tol || mode() !== 'ground') break;
+// p3d-0.23.7 걷다가 단 올라서기(바위 단 포함)가 시작되면 끝날 때까지 두고 이어 걷는다
+const walkTo = (x, z, tol = 0.1) => { let best = 1e9, still = 0; for (let t = 0; t < 2400; t++) { if (mode() === 'step') { for (let j = 0; j < 600 && mode() === 'step'; j++) run(1); best = 1e9; still = 0; continue; }
+    const b = sim.body.pos, dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz); if (d < tol || mode() !== 'ground') break;
     if (d < best - 0.01) { best = d; still = 0; } else if (++still > 180) return false; const k = Math.min(1, d / 0.4 + 0.25); run(1, { mx: dx / d * k, mz: dz / d * k }); } run(30); return mode() === 'ground'; };
 // ---- 상태
 const landed = () => alleyLanded(world, sim.body, K().on || K().act);
@@ -107,6 +113,11 @@ function standMoves(n) { const b = sim.body.pos.clone(), s = b.y, out = [], R = 
   // p3d-0.22.12 같은 높이로 이어진 다른 면(연결부·다리)으로 걷기 — 면마다 가까운 점
   { const cur = standBox(); for (const x of world.boxes) { if (x === cur || x.kind === 'floor' || !walkable(x) || Math.abs(x.max.y - s) > 0.05 || (x.max.x - x.min.x) < 0.5 || (x.max.z - x.min.z) < 0.5) continue;
     const cx = THREE.MathUtils.clamp(b.x, x.min.x + 0.3, x.max.x - 0.3), cz = THREE.MathUtils.clamp(b.z, x.min.z + 0.3, x.max.z - 0.3); if (Math.hypot(cx - b.x, cz - b.z) < 15 && flat(cx, cz, s)) out.push({ type: 'walk', to: [cx, cz], box: x.name, tier: 'walk' }); } }
+  // p3d-0.23.7 면 지형: 바위 비탈을 걸어 오르기(게임 걷기 그대로) — 도착 범위 가운데 쪽 곧장(15m 안) + 여덟 방향 3m 가운데 지금보다 0.3m 넘게 높은 걸을 수 있는 면(협곡 R4 슬랩·정상 둘레 — 전에는 상자 면만 걸어 봄)
+  if (world.terrain) { const L = world.alley && world.alley.landing, to = [];
+    if (L) { const cx = (L.min.x + L.max.x) / 2, cz = (L.min.z + L.max.z) / 2; if (Math.hypot(cx - b.x, cz - b.z) < 15) to.push([cx, cz]); }
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, x = b.x + 3 * Math.cos(a), z = b.z + 3 * Math.sin(a), g = terrGround(world.terrain, x, z, s + 1.5); if (g && g.y > s + 0.3) to.push([x, z]); }
+    for (const t of to) out.push({ type: 'walk', to: t, tier: 'walk' }); }
   const sb = standBox(); if (sb && sb.kind === 'floor') for (const [dx, dz] of [[6, 0], [-6, 0], [0, 6], [0, -6]]) if (standOk(b.x + dx, b.z + dz, s)) out.push({ type: 'walk', to: [b.x + dx, b.z + dz], tier: 'walk' });
   return out; }
 // ---- 이동 해 보기(그 자세의 저장에서)
@@ -169,6 +180,8 @@ if (E.REPLAY) {
     console.log(line); res.push({ name: R.name, ok: !fail && ok2, t: t2, moves: chosen.length, count: c, fail, path: P.map(e => e.b) }); }
   if (E.ROUT) fs.writeFileSync(E.ROUT, JSON.stringify(res));
   process.exit(0); }
+if (E.WALKTEST) { run(30); for (const t of E.WALKTEST.split(';')) { const [x, z] = t.split(',').map(Number), ok = walkTo(x, z, 0.3);
+  console.log(`걷기 → ${x},${z} · 멈춤 없음 ${ok} · 도착 ${landed()} · 몸 ${sim.body.pos.toArray().map(f2)} · 땅 ${sim.body.onGround} · 사건 ${evs.slice(-6).join(' / ')}`); } process.exit(0); }
 // ---- 탐색
 const t0 = Date.now(), MAXN = +(E.MAXN || 2500), MAXT = +(E.MAXT || 1800); run(30);
 addNode(describe(), null);

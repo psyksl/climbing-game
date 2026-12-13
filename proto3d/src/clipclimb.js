@@ -22,7 +22,7 @@ import { groundWalk } from './world.js';
 import { arenaInside } from './arena.js';
 import { ladderEnter, ladderStep } from './ladder.js';
 import { GRID_PAD, cellBoxes } from './boxgrid.js';
-import { terrSolid, terrSolidBox, terrRay, terrBox } from './terrain.js';
+import { terrSolid, terrSolidBox, terrRay, terrBox, terrGround } from './terrain.js';
 import { poleEnter, poleStep } from './pole.js';
 import { duckEnter, duckStep } from './duck.js';
 import { stepEnter, stepStep } from './stepup.js';
@@ -263,7 +263,9 @@ export function ccStep(S, inp, dt, api) { const K = S.climb, b = S.body, A = K.a
   toIdle(S, api, A, 0.12); }
 
 // 꼭대기 올라서기: 두 손이 같은 높이의 모서리를 잡고 있고 그 윗면이 안쪽으로 이어지며 위가 비어 있으면 이미 있는 받은 동작 올라서기(clipact.js actStart)로 넘긴다
-function tryTop(S, api, A) { const K = S.climb, g = A.g; if (!g[0] || !g[1]) return false; const W = S.worldAll || S.world, n = A.n, y = g[0].p.y;
+function tryTop(S, api, A) { const K = S.climb, g = A.g; if (!g[0] || !g[1]) return false; const W = S.worldAll || S.world, n = A.n;
+  if (W.terrain && g[0].edge?.box?.terrHold != null && g[1].edge?.box?.terrHold != null) return tryTopRock(S, api, A, W);
+  const y = g[0].p.y;
   const no = why => { A.topWhy = why; return false; }; if (Math.abs(g[1].p.y - y) > 0.03) return no('두 손의 높이가 다름');
   for (const e of [0, 1]) { for (let d = 0.08; d <= 0.5; d += 0.07) { const q = g[e].p.clone().addScaledVector(n, -d); q.y = y - 0.01; if (!solid(W, q)) return no('윗면이 안쪽으로 이어지지 않음'); for (const hh of [0.15, 0.6, 1.2, 1.7]) { const x = solid(W, q.clone().setY(y + hh)); if (x) return no(`위가 막힘(${x.name || '지형'})`); } } }
   for (const e of [0, 1]) { const H = K.hands[e]; H.grip.copy(g[e].p); H.edge = g[e].edge; H.n.copy(g[e].n); H.st = 'hold'; }
@@ -271,6 +273,21 @@ function tryTop(S, api, A) { const K = S.climb, g = A.g; if (!g[0] || !g[1]) ret
   if (why) { K.act = keep; A.topWhy = why; return false; }
   K.act.ccBack = keep; // W를 일찍 떼어 그만두면 이 동작 중심 상태(쉬기)로 돌아온다(clipact.js)
   api.note(S, 'cc', null, 0, '꼭대기 올라서기로 넘김'); return true; }
+// p3d-0.23.7 둥근 바위 꼭대기 올라서기(협곡 R4 — 정상 둘레 손 턱 104개 가운데 위의 평평한 윗면 규칙을 지나는 곳은 1개):
+//   바위 꼭대기는 턱에서 안쪽으로 오르는 면(25~35°)이고 턱도 기울어 두 손 높이가 몇 cm 다르다. 그래서 바위 턱이면
+//   두 손 높이차 TT.DY까지 · 손마다 안쪽 0.08~0.5m의 바위 윗면이 걸을 수 있는 기울기(terrGround — TERR.WALK_NY)이고 높은 손보다 TT.DROP 넘게 낮지 않고 TT.RISE 넘게 높지 않으며
+//   그 윗면 위 1.7m까지 비어 있으면 같은 받은 동작 올라서기로 넘긴다. 올라선 자리(동작 끝 두 발 가운데)의 바위 높이만큼 동작을 뒷부분에 걸쳐 들어 올린다(clipact.js A.rise). 값은 실험값
+const TT = { DY: 0.12, DROP: 0.08, RISE: 0.5 };
+function tryTopRock(S, api, A, W) { const K = S.climb, g = A.g, n = A.n, T = W.terrain, y = Math.max(g[0].p.y, g[1].p.y);
+  const no = why => { A.topWhy = why; return false; }; if (Math.abs(g[1].p.y - g[0].p.y) > TT.DY) return no('두 손의 높이가 다름');
+  for (const e of [0, 1]) for (let d = 0.08; d <= 0.5; d += 0.07) { const q = g[e].p.clone().addScaledVector(n, -d), gr = terrGround(T, q.x, q.z, y + TT.RISE + 0.3);
+    if (!gr || gr.y < y - TT.DROP) return no('윗면이 안쪽으로 이어지지 않음'); if (gr.y > y + TT.RISE) return no('윗면이 너무 가파름');
+    for (const hh of [0.15, 0.6, 1.2, 1.7]) { const x = solid(W, V(q.x, gr.y + hh, q.z)); if (x) return no(`위가 막힘(${x.name || '지형'})`); } }
+  for (const e of [0, 1]) { const H = K.hands[e]; H.grip.copy(g[e].p); H.edge = g[e].edge; H.n.copy(g[e].n); H.st = 'hold'; }
+  const hipY = worldPos(S.rig.bones.hips).y, keep = K.act; K.act = null; const why = actStart(S, { box: g[0].edge.box, n, lipY: y, hipY }, api);
+  if (why) { K.act = keep; A.topWhy = why; return false; }
+  const B = K.act, end = rotY(B.P.endMid, B.yaw).add(B.mid), gr = terrGround(T, end.x, end.z, y + TT.RISE + 0.3); B.lip0 = y; B.rise = gr ? clamp(gr.y - y, 0, TT.RISE) : 0;
+  B.ccBack = keep; api.note(S, 'cc', null, 0, '바위 꼭대기 올라서기로 넘김', { rise: +B.rise.toFixed(2) }); return true; }
 // 난간 넘기(p3d-0.18.7 — 사용자 "마지막에 철창은 못 넘어가나보네?" → "이번 판에 만들기"): 두 손이 같은 높이의 얇은 턱(윗면이 안쪽으로 이어지지 않음 — 난간)을 잡고
 //   W로 더 못 오를 때, 턱 너머 FN.DROP_MIN ~ FN.DROP_MAX 아래에 고른 바닥이 있고 그 위·턱 위가 비어 있으면 받은 동작 FN.CLIP(UTA 3.45m 담 넘기)의 윗부분을 튼다:
 //   동작의 담 꼭대기(FN.TOP)를 난간 윗면에, 동작의 손목(FN.F0 장면)을 지금 손목에 맞추고 FN.F0 장면부터 시작 · 손은 FN.FH 장면까지 잡은 자리 ·

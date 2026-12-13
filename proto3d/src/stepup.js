@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { actPrep } from './clipact.js';
 import { begin } from './clipclimb.js';
+import { terrSolid, terrGround, terrBox, TERR } from './terrain.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp;
 const sm = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
@@ -41,13 +42,32 @@ function standable(W, E, d, top) { const r = V(-d.z, 0, d.x);
   for (const h of [0.9, 1.6]) if (solidAt(W, E.clone().addScaledVector(d, 0.05).setY(top + h))) return '단 위가 낮음';
   return null; }
 
+// p3d-0.23.7 바위 단(협곡 R4 정상 어깨 — 걸을 수 있는 면 사이가 50~60° 띠로 0.4~0.8m씩 오른다. 걷기는 0.32m까지라 못 오르고, 띠는 손 턱(옆면 60° 넘게)도 아니다):
+//   면 지형이면 이동 방향으로 땅 위 0.3m 높이에서 처음 바위에 드는 곳 = 단 앞(face), 거기서 TS.SPAN 안에 처음 나오는 걸을 수 있는 윗면 = 단 모서리(edge).
+//   동작의 단 앞면은 face와 edge의 가운데로 놓는다(기운 띠 — 디딘 발은 띠 아래, 올린 발은 띠 위). 높이는 TS.MIN부터 — 바위는 걷지 못하는 띠(40° 넘게)를 사이에 두면
+//   0.2~0.5m도 걷기로 못 오른다(정상 어깨의 42~45° 띠 0.2~0.4m). 그래서 앞을 보는 높이는 발목(TS.PROBE)이고, face와 edge 사이에 걷지 못하는 면이 있을 때만(고른 비탈은 걷기).
+//   동작이 끝나는 골반 아래가 걸을 수 있는 면이 되게 틀을 TS.FWD까지 앞으로 민다(없으면 하지 않음).
+//   설 자리 = 모서리 안 0.25~DEPTH의 바위 윗면이 모서리보다 TS.DOWN 넘게 낮지 않고 TS.UP 넘게 높지 않으며 그 위 HEAD까지 빔. 값은 실험값
+const TS = { MIN: 0.2, PROBE: 0.15, SPAN: 0.8, DOWN: 0.15, UP: 0.35, FWD: 0.5 };
+function findStepTerr(W, pos, floorY, m) { const T = W.terrain, at = t => V(pos.x + m.x * t, 0, pos.z + m.z * t); let face = -1, steep = false;
+  for (let t = 0.1; t <= SU.FAR + 0.05; t += 0.05) { const p = at(t); p.y = floorY + TS.PROBE; if (terrSolid(T, p)) { face = t; break; } }
+  if (face < 0) return null;
+  for (let t = face; t <= face + TS.SPAN; t += 0.05) { const p = at(t), a = terrGround(T, p.x, p.z, floorY + SU.MAX + 0.05, -1); if (a && a.n.y < TERR.WALK_NY) steep = true;
+    const g = terrGround(T, p.x, p.z, floorY + SU.MAX + 0.05); if (!g || g.y < floorY + TS.MIN) continue; if (!steep) return null;
+    const gap = (face + t) / 2; return { box: terrBox(p.x, g.y, p.z), top: g.y, gap, n: m.clone().negate(), q: at(gap), edge: t - gap }; }
+  return null; }
+function standableTerr(W, E, d, top) { const T = W.terrain, r = V(-d.z, 0, d.x);
+  for (const l of [-SU.HALF, 0, SU.HALF]) for (const k of [0.25, SU.DEPTH]) { const p = E.clone().addScaledVector(d, k).addScaledVector(r, l), g = terrGround(T, p.x, p.z, top + TS.UP);
+    if (!g || g.y < top - TS.DOWN) return '설 자리가 좁음'; for (const h of [0.1, 0.9, SU.HEAD]) if (terrSolid(T, V(p.x, g.y + h, p.z)) || solidAt(W, V(p.x, g.y + h, p.z))) return '단 위가 낮음'; }
+  return null; }
+
 // 땅에서 들기
 export function stepEnter(S, inp, api) { if (!stepOn(S)) return false; const b = S.body, K = S.climb; if (!b.onGround || inp.auto) return false;
   const m = V(inp.mx || 0, 0, inp.mz || 0); if (m.length() < 0.3) return false; m.normalize();
-  const W = S.worldAll || S.world, floorY = b.pos.y, st = findStep(W, b.pos, floorY, m); if (!st) return false;
-  const top = st.box.max.y, h = top - floorY; if (h < SU.MIN || h > SU.MAX || st.gap < SU.NEAR || st.gap > SU.FAR) return false;
+  const W = S.worldAll || S.world, floorY = b.pos.y, stB = findStep(W, b.pos, floorY, m), stT = !stB && W.terrain ? findStepTerr(W, b.pos, floorY, m) : null, st = stB || stT; if (!st) return false;
+  const top = stT ? stT.top : st.box.max.y, h = top - floorY; if (h < (stT ? TS.MIN : SU.MIN) || h > SU.MAX || st.gap < SU.NEAR || st.gap > SU.FAR) return false;
   const d = st.n.clone().negate(), E = st.q.clone().setY(top);
-  const why = standable(W, E, d, top); if (why) { K.ccWhy = `올라서기: ${why}`; return false; }
+  const why = stT ? standableTerr(W, E.clone().addScaledVector(d, stT.edge), d, top) : standable(W, E, d, top); if (why) { K.ccWhy = `올라서기: ${why}`; return false; }
   const P = actPrep(S.acts, SU.CLIP); if (!P) return false;
   // 동작 첫 장면: 골반에서 모서리까지 남은 거리가 지금 거리에 가장 가까운 장면(오른발이 단에 오르기 전까지)
   let f0 = 0, bd = 9; for (let f = 0; f <= SU.SLIDE; f++) { const e = Math.abs(SU.EDGE - (P.F[f].hips.z - P.F[0].hips.z) - st.gap); if (e < bd) { bd = e; f0 = f; } }
@@ -57,7 +77,10 @@ export function stepEnter(S, inp, api) { if (!stepOn(S)) return false; const b =
   const x0 = hip.clone().sub(rotY(V(P.F[f0].hips.x, 0, P.F[f0].hips.z), yaw)).setY(floorY);
   K.on = true; K.exited = false; K.mt = null; K.pj = null; K.push = null; K.blend = null; b.onGround = false; b.vel.set(0, 0, 0); b.push = null; b.charging = false; b.charge = 0;
   for (const F of K.feet) { F.st = 'free'; F.load = 0; } for (const H of K.hands) { H.st = 'free'; H.edge = null; }
-  const A = K.act = { kind: 'cc', pick: false, step: { box: st.box, top, h, floorY, f0, x0, O0: O }, yaw, n: st.n.clone(), hw: [null, null], g: [null, null], fb: [null, null], ht: [null, null], ft: [null, null], O: x0.clone(), w: 0, lead: 0, out: 0, floorY, hw1: null };
+  // 바위 단: 동작이 끝나는 골반 아래가 걸을 수 있는 윗면이 아니면(띠 모서리 위 — 서자마자 미끄러져 내려감) 그 면이 나올 때까지 TS.FWD 안에서 앞으로 미는 양(fwd)을 재어 둔다(올라가는 몫만큼 나눠 민다)
+  let fwd = 0, top2 = top; if (stT) { const e = rotY(V(P.F[SU.END].hips.x, 0, P.F[SU.END].hips.z), yaw).add(O); for (let k = 0; k <= TS.FWD + 1e-6; k += 0.05) { const g = terrGround(W.terrain, e.x + d.x * k, e.z + d.z * k, top + TS.UP);
+    if (g && g.y > top - TS.DOWN) { fwd = k; top2 = g.y; break; } if (k + 0.05 > TS.FWD + 1e-6) return false; } }
+  const A = K.act = { kind: 'cc', pick: false, step: { box: st.box, top: top2, h: top2 - floorY, floorY, f0, x0, O0: O, fwd, d }, yaw, n: st.n.clone(), hw: [null, null], g: [null, null], fb: [null, null], ht: [null, null], ft: [null, null], O: x0.clone(), w: 0, lead: 0, out: 0, floorY, hw1: null };
   begin(S, A, 'step', P, { kind: 'step' }, SU.TB); A.t = f0 / P.c.fps; A.t0 = A.t;
   api.note(S, 'cc', null, 0, `단 올라서기(${h.toFixed(2)}m)`, { gap: +st.gap.toFixed(2) });
   K.ccWhy = null; return true; }
@@ -68,7 +91,7 @@ export function stepStep(S, inp, dt, api) { const K = S.climb, b = S.body, A = K
   const f = Math.min(SU.END, A.t * fps), fi = Math.round(f);
   // 오른 몫: 동작 골반이 단 높이(H0)만큼 오른 비율 → 틀을 (단 높이 - H0) × 비율만큼 위아래로
   const rise = clamp((F[fi].hips.y - F[0].hips.y) / SU.H0, 0, 1);
-  A.O = T.x0.clone().lerp(T.O0, sm((f - T.f0) / Math.max(1, SU.SLIDE - T.f0))); A.O.y = T.floorY + (T.h - SU.H0) * rise;
+  A.O = T.x0.clone().lerp(T.O0, sm((f - T.f0) / Math.max(1, SU.SLIDE - T.f0))); if (T.fwd) A.O.addScaledVector(T.d, T.fwd * rise); A.O.y = T.floorY + (T.h - SU.H0) * rise;
   A.f = f; A.ht[0] = A.ht[1] = null; A.ft[0] = A.ft[1] = null;
   const hips = rotY(F[fi].hips, A.yaw).add(A.O); b.pos.set(hips.x, T.floorY + T.h * rise, hips.z); b.vel.set(0, 0, 0); b.yaw = A.yaw; K.ref.copy(b.pos);
   if (f < SU.END) return;
