@@ -133,6 +133,8 @@ function doMove(m) { evs = [];
   else if (m.type === 'pole') { const [ax, az] = m.ax, [nx, nz] = m.n; if (!goTo(ax + nx * 0.6, az + nz * 0.6)) return '못 걸어감'; const p = [ax, sim.body.pos.y + 1.3, az]; run(1, { cmd: [{ type: 'hand', i: 1, p, w: p }] });
     let on = false; for (let t = 0; t < 20 * 120; t++) { const A = K().act || {}; const top = !!(A.pole && A.topWhy); run(1, top ? { cx: m.cx } : { cy: 1 }); if ((K().act || {}).pole) on = true; if (on && mode() === 'ground') break; } settle(); run(60); if (!on) return '배관에 못 붙음'; }
   return null; }
+// p3d-0.23.7 PREWALK="x,z;x,z" = 탐색·다시 넣기 전에 그 자리들을 차례로 걸어 둠(협곡 경사 암반 입구 → 테라스 — 탐색의 걷기 이동은 3m씩 여덟 방향이라 긴 비탈길을 못 찾음)
+const preWalk = () => { if (!E.PREWALK) return; for (const t of E.PREWALK.split(';')) { const [x, z] = t.split(',').map(Number); walkTo(x, z, 0.3); } run(30); };
 // ---- 다시 틀기(REPLAY=결과.json): 검사기가 찾은 길을 처음 자리부터 이어서 넣는다(저장 자세로 건너뛰지 않음)
 //   길 고르기 = 지나야 할 자리(VIA: "x,높이아래,높이위,가로반폭" 여럿을 ;로)를 지나 정상까지 이동이 가장 적은 길 · 이동마다 같은 종류 후보를 지금 자세에서 다시 만들어 목표 자세에 닿는 것을 씀
 //   그다음 처음부터 고른 이동만 그대로 다시 넣어(되돌리기 없음) 정상 도착을 확인한다
@@ -160,7 +162,7 @@ if (E.REPLAY) {
   const groundLead = P => { let j = 0; while (j < P.length && N[P[j].b].kind === 'stand' && N[P[j].b].box === '바닥') j++; if (j < 1) return P; const g = N[P[j - 1].b];
     return [{ a: 0, b: g.id, type: 'walk', mv: { type: 'walk', to: [g.pos[0], g.pos[2]] }, alt: P.slice(0, j) }, ...P.slice(j)]; };
   for (const R of RUNS) { const P0 = pathVia(R.vias), P = P0 && groundLead(P0); if (!P) { console.log(`${R.name}: 그 자리를 지나 정상까지 이어진 길이 검사 결과에 없음`); res.push({ name: R.name, ok: false, why: '길 없음' }); continue; }
-    sim.reset(world.spawn); Object.assign(sim.opt, OPT); run(30); steps = 0; if (E.DIFFSNAP) diffSnap(R.name); const chosen = []; let fail = null, k = 0;
+    sim.reset(world.spawn); Object.assign(sim.opt, OPT); run(30); preWalk(); steps = 0; if (E.DIFFSNAP) diffSnap(R.name); const chosen = []; let fail = null, k = 0;
     for (const e of P) { k++; const tgt = N[e.b], cand = e.mv ? [e.mv] : [];
       if (!cand.length) { const D = describe(), ms = D && D.kind === 'wall' ? wallMoves(D) : standMoves(D); for (const m of ms) if (same(m, e)) cand.push(m); if (e.type === 'hand' || e.type === 'foot') cand.unshift({ type: e.type, i: e.i, p: e.p, tier: e.tier }); }
       const s0 = sim.save(), st0 = steps; let pick = null, best = null;
@@ -174,7 +176,7 @@ if (E.REPLAY) {
       if (!best) { fail = { k, at: N[e.a].pos, want: e.type, ev: evs.slice(-3) }; break; }
       sim.load(s0); steps = st0; doMove(best.m); chosen.push(best.m); if (describe() && describe().summit) break; }
     const t1 = steps / 120; let ok2 = false, t2 = 0;
-    if (!fail) { sim.reset(world.spawn); Object.assign(sim.opt, OPT); run(30); steps = 0; for (const m of chosen) doMove(m); const d = describe(); ok2 = !!(d && d.summit) || landed(); t2 = steps / 120; }
+    if (!fail) { sim.reset(world.spawn); Object.assign(sim.opt, OPT); run(30); steps = 0; preWalk(); for (const m of chosen) doMove(m); const d = describe(); ok2 = !!(d && d.summit) || landed(); t2 = steps / 120; }
     const c = {}; for (const m of chosen) c[m.type] = (c[m.type] || 0) + 1;
     const line = `${R.name}: 길 이동 ${P.length} · ${fail ? `${fail.k}번째 이동(${fail.want}) 못 함 — 자리 ${fail.at.map(f2).join(',')} · ${fail.ev.join(' / ')}` : `처음부터 다시 넣기 ${ok2 ? '정상 도착' : '정상 못 감'} · 게임 시간 ${t2.toFixed(1)}초`} · (${Object.entries(c).map(([a, b]) => `${a} ${b}`).join(' · ')}) · 지나는 높이 12m 자리 x ${(N.filter((n, i) => P.some(e => e.b === n.id) && Math.abs(n.pos[1] - 12) < 0.75).map(n => f2(n.pos[0]))[0]) || '-'}`;
     console.log(line); res.push({ name: R.name, ok: !fail && ok2, t: t2, moves: chosen.length, count: c, fail, path: P.map(e => e.b) }); }
@@ -184,8 +186,7 @@ if (E.WALKTEST) { run(30); for (const t of E.WALKTEST.split(';')) { const [x, z]
   console.log(`걷기 → ${x},${z} · 멈춤 없음 ${ok} · 도착 ${landed()} · 몸 ${sim.body.pos.toArray().map(f2)} · 땅 ${sim.body.onGround} · 사건 ${evs.slice(-6).join(' / ')}`); } process.exit(0); }
 // ---- 탐색
 const t0 = Date.now(), MAXN = +(E.MAXN || 2500), MAXT = +(E.MAXT || 1800); run(30);
-// p3d-0.23.7 PREWALK="x,z;x,z" = 탐색 전에 그 자리들을 차례로 걸어 둠(협곡 경사 암반 입구 → 테라스 — 탐색의 걷기 이동은 3m씩 여덟 방향이라 긴 비탈길을 못 찾음)
-if (E.PREWALK) { for (const t of E.PREWALK.split(';')) { const [x, z] = t.split(',').map(Number); walkTo(x, z, 0.3); } console.log(`미리 걸음 → 몸 ${sim.body.pos.toArray().map(f2)}`); run(30); }
+if (E.PREWALK) { preWalk(); console.log(`미리 걸음 → 몸 ${sim.body.pos.toArray().map(f2)}`); }
 addNode(describe(), null);
 const failWhy = new Map(), probeMiss = []; let nSame = 0, nSameP = 0;
 // ORDER=top: 가장 높은 자세부터 펼침(넓게 다 보지 않고 위로 곧장 — 턱이 많은 자연 바위는 자세 하나에 20초쯤 걸려 넓게 보면 정상까지 못 감)
