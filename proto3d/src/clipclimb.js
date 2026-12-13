@@ -991,7 +991,9 @@ const stepTo = (p, tg, d) => { const v = tg.clone().sub(p), l = v.length(); if (
 function hangLegRef(S) { const P = actPrep(S.acts, CC.HANG_LEGS); if (!P) return null; if (!P.ccLeg) { const F = P.F[0]; P.ccLeg = [0, 1].map(e => rotY(F.ball[e].clone().sub(F.hips), -F.yaw)); } return P.ccLeg; }
 // 놓은 손은 어깨 아래로 · 뗀 발은 고관절 아래로 늘어진다(목표 쪽으로 FREE_V까지). skip = 지금 옮기는 손발
 function freeLimbs(S, A, P, f, dt, skip = -1) { const r = rightOf(A.n);
-  for (const e of [0, 1]) { if (A.hw[e] || skip === e || !A.hf || !A.hf[e]) continue; if (A.carryReach?.i === e && A.cmd?.impactCarry) { A.ht[e] = stepTo(A.hf[e], A.carryReach.to, K5.HOP_HAND_V * dt).clone(); continue; } if (A.hop && A.hop.c && A.hop.c.i === e) { A.ht[e] = stepTo(A.hf[e], A.hop.c.to, K5.HOP_HAND_V * dt).clone(); continue; } const tg = rotY(lerpF(P, 'sh', f, e), A.yaw).add(A.O).add(V(0, -K5.FREE_DOWN, 0)).addScaledVector(A.n, K5.FREE_OUT).addScaledVector(r, (e ? 1 : -1) * 0.08);
+  for (const e of [0, 1]) { if (A.hw[e] || skip === e || !A.hf || !A.hf[e]) continue; if (A.carryReach?.i === e && A.cmd?.impactCarry) { A.ht[e] = stepTo(A.hf[e], A.carryReach.to, K5.HOP_HAND_V * dt).clone(); continue; } if (A.hop && A.hop.c && A.hop.c.i === e) { A.ht[e] = stepTo(A.hf[e], A.hop.c.to, K5.HOP_HAND_V * dt).clone(); continue; }
+    // p3d-0.24.0 망치 손(piton.js가 걸음마다 정하는 자리)
+    if (A.hamAt && A.hamAt.e === e) { A.ht[e] = stepTo(A.hf[e], A.hamAt.p, A.hamAt.v * dt).clone(); continue; } const tg = rotY(lerpF(P, 'sh', f, e), A.yaw).add(A.O).add(V(0, -K5.FREE_DOWN, 0)).addScaledVector(A.n, K5.FREE_OUT).addScaledVector(r, (e ? 1 : -1) * 0.08);
     A.ht[e] = stepTo(A.hf[e], tg, K5.FREE_V * dt).clone(); }
   const swR = swingRot(A);
   // p3d-0.19.2(사용자 "매달려 있을 때 다리가 어딘가에 디디고 있지 않으면 자세가 이상해"): 뗀 발의 자리를 받은 동작 UTA Ledge_Climb_HangingIdle(발 없이 매달림)의 발볼 자리(골반에서 — 0.94m 아래 · 벽 쪽 4cm · 무릎은 벽 쪽으로 조금 굽음)로.

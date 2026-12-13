@@ -24,11 +24,13 @@ import { isAlleyData, makeAlleyWorld, alleyLanded, addAlleyArt, addAlleyDebug } 
 import { isTerrainData, makeTerrainWorld, terrRay, terrSolid } from './terrain.js';
 import { natRock } from './natrock.js';
 import { natRockMesh, natRockLight, natScenery } from './natrockmesh.js';
+import { pitonWall } from './pitonwall.js';
+import { makePitonArt } from './pitonart.js';
 import { makeRun, runStep, runReset, fmtTime } from './run.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.23.9';
+export const VERSION = 'p3d-0.24.0';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -58,18 +60,22 @@ const ALLEY = isAlleyData(globalThis.P3D_ALLEY) && !params.get('world') ? global
 // p3d-0.23.0 자연 지형(tools/alley_build.mjs MAP=rock|cliff|snow가 P3D_TERRAIN(면 자료 — tools/terrain_lib.mjs)과 P3D_ALLEY_GLB(보이는 모델)를 넣은 빌드): 면 지형(terrain.js)으로 연다
 // p3d-0.23.1 자연 바위 시험장(src/natrock.js — 씨앗으로 짓는 바위 · ?world=natrock&seed=N 또는 빌드의 P3D_TERRAIN = { gen: 'natrock', seed })
 const NATGEN = params.get('world') === 'natrock' ? { seed: +(params.get('seed') || 1) } : globalThis.P3D_TERRAIN?.gen === 'natrock' && !params.get('world') ? { seed: +(params.get('seed') || globalThis.P3D_TERRAIN.seed || 1) } : null;
-const TERR = NATGEN ? natRock(NATGEN.seed) : isTerrainData(globalThis.P3D_TERRAIN) && !params.get('world') ? globalThis.P3D_TERRAIN : null;
+// p3d-0.24.0 하켄 판(src/pitonwall.js — ?world=piton 또는 빌드의 P3D_TERRAIN = { gen: 'pitonwall' }): 민벽은 실금에 하켄을 박아(F · 타이밍) 넘고, 로프가 떨어짐을 잡는다
+const PITGEN = params.get('world') === 'piton' || (globalThis.P3D_TERRAIN?.gen === 'pitonwall' && !params.get('world'));
+const TERR = PITGEN ? pitonWall() : NATGEN ? natRock(NATGEN.seed) : isTerrainData(globalThis.P3D_TERRAIN) && !params.get('world') ? globalThis.P3D_TERRAIN : null;
 // p3d-0.18.0 동작 중심 등반(?cc=1 — clipclimb.js): 꼭대기는 받은 동작(UTA) 올라서기로 넘기고(topUta), 골목은 보이는 턱을 모두 잡을 수 있게(손 모서리 — 설계 2절)
 const world = TERR ? makeTerrainWorld(TERR) : ALLEY ? makeAlleyWorld(ALLEY, { gripAll: params.get('alleygrip') === 'all' || params.get('cc') === '1' }) : WNAME === 'corner' ? makeFixtureWorld() : WNAME === 'old' ? makeWorld() : WALLDATA ? makeGymData(WALLDATA) : makeGym(), ARENA_ART = WALLDATA && world.arena && globalThis.P3D_ARENA ? globalThis.P3D_ARENA : null; buildWorldMeshes(world, scene, { shape: HOLD_SHAPE, arena: ARENA_ART });
 if (world.gym) { Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 13, bottom: -3 }); sun.shadow.mapSize.set(2048, 2048); sun.position.set(2, 14, 8); scene.fog = new THREE.Fog('#cfd6dc', 40, 90); }
 if (world.alley) { { const w = world.alley.id === 'seowon-repair-alley' ? 7 : world.terrain ? 24 : 11; Object.assign(sun.shadow.camera, { left: -w, right: w, top: w, bottom: -3 }); } sun.shadow.mapSize.set(2048, 2048); sun.position.set(-4, 9, 7); sun.shadow.bias = -0.0005; scene.background = new THREE.Color('#9fb0c0'); scene.fog = world.terrain ? new THREE.Fog('#9fb0c0', 40, 120) : new THREE.Fog('#9fb0c0', 25, 60);
   const g = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: '#5d666b', roughness: 1 })); g.rotation.x = -Math.PI / 2; g.position.y = -0.15; g.receiveShadow = true; scene.add(g);
   if (NATGEN) { scene.add(natRockMesh(TERR)); natRockLight(scene, renderer, sun, camera); }
+  else if (PITGEN) { scene.add(natScenery(TERR)); natRockLight(scene, renderer, sun, camera); }
   else {
     // p3d-0.23.3 스캔 바위 시험장(tools/scan_map.mjs — MAP=scan): 둘레·빛은 바위 시험장과 같게 · 바위 그림은 스캔 GLB · 그림자 칸은 두 바위(가로 약 32m)를 덮게
     if (TERR && TERR.id === 'scanrock') { scene.add(natScenery(TERR)); natRockLight(scene, renderer, sun, camera); Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 22, bottom: -8 }); sun.position.set(-1, 13, 11); sun.target.position.set(10, 0, 0); scene.add(sun.target); sun.shadow.camera.updateProjectionMatrix(); }
     if (globalThis.P3D_ALLEY_GLB) addAlleyArt(scene, globalThis.P3D_ALLEY_GLB, GLTFLoader).catch(e => console.error('골목 GLB 읽기 실패', e)); }
   if (params.get('boxes') === '1') addAlleyDebug(scene, world); }
+const PITART = PITGEN ? makePitonArt(scene, TERR) : null;
 if (ARENA_ART) addArenaArt(THREE, scene, world, ARENA_ART); // 클라이밍장은 12m 벽을 멀리서도 보게 안개를 멀리
 const rig = buildCharacter(); scene.add(rig.root);
 const skel = new THREE.SkeletonHelper(rig.mesh); skel.visible = false; scene.add(skel);
@@ -90,7 +96,7 @@ let camA = null, camB = null;
 const viewBody = () => { const now = new THREE.Vector3(body.pos.x, rig.bones.hips.position.y, body.pos.z); if (!camA || !camB || camB.tick !== sim.tick || gal.on) return now;
   const span = camB.tick - camA.tick, a = (renderTick() - camA.tick) / Math.max(1e-9, span); if (span <= 0 || span > 12 || !(a < 1) || camA.distanceToSquared(camB) > 1) return now;
   return camA.clone().lerp(camB, Math.max(0, a)); };
-const draw = () => { if (retarget) { if (gal.on) retarget.flush(); else retarget.blend(renderTick()); } hDiagDraw(); renderer.render(scene, camera); };
+const draw = () => { if (retarget) { if (gal.on) retarget.flush(); else retarget.blend(renderTick()); } hDiagDraw(); if (PITART) PITART.update(sim, rig); renderer.render(scene, camera); };
 const sim = makeSim(rig, world, CLIPS, GALLERY);
 // p3d-0.22.6 (끊김): 받은 동작의 준비(actPrep — 동작마다 장면 전부를 한 번 잰다)를 처음 쓰는 걸음에 하면 그 걸음이 20~50ms 걸려 화면이 멈칫했다.
 //   시작 뒤 쉬는 틈에 조금씩(한 번에 3ms까지) 미리 해 둔다. 준비는 캐시일 뿐이라 계산 결과는 같다. 다 한 시간은 진단(warm)
@@ -379,12 +385,17 @@ function runUi() { if (!RUNST) return; const R = RUNST, goalY = world.alley.land
   runHud.textContent = `${world.alley.title} · ${fmtTime(R.phase === 'done' ? R.doneT : R.t)} · 떨어짐 ${R.falls} · ${st}`;
   if (R.phase === 'done') { runEnd.innerHTML = `<div style="font-size:26px;font-weight:700">도착!</div><div>시간 ${fmtTime(R.doneT)} · 떨어짐 ${R.falls}</div><div>최고 기록 ${fmtTime(R.best)}${R.newBest ? ' · <b style="color:#ffd34a">새 기록!</b>' : ''}</div><div style="opacity:.75;font-size:14px;margin-top:6px">R = 처음부터 다시</div>`; runEnd.style.display = 'block'; }
   else runEnd.style.display = 'none'; }
+// p3d-0.24.0 하켄 판의 일(piton.js가 걸음마다 쌓음): 기록에 남기고, 로프가 잡은 떨어짐은 한 판의 떨어짐으로 센다(땅에 닿지 않아도)
+function pitEvents() { const P = sim.pit; if (!P || !P.ev.length) return; const K = sim.climb;
+  for (const v of P.ev) { const e = { k: K.tick, t: +(K.tick / 120).toFixed(3), type: 'piton', limb: '', i: -1, name: '', why: `하켄: ${v.type}${v.res ? ' ' + v.res : ''}` }; K.events.push(e); K.log.push(e);
+    if (v.type === 'catch' && RUNST && RUNST.phase === 'climb') { RUNST.falls++; RUNST.fellT = 1.2; } }
+  P.ev.length = 0; }
 function runTick(dt) { if (!RUNST) return; const K = sim.climb, b = sim.body;
-  const ev = runStep(RUNST, { pos: [b.pos.x, b.pos.y, b.pos.z], yaw: b.yaw, onGround: !!b.onGround, onWall: !!(K.on || K.act), arrived: !!alleyArrive.done }, dt);
+  const ev = runStep(RUNST, { pos: [b.pos.x, b.pos.y, b.pos.z], yaw: b.yaw, onGround: !!b.onGround, onWall: !!(K.on || K.act || sim.pit?.rope.hang), arrived: !!alleyArrive.done }, dt);
   if (ev) { const e = { k: K.tick, t: +(K.tick / 120).toFixed(3), type: 'run', limb: '', i: -1, name: '', why: `한 판: ${ev}` }; K.events.push(e); K.log.push(e); }
   if (ev === 'done') { try { localStorage.setItem(RUNKEY, String(RUNST.best)); } catch (e) { RUNST.newBest = RUNST.newBest && true; } }
   if (ev || ++runUiT >= 6) { runUiT = 0; runUi(); } }
-function gymStep(dt) { alleyStep(dt); runTick(dt); if (!world.gym) return; const K = sim.climb; courseStep(gym, { tick: sim.tick, on: K.on, onGround: !!body.onGround, pos: [body.pos.x, body.pos.y, body.pos.z], hands: K.hands.map(h => ({ st: h.st, box: h.st === 'hold' && h.edge ? h.edge.box : null })) }, dt); }
+function gymStep(dt) { alleyStep(dt); pitEvents(); runTick(dt); if (!world.gym) return; const K = sim.climb; courseStep(gym, { tick: sim.tick, on: K.on, onGround: !!body.onGround, pos: [body.pos.x, body.pos.y, body.pos.z], hands: K.hands.map(h => ({ st: h.st, box: h.st === 'hold' && h.edge ? h.edge.box : null })) }, dt); }
 // 코스 줄(p3d-0.15.2, GPT의 0.15.1 재검토 — 임시): 위에는 "자유 등반 · 코스 · 시도"만 짧게. 기록은 완등한 뒤에만, 손 홀드 색 준수(손만 검사하는 실험 규칙)는 진단(I)에서만 보인다
 const gymLine = () => { if (!world.gym) return ''; const v = courseView(gym), C = v.course, T = v.try, R = v.rec, sec = x => `${x.toFixed(1)}초`;
   const K = sim.climb, tops = T && !T.done && T.course ? K.hands.filter(h => h.st === 'hold' && h.edge && h.edge.box.role === 'top' && h.edge.box.course === T.course.id).length : 0, away = courseAway(), nx = world.courses.length ? world.courses[(Math.max(courseI, -1) + 1) % world.courses.length] : null;
@@ -644,6 +655,7 @@ function frame(now) {
   input.setMode(gal.on ? 'gallery' : viewMode ? 'view' : sim.climb.on ? 'wall' : 'ground'); drawHelp();
   if (input.wasPressed('reset')) { if (world.alley) wallStart(); else reset(); }
   if (input.wasPressed('wallStart')) wallStart();
+  if (sim.pit && input.wasPressed('piton')) { const a = aimPoint(); pending.push({ type: 'piton', p: a ? a.toArray() : null }); }
   // 코스 단추의 글은 게임의 지금 코스를 따른다(처음 켤 때 고른 코스 · T · 완등 뒤 — 전에는 T에서만 맞춰 처음엔 "자유 등반"으로 보였다). 화면 글만 바꾼다
   if (arenaMenu && world.gym) { const c = courseView(gym).course, id = c ? c.id : null; if (id !== menuCourse) { menuCourse = id; arenaMenu.setCurrent(id); } }
   if (input.wasPressed('handMode')) { cancelHolds('handMode'); OPT.handMode = OPT.handMode === 2 ? 1 : 2; userSet('handMode'); saveOpt(); }

@@ -38,7 +38,9 @@ const DEFAULT = [
   { id: 'camZoom', ctx: ['any'], keys: ['Wheel'], label: '시점 가까이·멀리' },
   { id: 'handMode', ctx: ['any'], keys: ['KeyH'], label: '손 조작 방식 바꾸기(눌러 보내기 ↔ 누르는 동안 뻗기)' },
   // p3d-0.15.2(GPT의 0.15.1 재검토): 조작표에서 일반 조작과 개발 항목을 나눈다 — 잡기 보정(U)·자세 보조(Y)·누르기(P)도 개발 항목으로(조작표에서 K를 눌러야 보인다. 키는 그대로 듣는다)
-  { id: 'footAssist', ctx: ['any'], keys: ['KeyF'], label: '발 보조(자동 발) 켬·끔' },
+  // p3d-0.24.0 벽의 F = 하켄 박기(하켄 판에서만 뜻이 있음) — 발 보조 켬·끔은 땅에서만
+  { id: 'footAssist', ctx: ['ground', 'view'], keys: ['KeyF'], label: '발 보조(자동 발) 켬·끔' },
+  { id: 'piton', ctx: ['wall'], keys: ['KeyF'], label: '하켄 박기(하켄 판 — 게이지가 초록일 때 F)' },
   { id: 'poseAssist', ctx: ['any'], keys: ['KeyY'], dev: true, label: '자세 보조 켬·끔(엉덩이 빼기 등)' },
   { id: 'press', ctx: ['any'], keys: ['KeyP'], dev: true, label: '누르기 켬·끔(낮은 손 위로 몸 올리기)' },
   { id: 'easy', ctx: ['any'], keys: ['KeyL'], label: '쉬운 조작 켬·끔(조준 맞춤 등)' },

@@ -14,6 +14,8 @@ const MAPS = { alley: { dir: '골목_p3d-0.17.38', glb: 'Alley_Terrace.glb', tit
   gorge: { dir: '자연지형/gorge', glb: 'gorge.glb', title: '야생 화강암 협곡', terrain: true },
   // p3d-0.23.1 자연 바위 시험장(src/natrock.js가 씨앗으로 지음 — 자료·GLB 없음 · SEED)
   natrock: { gen: 'natrock', title: '바위 시험장' },
+  // p3d-0.24.0 하켄 판(src/pitonwall.js가 지음 — 자료·GLB 없음)
+  piton: { gen: 'pitonwall', title: '하켄 벽' },
   // p3d-0.23.3 스캔 바위 시험장(tools/scan_map.mjs — Poly Haven CC0 사진 스캔 · 원본은 assets_local/polyhaven · tools/fetch_polyhaven.mjs로 받음)
   scan: { scan: true, title: '바위 시험장(스캔)' } };
 const M = MAPS[process.env.MAP || 'alley']; if (!M) throw new Error('MAP = ' + Object.keys(MAPS).join(' | '));
@@ -31,4 +33,4 @@ let h = fs.readFileSync(src, 'utf8'); const i = h.indexOf('<script'); if (i < 0)
 const js = v => JSON.stringify(v).replace(/</g, '\\u003c');
 h = h.slice(0, i) + `<script>${gen ? `globalThis.P3D_TERRAIN=${js(gen)};` : terr ? `globalThis.P3D_TERRAIN=${js(terr)};` : `globalThis.P3D_ALLEY=${js({ map, coll, trav })};`}${glb ? `globalThis.P3D_ALLEY_GLB=${js(glb.toString('base64'))};` : ''}globalThis.P3D_PROFILE=${js(PROFILE)};globalThis.P3D_QUIET=true;</script>\n` + h.slice(i);
 h = h.replace('<title>등반 3D 모션 시제품</title>', `<title>${M.title}</title>`);
-fs.writeFileSync(out, h); console.log(out, `${(h.length / 1e6).toFixed(1)}MB · ${gen ? `바위 시험장 씨앗 ${gen.seed}` : terr ? `면 지형 ${terr.id} ${terr.revision} · 삼각형 ${terr.tris.length / 3} · 손 턱 선 ${terr.holds.length}` : `골목 ${map.id} ${map.revision} · 충돌 상자 ${coll.boxes.length}`} · 설정 ${PROFILE}`);
+fs.writeFileSync(out, h); console.log(out, `${(h.length / 1e6).toFixed(1)}MB · ${gen ? (gen.gen === "natrock" ? `바위 시험장 씨앗 ${gen.seed}` : M.title) : terr ? `면 지형 ${terr.id} ${terr.revision} · 삼각형 ${terr.tris.length / 3} · 손 턱 선 ${terr.holds.length}` : `골목 ${map.id} ${map.revision} · 충돌 상자 ${coll.boxes.length}`} · 설정 ${PROFILE}`);
