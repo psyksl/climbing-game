@@ -1,0 +1,47 @@
+{
+  "all_valid": true,
+  "objects": [
+    {
+      "object": "GraniteCrag",
+      "painted_corners": 29724,
+      "minimum_alpha": 1.0,
+      "maximum_alpha": 1.0
+    },
+    {
+      "object": "Environment_Weathered_Granite",
+      "painted_corners": 4686,
+      "minimum_alpha": 1.0,
+      "maximum_alpha": 1.0
+    },
+    {
+      "object": "Forest_Floor",
+      "painted_corners": 7980,
+      "minimum_alpha": 1.0,
+      "maximum_alpha": 1.0
+    },
+    {
+      "object": "Environment_Pine_Bark",
+      "painted_corners": 11744,
+      "minimum_alpha": 1.0,
+      "maximum_alpha": 1.0
+    },
+    {
+      "object": "Environment_Pine_Needles_Cutout",
+      "painted_corners": 7776,
+      "minimum_alpha": 1.0,
+      "maximum_alpha": 1.0
+    },
+    {
+      "object": "Environment_Pine_Crown_Volumes",
+      "painted_corners": 25920,
+      "minimum_alpha": 1.0,
+      "maximum_alpha": 1.0
+    },
+    {
+      "object": "Environment_Fern_Leaves",
+      "painted_corners": 3930,
+      "minimum_alpha": 1.0,
+      "maximum_alpha": 1.0
+    }
+  ]
+}

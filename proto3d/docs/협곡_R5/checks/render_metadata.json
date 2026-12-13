@@ -1,0 +1,37 @@
+{
+  "model_sha256": "42ddb250d7ba2b550b16c257ec98bfda5ecce16c9eb6de3672d2c3ec958dc1fa",
+  "source": "Delivered GLB imported into a clean scene",
+  "renderer": "Blender 4.3.2 Cycles",
+  "samples": 24,
+  "shots": [
+    {
+      "file": "R5_J2_Bevel.png",
+      "camera": [
+        1.0,
+        -0.9,
+        7.2
+      ],
+      "at": [
+        -1.8,
+        2.3,
+        6.3
+      ],
+      "lens": 45
+    },
+    {
+      "file": "R5_Summit_Entry.png",
+      "camera": [
+        7.0,
+        0.0,
+        20.0
+      ],
+      "at": [
+        3.9,
+        3.2,
+        16.2
+      ],
+      "lens": 42
+    }
+  ],
+  "game_lighting_not_measured": true
+}

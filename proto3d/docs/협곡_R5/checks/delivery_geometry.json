@@ -1,0 +1,29 @@
+{
+  "visual_collision_main_triangles_identical": true,
+  "maximum_contact_surface_error_m": 0,
+  "all_non_main_visual_geometry_unchanged": true,
+  "all_embedded_texture_bytes_unchanged": true,
+  "embedded_images": 7,
+  "fresh_folder_rebuild": [
+    {
+      "file": "mesh.json",
+      "sha256": "130a2cd6dbfff9e567bb5f3963548b45c6f085f6454a02e4f7b66d1ce028943f",
+      "identical_rebuild": true
+    },
+    {
+      "file": "crag/crag.glb",
+      "sha256": "42ddb250d7ba2b550b16c257ec98bfda5ecce16c9eb6de3672d2c3ec958dc1fa",
+      "identical_rebuild": true
+    },
+    {
+      "file": "crag/crag_Collision.glb",
+      "sha256": "31e4e8cf14d37e4e0f4f9539d5b2faf28419f2e28c49a097125bea31d7e6a6df",
+      "identical_rebuild": true
+    },
+    {
+      "file": "crag/environment_Collision.glb",
+      "sha256": "fb3407ded0f50e74dfd3e0e098f6782dfbafdfa44a2547ed7218d17ff494b148",
+      "identical_rebuild": true
+    }
+  ]
+}

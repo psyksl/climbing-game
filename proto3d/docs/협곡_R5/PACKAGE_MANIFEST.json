@@ -1,0 +1,256 @@
+{
+  "revision": 5,
+  "date_korea": "2026-12-13",
+  "files": [
+    {
+      "path": "00_READ_FIRST.md",
+      "bytes": 3444,
+      "sha256": "8fc44f78610b90b1921977b176d7fcf35d7b609b546328d47d1b9786580a5860"
+    },
+    {
+      "path": "01_CLAUDE_RETEST.md",
+      "bytes": 2915,
+      "sha256": "a5fa103bf258478f7164668bbd2be4cd3387eb0c1f42f23dd6dcef3f9f525c81"
+    },
+    {
+      "path": "02_REBUILD.md",
+      "bytes": 2197,
+      "sha256": "f075b0bd739ebe4520ba1ae93afba0c87371117d541d388bd1167448d0efdb94"
+    },
+    {
+      "path": "ASSET_NOTICES.md",
+      "bytes": 1179,
+      "sha256": "120eae60b85690602da09f7da7e07f51afebfa52b11431ffb7931971f9a42649"
+    },
+    {
+      "path": "CLAUDE_MESSAGE.txt",
+      "bytes": 840,
+      "sha256": "36e5d37c8b459700db36ccdbcf7a11133de35168bdc776a4bb4677d78d140e5f"
+    },
+    {
+      "path": "Geology_Source_R4.blend",
+      "bytes": 1430804,
+      "sha256": "a3161c0d4f4c0f577bfb43802b8b0fff7b6012b3bf4b384272f287875670924f"
+    },
+    {
+      "path": "Wild_Gorge_R5.blend",
+      "bytes": 18933260,
+      "sha256": "7d5f80795dce91ff7b90dda79e4aabd367a5c7e3aaecb9ddd3f2dc683d0b909d"
+    },
+    {
+      "path": "baseline/R4_mesh.json",
+      "bytes": 490467,
+      "sha256": "85592d85f3cae924301b5ba8dac52da065e50cc053a1a6eeb837868e68ec2c05"
+    },
+    {
+      "path": "baseline/crag_Collision_R4.glb",
+      "bytes": 177720,
+      "sha256": "dffb3b86c8f932d05bfe659178ef4e4e47aaa2798fc8bd21231d2ae28ce45af2"
+    },
+    {
+      "path": "baseline/crag_R4.json",
+      "bytes": 345982,
+      "sha256": "0c208077c483e81d4f4f9ac87de11398925d2023ec16b3d5c5b455cf1886d934"
+    },
+    {
+      "path": "checks/art_build.json",
+      "bytes": 279,
+      "sha256": "0bc7c4b10fa55737166a54feac1ac1832d1de22b7c3f1ee6e6180a7bcfb9ebf3"
+    },
+    {
+      "path": "checks/delivery_geometry.json",
+      "bytes": 912,
+      "sha256": "86cc5b1f25e9b543da2866f188f548ffcfc466e24fa35ed5a208903a664eb893"
+    },
+    {
+      "path": "checks/j2_catalogue.json",
+      "bytes": 137512,
+      "sha256": "da728e8157e000c4d99ce9f13800f734910c2c666b891eeedede1ac90add15d2"
+    },
+    {
+      "path": "checks/mesh_patch.json",
+      "bytes": 2929,
+      "sha256": "fee8ccb81e42562c872a87e8b1747a416287feaab5089f75fc6dab23d7c7231b"
+    },
+    {
+      "path": "checks/native_project_validation.json",
+      "bytes": 754,
+      "sha256": "ca5fb2132369b4599842d1d41a483dc0169b07a590ae5b22a12ec19fa0617443"
+    },
+    {
+      "path": "checks/render_metadata.json",
+      "bytes": 641,
+      "sha256": "6460a30ebbd480fcbdfb322635af12103c99d3911341b9fba0f796deb106ff41"
+    },
+    {
+      "path": "checks/summit_raster.json",
+      "bytes": 375489,
+      "sha256": "2ccd85befc81c9e41e9c6d61521299f2c5d6f682fc722731f93ba7e68d662a79"
+    },
+    {
+      "path": "checks/terrain.json",
+      "bytes": 424726,
+      "sha256": "08b6db3dd9122eab15ed9c8ac6ede0e08663c4f38e7ac747dbf3397956e7d27c"
+    },
+    {
+      "path": "checks/vertex_paint_validation.json",
+      "bytes": 1035,
+      "sha256": "0b619bbfcdbfc48d698d8e51f955941772e41bd00db21322045e7f5044dbf93a"
+    },
+    {
+      "path": "crag/00_R5_Summit_Compare.png",
+      "bytes": 100837,
+      "sha256": "1cdb06d9e657793f46d8f908ab726b4cc5574560288e25cb4c7e81e7fafcaad6"
+    },
+    {
+      "path": "crag/01_R5_J2_Corner.png",
+      "bytes": 121451,
+      "sha256": "3ad0a7d12a92bad9dd1f301bcc777537fe6d334289112dcec51f4ce31244c5f0"
+    },
+    {
+      "path": "crag/R5_J2_Bevel.png",
+      "bytes": 2436769,
+      "sha256": "bb2097f5390dfadf266bac0bb8092dcdde2aaa0052b352baf8f179e56c4b73ef"
+    },
+    {
+      "path": "crag/R5_Summit_Entry.png",
+      "bytes": 2437107,
+      "sha256": "b045383e1b57230c14b147414fbece418c6e3d805e202358db22d64d63f3be0e"
+    },
+    {
+      "path": "crag/crag.glb",
+      "bytes": 14955900,
+      "sha256": "42ddb250d7ba2b550b16c257ec98bfda5ecce16c9eb6de3672d2c3ec958dc1fa"
+    },
+    {
+      "path": "crag/crag.json",
+      "bytes": 348294,
+      "sha256": "73954341d88dce299c28943b9e4ca56d92d85cc34ba77a7fff91c5cc2fbad32f"
+    },
+    {
+      "path": "crag/crag_Collision.glb",
+      "bytes": 177720,
+      "sha256": "31e4e8cf14d37e4e0f4f9539d5b2faf28419f2e28c49a097125bea31d7e6a6df"
+    },
+    {
+      "path": "crag/scene_lighting.json",
+      "bytes": 734,
+      "sha256": "4f8019d885503ed906124b933335f4a81d0f409ddd5c983b77d29fb159ccab82"
+    },
+    {
+      "path": "crag/validation.json",
+      "bytes": 36119,
+      "sha256": "594bb3667f0feb173a59e6ffe32822392f8bbe71fd7e26792090e40df233a2a8"
+    },
+    {
+      "path": "edit_support/environment_Collision.glb",
+      "bytes": 58276,
+      "sha256": "fb3407ded0f50e74dfd3e0e098f6782dfbafdfa44a2547ed7218d17ff494b148"
+    },
+    {
+      "path": "mesh.json",
+      "bytes": 490168,
+      "sha256": "130a2cd6dbfff9e567bb5f3963548b45c6f085f6454a02e4f7b66d1ce028943f"
+    },
+    {
+      "path": "reference/PROVENANCE_R5.json",
+      "bytes": 317,
+      "sha256": "fe59285304d8682452e469f772bf01b30f3b77677c02c526cc9b42f313d2a841"
+    },
+    {
+      "path": "reference/REQUEST_R5.md",
+      "bytes": 10174,
+      "sha256": "cc4922347c419d954d50ce1ada583803730afd045132d037d56cb97cc3339b8c"
+    },
+    {
+      "path": "reference/request_data.json",
+      "bytes": 5560,
+      "sha256": "19bf220427e7c264404fc0f65ef6ab68c1f4f5044ca9ce6b3f99258210c70d13"
+    },
+    {
+      "path": "reference/src/terrain.js",
+      "bytes": 24816,
+      "sha256": "e05346c6053274b4b84c35a472ea77187f14644a11e9ee0bdf626924df3e3051"
+    },
+    {
+      "path": "source/build_art_scene.py",
+      "bytes": 23074,
+      "sha256": "766b65780234049cf81371eec5da01284f9b5807fdbee8ca8140bc9399a5886c"
+    },
+    {
+      "path": "source/build_r5.py",
+      "bytes": 1118,
+      "sha256": "fe65919954e91cdcbe8aac072bab1a5c4359cc6256ebc662f3e65dcc6a6f538c"
+    },
+    {
+      "path": "source/patch_geometry.py",
+      "bytes": 2214,
+      "sha256": "fe350cd080400f88acfef1456c3e9bb74a37997efb1a05c667209d24277a6c2a"
+    },
+    {
+      "path": "source/plot_validation.py",
+      "bytes": 3936,
+      "sha256": "448cff763623a02107d031cd6ae8152a303d24c8f4fa6dda0042357acace8aed"
+    },
+    {
+      "path": "source/render_r5.py",
+      "bytes": 3194,
+      "sha256": "d0383ddf706070993653b11f3e992c7f78daa9e910b2214661a7e0a8075e6368"
+    },
+    {
+      "path": "source/validate_r5.mjs",
+      "bytes": 16387,
+      "sha256": "59b9f414b7d1f5f512149f38f301f54f3bd7f4795882a151073c26047609b76d"
+    },
+    {
+      "path": "textures/GENERATED_MATERIAL_PROMPT.txt",
+      "bytes": 1184,
+      "sha256": "0526715e8f45f395ca6717e421787ffbc731c635ca2b7cfa42a4df0b6c694292"
+    },
+    {
+      "path": "textures/granite_normal.png",
+      "bytes": 4362398,
+      "sha256": "3fed62248ba633b5c859a8d66cff92252369cdb70f0ee1be39d55c19d0823f10"
+    },
+    {
+      "path": "textures/granite_roughness.png",
+      "bytes": 1759008,
+      "sha256": "a44d314809868f4b598cd215df764e92a1892bc4a98d70a439b7900ddac57d55"
+    },
+    {
+      "path": "textures/granite_scan_basecolor.png",
+      "bytes": 3931360,
+      "sha256": "a83aaab9a92017c6346e79c7b4452f2800254ad8b312fc9b90c095391e13ddae"
+    },
+    {
+      "path": "textures/ground_basecolor.png",
+      "bytes": 1303180,
+      "sha256": "05fdaa7baca34eec38da9b449ba6239c74a57eaeea08f889ee8d85b4ed977566"
+    },
+    {
+      "path": "textures/ground_normal.png",
+      "bytes": 5334,
+      "sha256": "86993e9276b669289b91c2563b704bd0116c0c59af1949f08c79bfc2e2e8ff9b"
+    },
+    {
+      "path": "textures/ground_roughness.png",
+      "bytes": 356466,
+      "sha256": "7d8fb071d803bc9c3219c8adc9c160eba33c4a9d0b46531641ae6474f9b1d44e"
+    },
+    {
+      "path": "textures/pine_needles.png",
+      "bytes": 85118,
+      "sha256": "978f9e83b9923d23f3bfa028eafb4edb5226bed4389a704ac0cb2cc235dbafb6"
+    },
+    {
+      "path": "tools/glb_tools.py",
+      "bytes": 1844,
+      "sha256": "547b8d3320cad102d47f645dbdd18916b3b5e469f3f4232b37767c1070261c12"
+    },
+    {
+      "path": "tools/inspect_blend.py",
+      "bytes": 969,
+      "sha256": "62bd2471d8d6dfccda0f189e4277f5e3a3949286d0eedc144ff95290e6363715"
+    }
+  ]
+}
