@@ -512,8 +512,15 @@ function project(S, A, Op0, hw, fb, leanOnly = false, ax = null, jt = null, rail
   if (globalThis.CCJXDBG && jt) console.log(`  [관절 자리] jx ${fit.jx.map(v => (v * 180 / Math.PI).toFixed(1))} → ${res.fit.jx.map(v => (v * 180 / Math.PI).toFixed(1))} 옮김 ${planeOf(res.Op.clone().sub(Op), n).length().toFixed(3)}`);
   return res; }
 const dirWord = (A, v) => { const r = A.n.clone().negate().cross(UP), x = v.dot(r), y = v.y; return Math.abs(y) >= Math.abs(x) ? (y > 0 ? '위로' : '아래로') : (x > 0 ? '오른쪽으로' : '왼쪽으로'); };
-function pickIdle(S, api, A, tb) { const R = idleRef(S); let Op = A.Ob; if (!Op) { const hk = [0, 1].filter(k => A.hw[k]); Op = hk.reduce((s, k) => s.add(A.hw[k]), V()).multiplyScalar(1 / hk.length).sub(rotY(hk.reduce((s, k) => s.add(R.F.wrist[k]), V()).multiplyScalar(1 / hk.length), A.yaw)); }
+function pickIdle(S, api, A, tb) { const R = idleRef(S); turnToGrips(A); let Op = A.Ob; if (!Op) { const hk = [0, 1].filter(k => A.hw[k]); Op = hk.reduce((s, k) => s.add(A.hw[k]), V()).multiplyScalar(1 / hk.length).sub(rotY(hk.reduce((s, k) => s.add(R.F.wrist[k]), V()).multiplyScalar(1 / hk.length), A.yaw)); }
   const pj = project(S, A, Op, A.hw, A.fb, false, null, {}); A.Ob = pj.Op; A.fit = pj.fit; begin(S, A, 'idle', R.P, { O0: pj.fit.O, D: V(), depth0: 0, depth1: 0, out: [0], hw1: A.hw, g1: A.g, fb1: A.fb }, tb); setHands(S, A); }
+// p3d-0.23.7 휜 바위면에서 몸이 면을 따라 돈다: 두 손이 다 잡았으면 몸이 보는 방향(A.n·A.yaw)을 두 손 턱 방향의 평균으로.
+//   전에는 붙을 때 방향 그대로라 그 방향에서 45° 넘게 돈 턱(gripNear 0.7)은 바로 옆이어도 못 잡았다 — 협곡 R4 J2 절리 5.5m에서 세 길이 다 멈춤.
+//   평평한 벽(두 턱 방향이 같음)은 그대로. 5° 안의 차이는 돌지 않음(몸이 떨지 않게) · 두 턱이 60° 넘게 벌어지면(모서리 양쪽) 돌지 않음
+function turnToGrips(A) { const g = A.g; if (!g || !g[0] || !g[1] || !g[0].n || !g[1].n) return;
+  const m = V(g[0].n.x + g[1].n.x, 0, g[0].n.z + g[1].n.z); if (m.lengthSq() < 1e-6 || g[0].n.dot(g[1].n) < 0.5) return; m.normalize();
+  if (m.dot(A.n) > Math.cos(5 * Math.PI / 180)) return;
+  A.n = m; A.yaw = Math.atan2(-m.x, -m.z); A.Ob = null; }
 // 발이 디딜 자리(누른 자리에서 벽 쪽으로 가장 가까운 면) + 그 상자
 function footAt(S, p, n, floorY) { const W = S.worldAll || S.world, q = p.clone(); q.y = Math.max(q.y, floorY + 0.05); const h = rayBoxes(W, q.clone().addScaledVector(n, 0.45), n.clone().negate(), 0.45 + CC.WALL_D);
   if (!h || h.n.dot(n) < 0.5) return null; return { p: q.addScaledVector(n, 0.45 - h.t + CC.FOOT_OFF), box: h.box }; }
