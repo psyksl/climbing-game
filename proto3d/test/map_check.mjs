@@ -26,6 +26,10 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), f2 = v => v.toFixed(2), ARM =
 if (E.START) { const [sx, sz] = E.START.split(',').map(Number); world.spawn = { ...world.spawn, pos: [sx, world.spawn.pos[1], sz] }; }
 if (E.START3) world.spawn = { ...world.spawn, pos: E.START3.split(',').map(Number) };
 sim.reset(world.spawn); Object.assign(sim.opt, OPT);
+// p3d-0.23.9 PEN=1 = 바위 관통 검사(test/pen_mon.mjs · 면 지형만) · JOINT=1 = 관절 범위 검사(test/joint_mon.mjs)
+const ccMode = () => { const k = sim.climb; return k.act ? (k.act.kind === 'cc' ? 'cc·' + k.act.mode : k.act.kind) : k.on ? 'wall' : 'ground'; };
+if (E.PEN && world.terrain) (await import('./pen_mon.mjs')).attachPen(sim, rig, world.terrain, { mode: ccMode });
+if (E.JOINT) (await import('./joint_mon.mjs')).attachJoint(sim, rig, { mode: ccMode });
 // ---- 입력(m2_quay_run과 같은 꼴)
 let evs = []; const mode = () => { const k = K(); return k.act ? (k.act.kind === 'cc' ? k.act.mode : k.act.kind) : k.on ? 'wall' : 'ground'; };
 let steps = 0; const run = (n, inp = {}) => { for (let i = 0; i < n; i++) { steps++; const cmd = inp.cmd && i === 0 ? inp.cmd : [], x = { mx: 0, mz: 0, cx: 0, cy: 0, ...inp, cmd }; sim.step(x); for (const e of K().events) if (e.type === 'cc' || e.type === 'mantle' || e.why) evs.push(e.why || e.type); } };

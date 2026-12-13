@@ -21,14 +21,14 @@ import { addArenaArt } from './arena_art.js';
 import { mountArenaMenu } from './arena_menu.js';
 import { mountPause } from './pause_menu.js';
 import { isAlleyData, makeAlleyWorld, alleyLanded, addAlleyArt, addAlleyDebug } from './alley.js';
-import { isTerrainData, makeTerrainWorld } from './terrain.js';
+import { isTerrainData, makeTerrainWorld, terrRay, terrSolid } from './terrain.js';
 import { natRock } from './natrock.js';
 import { natRockMesh, natRockLight, natScenery } from './natrockmesh.js';
 import { makeRun, runStep, runReset, fmtTime } from './run.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { buildProps, makeSwingRope, applyGrips } from './demo.js'; // 캡처 동작 자료(빌드할 때 assets_local/clips.json이 있으면 들어온다. 없으면 null)
 
-export const VERSION = 'p3d-0.23.8';
+export const VERSION = 'p3d-0.23.9';
 // p3d-0.15.7: 한 파일로 주는 시험 빌드는 설정을 파일 안에 적어 둔다(P3D_PROFILE = 주소의 ? 뒤와 같은 글. 예: "link=1&plan=1&guard=1&foot=0"). 주소에 적은 값이 그보다 먼저다.
 //   0.15.6의 "해 보기" 파일은 기본 빌드를 주소만 바꿔 여는 작은 파일이라 기본 빌드가 같은 폴더에 있어야 했고, 주소로 켠 설정이 저장되어 다른 파일을 열 때 섞일 수 있었다(GPT의 0.15.6 검토)
 // p3d-0.17.11 모드 카드(사용자 지시 2026-12-02: "프로그램을 켜면 어떤 모드로 할지 카드로 나오고, 카드에 설명과 무엇을 중점적으로 볼지 적혀 있고, 카드를 고르면 그 모드가 되고 Esc를 누르면 다시 카드 고르는 화면"):
@@ -332,7 +332,8 @@ function updateCamera(dt) {
   let best = null;
   for (const up of [0, 0.25, 0.5, 0.8, 1.1]) {
     const pch = Math.min(1.35, cam.pitch + up), dir = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(pch), Math.sin(pch), Math.cos(cam.yaw) * Math.cos(pch));
-    const hit = rayHit(world, cam.target, cam.target.clone().addScaledVector(dir, cam.dist)), allow = hit >= 1 ? cam.dist : Math.max(0.12, hit * cam.dist - 0.2);
+    // p3d-0.23.9 면 지형(바위)도 맞댄다(사용자 "벽을 관통해" — 협곡에서 카메라가 바위 속으로 들어갔다: 상자만 보고 있었다)
+    const far = cam.target.clone().addScaledVector(dir, cam.dist), hit = Math.min(rayHit(world, cam.target, far), world.terrain ? terrRay(world.terrain, cam.target, far) : 1), allow = hit >= 1 ? cam.dist : Math.max(0.12, hit * cam.dist - 0.2);
     if (!best || allow > best.allow + 0.3) best = { dir, allow, hit, up };
     if (allow >= Math.min(cam.dist, 1.0)) break;
   }
@@ -707,7 +708,7 @@ window.__p3 = {
   cam: () => ({ yaw: cam.yaw, pitch: cam.pitch, dist: cam.dist, eff: cam.eff, blocked: cam.blocked, target: cam.target.toArray(), pos: camera.position.toArray() }),
   setCam: o => { o = { ...o }; if (Array.isArray(o.target)) { cam.target.set(...o.target); delete o.target; } Object.assign(cam, o); if (o.dist) cam.eff = o.dist; cam.dirEff = null; }, // 영상용: { yaw, pitch, dist, follow: true/null, followOff }
   lineClear: (a, b) => rayHit(world, new THREE.Vector3(...a), new THREE.Vector3(...b)) >= 1 - 1e-6,
-  camInside: () => world.boxes.some(b => b.kind !== 'floor' && camera.position.x > b.min.x && camera.position.x < b.max.x && camera.position.y > b.min.y && camera.position.y < b.max.y && camera.position.z > b.min.z && camera.position.z < b.max.z),
+  camInside: () => world.boxes.some(b => b.kind !== 'floor' && camera.position.x > b.min.x && camera.position.x < b.max.x && camera.position.y > b.min.y && camera.position.y < b.max.y && camera.position.z > b.min.z && camera.position.z < b.max.z) || !!(world.terrain && terrSolid(world.terrain, camera.position, 0)?.inside),
   // 시험용: 보이지 않는 임시 발판을 놓고(o = { min, max }) 치운다(o = null) — 벽 꼭대기에 매달린 상태를 만들 때(test/top_out.mjs의 '시험 발판'과 같다)
   tmpBox: o => setTmpBox(o),
   actInfo: () => actInfo(sim.climb),

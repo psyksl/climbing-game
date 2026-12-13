@@ -33,9 +33,9 @@ const sm = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
 const rotY = (p, yaw) => { const c = Math.cos(yaw), s = Math.sin(yaw); return V(p.x * c + p.z * s, p.y, -p.x * s + p.z * c); };
 // 값은 모두 실험값(그림을 보며 정함 — 결과 문서에 적는다)
 //   SNAP = 동작이 놓는 손목 자리에서 잡을 모서리를 찾는 거리 · SNAP_IN = 바닥에서 붙을 때(높이 차를 더 받는다) · TB = 앞 자세에서 섞는 시간 · HAND_W = 동작의 벽 면을 손 쪽(1)과 발 쪽(0) 사이 어디에 둘지
-//   DEPTH_W = 잡을 곳 거리에서 앞뒤(벽에서 튀어나온 정도)의 무게 · DEPTH_MAX = 앞뒤 차의 한계(턱 너머 윗면의 것을 잡지 않게) · FOOT_OFF = 발볼 뼈가 벽면에서 떨어진 거리(동작의 손바닥·발볼이 같은 면 z 0.37에 있고 그 면이 벽에서 4cm쯤) · OUT_MAX = 몸통이 지형에 들 때 벽에서 빼는 한계 · SEP = 두 손 사이 최소
+//   DEPTH_W = 잡을 곳 거리에서 앞뒤(벽에서 튀어나온 정도)의 무게 · DEPTH_MAX = 앞뒤 차의 한계(턱 너머 윗면의 것을 잡지 않게) · FOOT_OFF = 발볼 뼈가 벽면에서 떨어진 거리(동작의 손바닥·발볼이 같은 면 z 0.37에 있고 그 면이 벽에서 4cm쯤) · OUT_MAX = 몸통이 지형에 들 때 벽에서 빼는 한계 · OUT_TERR = 면 지형(바위)에서 빼는 한계(p3d-0.23.9) · SEP = 두 손 사이 최소
 // p3d-0.23.7 CC.FACE = 손 턱 면이 몸이 향한 벽과 이루는 각의 한도(cos) — 0.7(45°) → 0.5(60°): 협곡 R4 J2 틈은 바위 모서리를 돌며 면이 58° 꺾여 다음 턱을 못 잡았다(사람은 모서리 너머 턱을 옆으로 당겨 잡는다 · 두 손이 잡히면 몸은 turnToGrips로 두 손 사이로 돎)
-export const CC = { FACE: 0.5, FOOT_HAND_GAP: 0.30, CLEAR_MAX: 0.30, CLEAR_RH: 0.03, CLEAR_RF: 0.04, CLEAR_V: 1.5, SNAP: 0.25, DEPTH_W: 0.35, DEPTH_MAX: 0.30, SNAP_IN: 0.45, TB: 0.16, TB_IN: 0.30, HAND_W: 0.65, FOOT_OFF: 0.045, OUT_MAX: 0.25, SEP: 0.14, RATE: 1.0, R_HIP: 0.13, R_CHEST: 0.14, R_HEAD: 0.11, NEAR_FLOOR: 0.55, WALL_D: 0.75,
+export const CC = { FACE: 0.5, FOOT_HAND_GAP: 0.30, CLEAR_MAX: 0.30, CLEAR_RH: 0.03, CLEAR_RF: 0.04, CLEAR_V: 1.5, SNAP: 0.25, DEPTH_W: 0.35, DEPTH_MAX: 0.30, SNAP_IN: 0.45, TB: 0.16, TB_IN: 0.30, HAND_W: 0.65, FOOT_OFF: 0.045, OUT_MAX: 0.25, OUT_TERR: 0.40, SEP: 0.14, RATE: 1.0, R_HIP: 0.13, R_CHEST: 0.14, R_HEAD: 0.11, NEAR_FLOOR: 0.55, WALL_D: 0.75,
   IDLE: 'UTA Wall_Climb_4Limbs_Hold_Idle', HANG_LEGS: 'UTA Ledge_Climb_HangingIdle', ENTER: ['UTA Wall_Climb_Start_fromStanding', 'UTA Movement_Jump_InPlace_to_Wall_Climb_4Limbs_Hold_Idle'], EXIT: 'UTA Wall_Climb_End_toStanding' };
 // 방향(동작 틀의 x = 몸의 왼쪽, y = 위) → 동작 이름(온 거리 · 반 거리). 위·아래는 앞서는 손을 번갈아(L/R)
 const MV = { up: ['Up_LeftHand', 'Up_RightHand'], down: ['Down_LeftHand', 'Down_RightHand'], left: ['Left'], right: ['Right'], upLeft: ['UpLeft'], upRight: ['UpRight'], downLeft: ['DownLeft'], downRight: ['DownRight'] };
@@ -50,6 +50,11 @@ const inSolid = (p, x, r = 0) => x.arenaRotation && !globalThis.OLDCCROTCONTACT 
 const solid = (W, p, r = 0) => (r > GRID_PAD ? W.boxes.find(x => x.kind !== 'floor' && inSolid(p, x, r)) : cellBoxes(W, p).find(x => inSolid(p, x, r))) || terrHit(W, p, r);
 // p3d-0.23.0 자연 지형: 점이 바위 안(또는 면에서 r 안)이면 그 자리의 면 조각(min=max = 가장 가까운 면의 점 — 앞면을 재는 곳은 그 점에서 바깥으로 민다)
 const terrHit = (W, p, r) => { if (!W.terrain) return undefined; const h = terrSolid(W.terrain, p, r); return h ? terrSolidBox(h) : undefined; };
+// p3d-0.23.9 면 지형의 몸통 공(사용자 "벽을 관통해" — 협곡 R5): 상자만 보던 몸통 공이 바위 면도 본다. 벽 바깥쪽(n)으로 얼마나 빼야 공이 바위에서 벗어나나(2cm씩 · 네 번 반으로 좁힘)
+//   바닥(floorY + 0.10 아래의 면 — 서 있는 땅)은 다리가 맡으니 보지 않는다. max 안에서 못 벗어나면 max(새로 "자리 없음"을 만들지 않는다 — 팔이 닿지 않으면 그쪽에서 걸린다)
+const terrOut = (W, p, r, n, floorY = -Infinity, max = CC.OUT_TERR) => { const T = W.terrain; if (!T) return 0; const hit = q => { const h = terrSolid(T, q, r); return !!h && h.p[1] > floorY + 0.10; };
+  if (!hit(p)) return 0; const q = p.clone(); let lo = 0, hi = -1; for (let s = 0.02; s <= max + 1e-9; s += 0.02) { q.copy(p).addScaledVector(n, s); if (!hit(q)) { hi = s; break; } lo = s; } if (hi < 0) return max;
+  for (let i = 0; i < 4; i++) { const m = (lo + hi) / 2; q.copy(p).addScaledVector(n, m); if (hit(q)) lo = m; else hi = m; } return hi; };
 // 몸통 공(r ≤ GRID_PAD)이 걸칠 수 있는 상자만(원래 순서)
 const nearBoxes = (W, p, r) => r > GRID_PAD ? W.boxes.filter(x => x.kind !== 'floor') : cellBoxes(W, p);
 // p3d-0.18.0(OLDCCCLEAR = 전처럼): 옮기는 손발의 목표가 지형(바닥 밖)에 들면 벽 바깥쪽(n)으로 뺀다 — 동작이 그리는 손의 길은 평평한 벽을 전제해서, 튀어나온 판(테라스 갓) 아래를 옆으로 옮길 때 손목이 판 속을 58걸음 · 7cm까지 지나갔다. 한 번에 CLEAR_MAX까지
@@ -112,7 +117,8 @@ function planMove(S, api, name, st, yaw, n, opt = {}) { const G = S.acts, P = ac
   const nF = P.c.n, out = new Array(nF).fill(0); for (let f = 0; f < nF; f++) { const w = sm(f / (nF - 1)), Oc = O0.clone().addScaledVector(D, w).addScaledVector(n, depth0 + (depth1 - depth0) * w), Fr = P.F[f];
     for (const [p0, r, nm] of [[Fr.hips, CC.R_HIP, '골반'], [Fr.chest, CC.R_CHEST, '가슴'], [Fr.head, CC.R_HEAD, '머리']]) { const p = rotY(p0, yaw).add(Oc);
       for (const x of nearBoxes(W, p, r)) { if (!inBox(p, x, r)) continue; const fr = Math.max(x.min.x * n.x, x.max.x * n.x) + Math.max(x.min.z * n.z, x.max.z * n.z), s = fr + r - p.dot(n);
-        if (s <= CC.OUT_MAX) out[f] = Math.max(out[f], s); else return { why: `${nm}이 지나갈 자리가 없음(${x.name || '지형'})` }; } } }
+        if (s <= CC.OUT_MAX) out[f] = Math.max(out[f], s); else return { why: `${nm}이 지나갈 자리가 없음(${x.name || '지형'})` }; }
+      if (W.terrain) out[f] = Math.max(out[f], terrOut(W, p, r, n, floorY)); } }
   const wide = out.map((_, f) => Math.max(...out.slice(Math.max(0, f - 3), f + 4))), outS = wide.map((_, f) => { const a = wide.slice(Math.max(0, f - 2), f + 3); return a.reduce((s, v) => s + v, 0) / a.length; });
   return { P, name, O0, D, depth0, depth1, out: outS, hw1, g1, fb1, floorY, cost: g1.reduce((s, g) => s + g.d, 0) }; }
 
@@ -287,7 +293,11 @@ function tryTopRock(S, api, A, W) { const K = S.climb, g = A.g, n = A.n, T = W.t
   for (const e of [0, 1]) { const H = K.hands[e]; H.grip.copy(g[e].p); H.edge = g[e].edge; H.n.copy(g[e].n); H.st = 'hold'; }
   const hipY = worldPos(S.rig.bones.hips).y, keep = K.act; K.act = null; const why = actStart(S, { box: g[0].edge.box, n, lipY: y, hipY }, api);
   if (why) { K.act = keep; A.topWhy = why; return false; }
-  const B = K.act, end = rotY(B.P.endMid, B.yaw).add(B.mid), gr = terrGround(T, end.x, end.z, y + TT.RISE + 0.3); B.lip0 = y; B.rise = gr ? clamp(gr.y - y, 0, TT.RISE) : 0;
+  // p3d-0.23.9 올라선 자리(동작 끝 두 발 가운데)의 바위 높이는 높게(y + 3m)부터 찾는다 — 전에는 y + 0.8m 아래만 찾아 윗면이 그보다 높으면 맨 아래 땅(0m)을 집고 올림을 0으로 둬서 몸이 바위 안 1m 아래에 섰다(협곡 R5 정상 · 사용자 "벽을 관통해")
+  //   그 높이가 손보다 TT.RISE 넘게 높으면 올라서지 않는다(받은 동작을 그만큼 들어 올리면 말이 안 된다)
+  const B = K.act, end = rotY(B.P.endMid, B.yaw).add(B.mid), gr = terrGround(T, end.x, end.z, y + 3);
+  if (!gr || gr.y > y + TT.RISE || gr.y < y - TT.DROP) { K.act = keep; return no(!gr || gr.y < y - TT.DROP ? '윗면이 안쪽으로 이어지지 않음' : '윗면이 너무 가파름'); }
+  B.lip0 = y; B.rise = clamp(gr.y - y, 0, TT.RISE);
   B.ccBack = keep; api.note(S, 'cc', null, 0, '바위 꼭대기 올라서기로 넘김', { rise: +B.rise.toFixed(2) }); return true; }
 // 난간 넘기(p3d-0.18.7 — 사용자 "마지막에 철창은 못 넘어가나보네?" → "이번 판에 만들기"): 두 손이 같은 높이의 얇은 턱(윗면이 안쪽으로 이어지지 않음 — 난간)을 잡고
 //   W로 더 못 오를 때, 턱 너머 FN.DROP_MIN ~ FN.DROP_MAX 아래에 고른 바닥이 있고 그 위·턱 위가 비어 있으면 받은 동작 FN.CLIP(UTA 3.45m 담 넘기)의 윗부분을 튼다:
@@ -470,9 +480,10 @@ const sphOut = (p, x, r, n) => { if (globalThis.OLDCCSPH) return inBox(p, x, r) 
 function bodyFit(S, A, Op, hw, fb, railRise = false) { const { F, hj } = idleRef(S), n = A.n, y = A.yaw, W = S.worldAll || S.world;
   const hk = [0, 1].filter(k => hw[k]), hk2 = hk.length ? hk : [0, 1], cw = hk2.reduce((s, k) => s + rotY(F.wrist[k], y).dot(n), 0) / hk2.length, cb = (rotY(F.ball[0], y).dot(n) + rotY(F.ball[1], y).dot(n)) / 2, hD = hk.length ? hk.reduce((s, k) => s + hw[k].dot(n), 0) / hk.length : cw, ff = fb.filter(Boolean); // p3d-0.18.5: 놓은 손(null)은 빼고
   const depth = ff.length ? (1 - CC.HAND_W) * (ff.reduce((s, p) => s + p.dot(n), 0) / ff.length - cb - hD + cw) : 0;
-  const lean = clamp(Op.dot(n), -PK.LEAN_IN, 0), O = planeOf(Op, n).addScaledVector(n, hD - cw + depth + lean); let out = 0, why = '';
+  const lean = clamp(Op.dot(n), -PK.LEAN_IN, 0), O = planeOf(Op, n).addScaledVector(n, hD - cw + depth + lean); let out = 0, why = '', tout = 0;
   for (const [p0, r, nm] of [[F.hips, CC.R_HIP, '골반'], [F.chest, CC.R_CHEST, '가슴'], [F.head, CC.R_HEAD, '머리']]) { const p = rotY(p0, y).add(O);
-    for (const x of nearBoxes(W, p, r)) { const s2 = sphOut(p, x, r, n); if (s2 <= 0) continue; if (s2 <= CC.OUT_MAX) out = Math.max(out, s2); else why = `${nm}이 들어갈 자리가 없음(${x.name || '지형'})`; } }
+    for (const x of nearBoxes(W, p, r)) { const s2 = sphOut(p, x, r, n); if (s2 <= 0) continue; if (s2 <= CC.OUT_MAX) out = Math.max(out, s2); else why = `${nm}이 들어갈 자리가 없음(${x.name || '지형'})`; }
+    if (W.terrain) tout = Math.max(tout, terrOut(W, p, r, n, A.floorY)); }
   if (!globalThis.OLDCCBRACEAPPROACH && A.groundChest !== undefined && A.groundFeet?.some(Boolean) && hk.length) {
     // 아래에서 밀어 올린 발이 가슴을 홀드 가까이 밀면 손목을 지날 공간을 남긴다.
     const chestDepth = rotY(F.chest, y).add(O).dot(n);
@@ -480,10 +491,15 @@ function bodyFit(S, A, Op, hw, fb, railRise = false) { const { F, hj } = idleRef
     out = Math.max(out, handDepth + BRACED_ENTER.chestGap - chestDepth);
   }
   O.addScaledVector(n, out);
-  const ar = (DIM.upperArm + DIM.foreArm) * PK.REACH, lr = (DIM.thigh + DIM.shin) * PK.REACH, J = [rotY(F.sh[0], y).add(O), rotY(F.sh[1], y).add(O), rotY(hj[0], y).add(O), rotY(hj[1], y).add(O)];
+  const ar = (DIM.upperArm + DIM.foreArm) * PK.REACH, lr = (DIM.thigh + DIM.shin) * PK.REACH, Jat = () => [rotY(F.sh[0], y).add(O), rotY(F.sh[1], y).add(O), rotY(hj[0], y).add(O), rotY(hj[1], y).add(O)];
+  let J = Jat();
   // 접촉은 발볼에 있지만 다리 길이는 발목까지다. 받침을 밟는 발에 기존 발 각도의 차이를 더한다.
   const ankles = fb.map((p, e) => p && A.groundAnkle?.[e] && A.groundFeet?.[e] && A.fb[e]?.distanceToSquared(p) < 0.0004 ? p.clone().add(A.groundAnkle[e]) : p);
   const T = [hw[0], hw[1], ...ankles];
+  // p3d-0.23.9 바위에서 몸통을 빼는 양(tout)은 잡은 손·디딘 발이 닿는 데까지만(처음에는 다 뺐다 — 팔이 안 닿게 되어 그 자리에서 다음 손발이 모두 막혔다:
+  //   협곡 왼쪽 절리 입구 4.19m에서 탐색이 끝남 · 이 줄로 정상 도착). |t − (J + n·s)| ≤ 닿는 거리 를 만족하는 가장 큰 s
+  if (tout > 0) { let sMax = tout; T.forEach((t, k) => { if (!t) return; const R = k < 2 ? ar : lr, d = t.clone().sub(J[k]), dn = d.dot(n), disc = dn * dn - d.lengthSq() + R * R; sMax = Math.min(sMax, disc < 0 ? 0 : Math.max(0, dn + Math.sqrt(disc))); });
+    if (sMax > 0) { O.addScaledVector(n, sMax); out += sMax; J = Jat(); } }
   const ex = T.map((t, k) => (t ? t.distanceTo(J[k]) - (k < 2 ? ar : lr) : -1));
   const chestUp = !globalThis.OLDCCRAIL && (railRise || A.railRaised) && railCase(S, A, hw, fb) ? PK.RAIL_CHEST : PK.CHEST_UP;
   // 디딘 발이 잡은 손 가까이(PRESS_GAP 안) 올라와 있으면 손으로 눌러 일어설 수 있다 — 가슴 한계를 CHEST_PRESS로(M1: 골목 벽 돌 1.41에 서서 받침쇠 1.91을 누르고 띠 2.71을 잡기)
@@ -757,7 +773,7 @@ export function ccCommand(S, c) { const K = S.climb, A = K.act;
 //   값은 모두 실험값(개발 쪽 임시): CLICK_T = 떠 있을 때 누른 홀드를 기다리는 시간 · FOOT_IN = 누른 발 자리와 동작이 놓는 발 자리의 한계 · CATCH_R = 잡는 손의 어깨–손목 거리 한계(팔 길이 배) · CATCH_V = 그보다 빠르면 못 잡음(m/s)
 //   FOOT_CATCH = 잡을 때 발끝에서 이만큼 안의 벽면이면 디딤 · CATCH_FAR = 높이로는 닿을 때 앞뒤·옆으로 더 봐주는 거리(p3d-0.19.2) · CATCH_FAR_DN = 잡을 곳이 어깨보다 이만큼 아래까지만 그것을 봐줌 · CATCH_T = 공중에서 잡은 손이 잡을 곳으로 섞이는 시간 · HANG_V = 발 없이 매달린 몸이 가라앉는 빠르기 · FREE_* = 놓은 손발이 늘어지는 자리·빠르기 · NOFOOT_V = 발 없이 뛰는 빠르기의 한계(물리 방식의 매달림 0.13m)
 //   BU_HIP = X의 엉덩이 빼기(m) · BU_BACK = 그때 가슴을 벽 쪽으로 되돌리는 몫 · BU_LEAN = C의 상체 젖힘 · BU_TW = 1·2의 틀기 · BU_RATE = 따라가는 빠르기(1/s) · JUMP_V = 파워 점프 끔의 뛰는 빠르기
-export const K5 = { CLICK_T: 0.8, FOOT_IN: 0.40, CATCH_R: 1.02, CATCH_V: 5.0, FOOT_CATCH: 0.25, CATCH_T: 0.12, CATCH_FAR: 0.20, CATCH_FAR_DN: 0.30, FREE_ROT_T: 0.25, FREE_PF: 0.5, FOOT_YAW_OK: 0.61, FOOT_YAW_MAX: 1.05, FOOT_YAW_V: 4.0, FOOT_YAW_HI: 2.3, HANG_V: 0.35, HANG_SLACK: 0.02, FREE_V: 2.5, FREE_DOWN: 0.55, FREE_OUT: 0.10, FREE_LEG: 0.85,
+export const K5 = { CLICK_T: 0.8, FOOT_IN: 0.40, CATCH_R: 1.02, CATCH_V: 5.0, FOOT_CATCH: 0.25, CATCH_T: 0.12, CATCH_FAR: 0.20, CATCH_FAR_DN: 0.30, FREE_ROT_T: 0.25, FREE_PF: 0.5, FOOT_YAW_OK: 0.61, FOOT_YAW_MAX: 1.05, FOOT_YAW_V: 4.0, FOOT_YAW_HI: 2.3, FOOT_TERR_R: 0.02, FOOT_TERR_STEP: 0.2, HEAD_CLR: 0.30, HANG_V: 0.35, HANG_SLACK: 0.02, FREE_V: 2.5, FREE_DOWN: 0.55, FREE_OUT: 0.10, FREE_LEG: 0.85,
   NOFOOT_V: 1.6, BU_HIP: 0.12, BU_BACK: 0.7, BU_LEAN: 20 * Math.PI / 180, BU_TW: 25 * Math.PI / 180, BU_RATE: 4, JUMP_V: 2.45, RESV_T: 2.0, HOP_G: 9.81, HOP_HAND_V: 4.0 };
 const pjOn = S => (!!S.opt.powerJump || !!globalThis.POWERJUMP) && !globalThis.NOPOWERJUMP, rjOn = S => (!!S.opt.relJump || !!globalThis.RELJUMP) && !globalThis.NORELJUMP;
 const rightOf = n => n.clone().negate().cross(UP);
@@ -1256,6 +1272,10 @@ export function ccPose(S, rig = S.rig) { const K = S.climb, A = K.act, P = A.P, 
     // 공중에서 잡은 손(A.cat)은 CATCH_T 동안 지금 손 자리에서 잡을 곳으로 섞는다(한 걸음에 붙이면 손이 14cm · 17m/s 튀었다). OLDCCCATCHPIN = 전처럼
     const wHand = A.cat && (A.cat.hands ? A.cat.hands.includes(e) : A.cat.k === e) && A.mode === 'idle' && !globalThis.OLDCCCATCHPIN ? sm(clamp(A.t / K5.CATCH_T, 0, 1)) : wPin;
     const goal = wr.clone().lerp(tg, wHand);
+    // p3d-0.23.9 뻗는 손(사용자 영상 "팔 관절이 이상해졌다" — 땅에서 붙을 때 손이 얼굴 옆·앞을 지나며 팔꿈치가 옆·뒤로 접힌 "전화 받는" 모양):
+    //   손 목표의 길(limbAt — 동작의 손목 길 + 잡은 자리 → 잡을 자리)이 머리 곁을 지나면(몸 반대쪽 턱으로 뻗을 때는 얼굴 앞을 가로지름) 떠 있는 동안만 머리 가운데에서 수평 HEAD_CLR 밖이 되게 앞(벽 쪽)으로 민다(옆으로 밀면 어깨가 더 벌어졌다 · 떠나는·닿는 순간은 그대로 — sin 무게)
+    { const ph = A.mode !== 'idle' ? phases(P)[e] : null; if (ph && A.f > ph[0] && A.f < ph[1]) { const hc = worldPos(B.head).addScaledVector(UP, 0.08), dy = goal.y - hc.y;
+      if (dy > -0.25 && dy < 0.25) { const r = goal.clone().sub(hc).setY(0), d = r.length(), wv = Math.sin(Math.PI * (A.f - ph[0]) / (ph[1] - ph[0])) * (1 - sm(Math.abs(dy) / 0.25)); if (d < K5.HEAD_CLR && wv > 0) { const fw = A.n.clone().negate().setY(0).normalize(), rf = r.dot(fw), t = -rf + Math.sqrt(Math.max(0, rf * rf - d * d + K5.HEAD_CLR * K5.HEAD_CLR)); goal.addScaledVector(fw, t * wv); } } } }
     if (A.plan.brace && !globalThis.OLDCCBRACEAPPROACH) {
       // 시작 자세에서 손을 가슴 옆으로 지나게 하고, 잡을 때는 원래 접점으로 돌아온다.
       const outward = rightOf(A.n).multiplyScalar(e ? 1 : -1);
@@ -1338,6 +1358,13 @@ export function ccPose(S, rig = S.rig) { const K = S.climb, A = K.act, P = A.P, 
     //   정강이를 따라(쉬는 회전 = 단위) 발끝을 FREE_PF만큼 내린 방향으로 섞는다. 값은 실험값. OLDCCFREEROT = 전처럼
     if (A.pick && rig === S.rig && !globalThis.OLDCCFREEROT) { A.frf = A.frf || [0, 0]; const busy = floorRest || A.fb[e] || (A.mode === 'move' && A.plan && A.plan.k === 2 + e) || A.mode === 'enter';
       A.frf[e] = clamp(A.frf[e] + (busy ? -1 : 1) / (K5.FREE_ROT_T * 120), 0, 1); if (A.frf[e] > 0) fq.slerp(B[`leg.${s}`].getWorldQuaternion(Q()).multiply(Q().setFromAxisAngle(V(1, 0, 0), K5.FREE_PF)), sm(A.frf[e])); }
+    // p3d-0.23.9 바위 면에 디딘 발(사용자 "벽을 관통해" — 협곡 R5 경사 암반 검사에서 발목이 바위에 든 걸음이 쉬기의 반쯤): 발목이나 발목–발끝 가운데가 바위(FOOT_TERR_R 안)에 들면
+    //   발끝(디딘 자리)을 축으로 발을 면 법선 쪽으로 세운다(발끝으로 딛는 모양 · FOOT_TERR_STEP씩 발이 법선과 반대로 설 때까지) — 처음 빠지는 각을 쓰고 다리를 다시 맞춘다. 못 빠지면 그대로. 값은 실험값
+    if (pin && A.fb[e] && W.terrain && !floorRest) { const T = W.terrain, toe = worldPos(Fb).add(off), ins = q => !!terrSolid(T, q, K5.FOOT_TERR_R), bad = o => ins(toe.clone().sub(o)) || ins(toe.clone().addScaledVector(o, -0.5));
+      if (bad(off)) { const q = toe.clone().addScaledVector(A.n, 0.12), h = terrSolid(T, q, 0.3), ns = h && !h.inside ? q.clone().sub(V(...h.p)).normalize() : A.n.clone(), ax = off.clone().cross(ns.clone().negate()), amax = off.angleTo(ns.clone().negate());
+        if (ax.lengthSq() > 1e-8) { ax.normalize(); for (let a = K5.FOOT_TERR_STEP; a <= amax + 1e-6; a += K5.FOOT_TERR_STEP) { const o2 = off.clone().applyAxisAngle(ax, a); if (bad(o2)) continue;
+          const g3 = toe.clone().sub(o2), d3 = g3.clone().sub(hj); if (d3.length() > legR) g3.copy(hj).addScaledVector(d3, legR / d3.length());
+          limbTo(B, `upLeg.${s}`, `leg.${s}`, `foot.${s}`, hj, g3, DIM.thigh, DIM.shin, legPole(g3)); off.copy(o2); fq.premultiply(Q().setFromAxisAngle(ax, a)); if (rig === S.rig) A.ftilt = (A.ftilt || 0) + 1; break; } } } }
     setWorldQuat(Fb, fq);
     // 빈발의 방향까지 정한 최종 발끝을 기준으로 바닥 여유를 맞춘다.
     if (!globalThis.OLDPOSEPIPELINE && !A.fb[e] && A.mode !== 'fence') {
