@@ -1,0 +1,129 @@
+{
+ "note": "p3d-0.24.1 Claude 재검사 — 하켄 암벽 R1(piton.json revision 1). 게임 좌표 (x, y위, z) · Blender = (x, -z, y). 스크립트 입력(사람 손 아님).",
+ "hand_space_check": {
+  "what": "손 턱 선(findLips) 하나마다 가운데 점 m과 바깥 방향 n(수평)으로 두 점을 재고, 둘 중 하나라도 바위 안이면 게임은 그 손 턱을 잡을 수 없다(상자를 만들지 않음).",
+  "top_point": "m - n*0.01 + (0, 0.03, 0)  # 모서리 위 3cm, 안쪽 1cm — 손가락이 얹힐 곳",
+  "front_point": "m + n*0.04 + (0, -0.03, 0)  # 앞 4cm, 아래 3cm — 손바닥 자리",
+  "inside_test": "terrSolid: 그 점에서 쏜 선이 충돌 면을 홀수 번 지나면 안 — src/terrain.js makeTerrainWorld",
+  "R1_result": {
+   "lips": 273,
+   "no_box": 47,
+   "on_wall": 2,
+   "ground_stones": 45
+  }
+ },
+ "no_box_on_wall": [
+  {
+   "lip": 26,
+   "game_a": [
+    0.4,
+    16.322,
+    -1.439
+   ],
+   "game_b": [
+    0.8,
+    16.341,
+    -1.5
+   ],
+   "blender_a": [
+    0.4,
+    1.439,
+    16.322
+   ],
+   "blender_b": [
+    0.8,
+    1.5,
+    16.341
+   ],
+   "depth": 0.131,
+   "top_point_in_rock": true,
+   "front_point_in_rock": false
+  },
+  {
+   "lip": 110,
+   "game_a": [
+    0.382,
+    9.574,
+    -1.091
+   ],
+   "game_b": [
+    0.15,
+    9.566,
+    -1.043
+   ],
+   "blender_a": [
+    0.382,
+    1.091,
+    9.574
+   ],
+   "blender_b": [
+    0.15,
+    1.043,
+    9.566
+   ],
+   "depth": 0.082,
+   "top_point_in_rock": true,
+   "front_point_in_rock": false
+  }
+ ],
+ "no_box_on_wall_notes": {
+  "26": "y 16.33 · x 0.40~0.80 — 크랙 F3 왼쪽 조각. 모서리 위로 빈 높이: x 0.46에서 0.2cm(틈이 닫힘) · x 0.60에서 9.1cm · x 0.74에서 9.0cm. 가운데 점 위 3cm가 바위 안.",
+  "110": "y 9.57 · x 0.15~0.38 — 크랙 M3 오른쪽 끝 조각. 모서리 위로 빈 높이: x 0.18에서 6.7cm · x 0.27에서 3.8cm · x 0.35에서 20cm 넘음(틈 끝이 면으로 열림). 가운데 점 위 3cm가 바위 안."
+ },
+ "bot_runs_R1": {
+  "default": {
+   "blank1_pitons": 11,
+   "blank2_pitons": 11,
+   "top": true,
+   "pitons_used": 22,
+   "pitons_left_of_31": 9
+  },
+  "SEAM=b": {
+   "blank1_pitons": 11,
+   "blank2_pitons": 14,
+   "top": true,
+   "pitons_used": 25,
+   "pitons_left_of_31": 6
+  },
+  "SEAM=a": {
+   "blank1_pitons": 11,
+   "blank2_pitons": 14,
+   "top": false,
+   "stuck": "손 15.51 · 14.80 / 발 14.35 — 위 16.33 크랙의 x 0.40~0.80 조각이 손 턱이 아니라 \"잡을 곳 없음\", 왼쪽 조각(x -0.05~0.40)은 낮은 손이 14.80에 남아 \"다 펴짐\". 봇이 낮은 손을 먼저 15.57로 올리지 않은 것도 원인."
+  }
+ },
+ "falls_R1": {
+  "formula": "떨어진 거리(안전벨트) ≈ 2.1 × (맨 위 하켄 위로 올라간 높이 h) + 0.4m",
+  "samples": [
+   {
+    "h": 1.46,
+    "fall": 3.44
+   },
+   {
+    "h": 1.83,
+    "fall": 4.21
+   },
+   {
+    "h": 2.82,
+    "fall": 6.36,
+    "catch_speed": 10.69
+   },
+   {
+    "h": 1.95,
+    "fall": 4.49
+   }
+  ],
+  "ground_or_ledge_contact": 0
+ },
+ "game_rules_now": {
+  "hand_reach_for_piton_m": 0.54,
+  "aim_reach_m": 0.66,
+  "seam_snap_m": 0.35,
+  "piton_min_gap_m": 0.25,
+  "eye_out_m": 0.035,
+  "rope_slack_m": 0.3,
+  "rope_stretch_max_m": 0.8,
+  "piton_count_rule": "map piton_count가 있으면 그 값, 없으면 민벽 높이 합 ÷ 0.4 + 10",
+  "ledge_landing": "로프가 잡기 전에 턱·땅에 닿으면 거기 선다(땅이면 떨어짐 +1). 턱에 닿는 것은 벌이 없다 — 그래서 런아웃 아래 턱을 피한다."
+ }
+}

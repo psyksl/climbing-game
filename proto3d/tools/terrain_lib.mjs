@@ -27,5 +27,6 @@ const out = { id: J.id, revision: J.revision, title: J.title, subtitle: J.subtit
 if (J.piton_seams) { const nz = a => { const l = Math.hypot(...a) || 1; return a.map(x => +(x / l).toFixed(5)); };
   out.seams = J.piton_seams.map(s => { const pts = s.points.map(B2G), ns = (s.normals || s.points.map(() => s.normal)).map(n => nz(B2G(n))); return { id: s.id, section: s.section, pts, ns, n: nz(ns.reduce((a, n) => a.map((x, i) => x + n[i]), [0, 0, 0])) }; });
   const secs = J.piton_sections || [], tall = secs.reduce((t, c) => t + c.z_to - c.z_from, 0) || out.seams.reduce((t, s) => t + Math.abs(s.pts.at(-1)[1] - s.pts[0][1]), 0) / 2;
-  out.piton = { count: Math.ceil(tall / 0.4 - 1e-9) + 10, belay: J.belay_position ? B2G(J.belay_position) : null, sections: secs.map(c => ({ id: c.id, y0: c.z_from, y1: c.z_to, seams: c.seams })) }; }
+  // p3d-0.24.1 맵이 piton_count(하켄 수 — 맵 난이도)를 주면 그 값 · 없으면 위 규칙
+  out.piton = { count: J.piton_count > 0 ? Math.round(J.piton_count) : Math.ceil(tall / 0.4 - 1e-9) + 10, belay: J.belay_position ? B2G(J.belay_position) : null, sections: secs.map(c => ({ id: c.id, y0: c.z_from, y1: c.z_to, seams: c.seams })) }; }
 return { out, NAME, open, holds, route, J }; }
