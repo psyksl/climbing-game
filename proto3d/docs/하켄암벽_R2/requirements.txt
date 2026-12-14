@@ -1,0 +1,4 @@
+# Verified build environment: Python 3.12, Blender 4.3.2, Node 24.24.0
+numpy==2.3.5
+Pillow==13.0.0
+matplotlib==3.10.8

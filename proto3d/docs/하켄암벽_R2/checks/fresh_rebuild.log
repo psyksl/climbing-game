@@ -1,0 +1,254 @@
+{"vertices": 843, "triangles": 1682, "features": 29, "source_closed": true, "volume": 890.3862547477542}
+ERROR Draco mesh compression is not available because library could not be found at /usr/bin/4.3/python/lib/python3.13/site-packages/libextern_draco.so
+13:31:53 | INFO: Starting glTF 2.0 export
+13:31:53 | INFO: Extracting primitive: PitonCrag
+13:31:55 | INFO: Primitives created: 2
+13:31:55 | INFO: Extracting primitive: Flat_Belay_Ground
+13:31:55 | INFO: Primitives created: 1
+13:31:55 | INFO: Extracting primitive: Rockfall_00.002
+13:31:55 | INFO: Primitives created: 1
+13:31:55 | INFO: Extracting primitive: Grass_01.001
+13:31:55 | INFO: Primitives created: 1
+13:31:55 | INFO: Extracting primitive: VISUAL_ONLY_A1a.001
+13:31:55 | INFO: Primitives created: 1
+13:31:55 | INFO: Finished glTF 2.0 export in 1.9956841468811035 s
+
+13:31:56 | INFO: Starting glTF 2.0 export
+13:31:56 | INFO: Extracting primitive: PitonCrag.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Flat_Belay_Ground.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_00.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_01.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_02.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_03.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_04.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_05.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_06.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_07.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_08.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_09.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_10.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_11.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_12.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_13.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_14.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_15.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_16.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_17.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_18.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_19.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_20.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_21.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_22.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_23.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_24.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_25.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_26.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_27.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_28.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Extracting primitive: Rockfall_29.001
+13:31:56 | INFO: Primitives created: 1
+13:31:56 | INFO: Finished glTF 2.0 export in 0.046875 s
+
+Info: No new files have been packed
+Info: Saved "Granite_Piton_Crag_R2.blend"
+PITON_ASSET_EXPORTED
+Blender 4.3.2
+
+Blender quit
+{
+  "dimensions": {
+    "height_m": 18.700000762939453,
+    "width_m": 12.700000286102295
+  },
+  "budgets": {
+    "collision_triangles": 2294,
+    "collision_limit": 15000,
+    "visible_triangles": 2538,
+    "visible_limit": 60000,
+    "visible_bytes": 13610068
+  },
+  "topology": {
+    "open": 0,
+    "nonmanifold": 0,
+    "orientation_errors": 0
+  },
+  "hand_space_fail_on_wall": 0,
+  "hand_lips": {
+    "detected": 198,
+    "rejected_by_palm_finger": 26,
+    "wall_lips_over_half_m": 52,
+    "wall_failures": [],
+    "ground_stone_rejections": 26
+  },
+  "blank_sections": [
+    {
+      "id": "A1",
+      "route": "A",
+      "x_from": 0,
+      "x_to": 6.5,
+      "z_from": 4,
+      "z_to": 7.8,
+      "seams": [
+        "A1a",
+        "A1b"
+      ],
+      "height_m": 3.8,
+      "raw_hand_lips": 0,
+      "lip_indices": [],
+      "inclination_min_deg": 86.09163075615439,
+      "inclination_max_deg": 88.94449295140399,
+      "front_face_triangles": 57,
+      "count_scope": "Route X half-face; raw findLips before any hand-space rejection"
+    },
+    {
+      "id": "A2",
+      "route": "A",
+      "x_from": 0,
+      "x_to": 6.5,
+      "z_from": 10,
+      "z_to": 14.6,
+      "seams": [
+        "A2a",
+        "A2b"
+      ],
+      "height_m": 4.6,
+      "raw_hand_lips": 0,
+      "lip_indices": [],
+      "inclination_min_deg": 87.78338988117255,
+      "inclination_max_deg": 88.65665374849523,
+      "front_face_triangles": 34,
+      "count_scope": "Route X half-face; raw findLips before any hand-space rejection"
+    },
+    {
+      "id": "B2",
+      "route": "B",
+      "x_from": -6.5,
+      "x_to": 0,
+      "z_from": 11.5,
+      "z_to": 14,
+      "seams": [
+        "B2a"
+      ],
+      "height_m": 2.5,
+      "raw_hand_lips": 0,
+      "lip_indices": [],
+      "inclination_min_deg": 87.55273132957856,
+      "inclination_max_deg": 88.95469659612087,
+      "front_face_triangles": 30,
+      "count_scope": "Route X half-face; raw findLips before any hand-space rejection"
+    }
+  ],
+  "free_bands": [
+    {
+      "id": "A_start",
+      "max_gap": 0.6230000000000002,
+      "chain": 3
+    },
+    {
+      "id": "A_middle",
+      "max_gap": 0.5759999999999987,
+      "chain": 3
+    },
+    {
+      "id": "A_runout",
+      "max_gap": 0.6326613162118768,
+      "chain": 3
+    },
+    {
+      "id": "B_lower",
+      "max_gap": 0.7399999999999993,
+      "chain": 3
+    },
+    {
+      "id": "B_middle",
+      "max_gap": 0.7400000000000002,
+      "chain": 3
+    },
+    {
+      "id": "B_runout",
+      "max_gap": 0.7400000000000002,
+      "chain": 3
+    }
+  ],
+  "transfers": [
+    {
+      "section": "A1",
+      "details": [
+        {
+          "seam": "A1a",
+          "next_feature": "A_middle_1",
+          "distance_m": 0.39869482376875703
+        },
+        {
+          "seam": "A1b",
+          "next_feature": "A_middle_1",
+          "distance_m": 0.49805898829220846
+        }
+      ]
+    },
+    {
+      "section": "A2",
+      "details": [
+        {
+          "seam": "A2a",
+          "next_feature": "A_runout_1",
+          "distance_m": 0.6345471318192203
+        },
+        {
+          "seam": "A2b",
+          "next_feature": "A_runout_1",
+          "distance_m": 0.5036507346366125
+        }
+      ]
+    },
+    {
+      "section": "B2",
+      "details": [
+        {
+          "seam": "B2a",
+          "next_feature": "B_runout_1",
+          "distance_m": 0.39506664376390155
+        }
+      ]
+    }
+  ],
+  "issues": []
+}
+Info: Saved "Granite_Piton_Crag_R2.blend"
+FINAL_R2_METADATA_EMBEDDED
+Blender 4.3.2
+Read blend: "/workspace/scratch/4cf176e8aa1b/piton_r2_repro_final/Granite_Piton_Crag_R2.blend"
+
+Blender quit
+R2_ASSET_REBUILT: /workspace/scratch/4cf176e8aa1b/piton_r2_repro_final

@@ -125,6 +125,10 @@ function addArenaRotation(box, degrees) {
   box.max.copy(origin).add(bounds);
 }
 
+// p3d-0.24.2 돌린 상자를 공·법선으로 재는 셋(몸통 판정 — clipclimb·clipact): 공(가운데 point, 반지름 r)이 상자에 닿는가 · 법선 n 쪽으로 가장 나온 자리(n·p) · 가장 들어온 자리
+export function arenaSphereHit(box, point, r) { const F = box.arenaRotation, q = arenaLocal(box, point), h = F.half, dx = Math.max(Math.abs(q.x) - h.x, 0), dy = Math.max(Math.abs(q.y) - h.y, 0), dz = Math.max(Math.abs(q.z) - h.z, 0); return dx * dx + dy * dy + dz * dz < r * r; }
+export function arenaFront(box, n) { const F = box.arenaRotation, h = F.half; return F.origin.dot(n) + Math.abs(F.u.dot(n)) * h.x + Math.abs(F.v.dot(n)) * h.y + Math.abs(F.normal.dot(n)) * h.z; }
+export function arenaBack(box, n) { const F = box.arenaRotation, h = F.half; return F.origin.dot(n) - Math.abs(F.u.dot(n)) * h.x - Math.abs(F.v.dot(n)) * h.y - Math.abs(F.normal.dot(n)) * h.z; }
 export function arenaLocal(box, world) {
   const frame=box.arenaRotation;
   const delta=world.clone().sub(frame.origin);

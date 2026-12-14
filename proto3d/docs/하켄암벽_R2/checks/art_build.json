@@ -1,0 +1,51 @@
+{
+  "editable_objects": 57,
+  "export_meshes": 5,
+  "physics_parts": 32,
+  "seams": [
+    {
+      "id": "A1a",
+      "visual_vertices": 30,
+      "visual_width_max_m": 0.009,
+      "collision_geometry_added": 0
+    },
+    {
+      "id": "A1b",
+      "visual_vertices": 30,
+      "visual_width_max_m": 0.009,
+      "collision_geometry_added": 0
+    },
+    {
+      "id": "A2a",
+      "visual_vertices": 36,
+      "visual_width_max_m": 0.009,
+      "collision_geometry_added": 0
+    },
+    {
+      "id": "A2b",
+      "visual_vertices": 36,
+      "visual_width_max_m": 0.009,
+      "collision_geometry_added": 0
+    },
+    {
+      "id": "B2a",
+      "visual_vertices": 22,
+      "visual_width_max_m": 0.009,
+      "collision_geometry_added": 0
+    }
+  ],
+  "images": [
+    "granite_scan_basecolor.png",
+    "granite_roughness.png",
+    "granite_normal.png",
+    "ground_basecolor.png",
+    "ground_roughness.png",
+    "ground_normal.png"
+  ],
+  "visual_only_seams": true,
+  "preinstalled_pitons": 0,
+  "ropes": 0,
+  "hammers": 0,
+  "old_bolts": 0,
+  "visual_sha256": "c16b0807f4f40ac0af57bf6033073a76d4e49876ee18997b0e0d17782327d2b2"
+}

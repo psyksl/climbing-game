@@ -26,7 +26,9 @@ const out = { id: J.id, revision: J.revision, title: J.title, subtitle: J.subtit
 //   하켄 수는 맵에 없음 → 민벽 높이 합 ÷ 0.4m(요청서의 하켄 간격) + 여유 10(시험 봇이 R1에서 22~25개 씀 — 휜 하켄·촘촘히 박기 몫)
 if (J.piton_seams) { const nz = a => { const l = Math.hypot(...a) || 1; return a.map(x => +(x / l).toFixed(5)); };
   out.seams = J.piton_seams.map(s => { const pts = s.points.map(B2G), ns = (s.normals || s.points.map(() => s.normal)).map(n => nz(B2G(n))); return { id: s.id, section: s.section, pts, ns, n: nz(ns.reduce((a, n) => a.map((x, i) => x + n[i]), [0, 0, 0])) }; });
-  const secs = J.piton_sections || [], tall = secs.reduce((t, c) => t + c.z_to - c.z_from, 0) || out.seams.reduce((t, s) => t + Math.abs(s.pts.at(-1)[1] - s.pts[0][1]), 0) / 2;
+  // p3d-0.24.2 R2: 민벽이 길마다(route) — 길마다 민벽 높이 합 중 큰 값(한 사람은 한 길만 오름) · 길 없는 R1은 모두 한 길
+  const secs = J.piton_sections || [], byRoute = {}; for (const c of secs) byRoute[c.route || '-'] = (byRoute[c.route || '-'] || 0) + c.z_to - c.z_from;
+  const tall = Math.max(0, ...Object.values(byRoute)) || out.seams.reduce((t, s) => t + Math.abs(s.pts.at(-1)[1] - s.pts[0][1]), 0) / 2;
   // p3d-0.24.1 맵이 piton_count(하켄 수 — 맵 난이도)를 주면 그 값 · 없으면 위 규칙
-  out.piton = { count: J.piton_count > 0 ? Math.round(J.piton_count) : Math.ceil(tall / 0.4 - 1e-9) + 10, belay: J.belay_position ? B2G(J.belay_position) : null, sections: secs.map(c => ({ id: c.id, y0: c.z_from, y1: c.z_to, seams: c.seams })) }; }
+  out.piton = { count: J.piton_count > 0 ? Math.round(J.piton_count) : Math.ceil(tall / 0.4 - 1e-9) + 10, belay: J.belay_position ? B2G(J.belay_position) : null, sections: secs.map(c => ({ id: c.id, route: c.route || null, y0: c.z_from, y1: c.z_to, x0: c.x_from ?? null, x1: c.x_to ?? null, seams: c.seams })) }; }
 return { out, NAME, open, holds, route, J }; }

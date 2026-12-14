@@ -14,6 +14,7 @@ import { DIM, buildCharacter } from './rig.js';
 import { poseRaw } from './clipmotion.js';
 import { setWorldQuat, worldPos, twoBone } from './ik.js';
 import { groundAt } from './world.js';
+import { arenaSphereHit, arenaFront, arenaBack, arenaLocal } from './arena.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), clamp = THREE.MathUtils.clamp, UP = V(0, 1, 0), DOWN = V(0, -1, 0), ZERO = V();
 const sm = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); }, PALM = V(0, -0.08, 0);
@@ -58,9 +59,11 @@ export function standPick(G, P) { if (P.stand !== undefined) return P.stand; if 
   if (!P2.gy) { const raw = P2.F.map(Fr => Math.min(Fr.ball[0].y, Fr.ball[1].y)); P2.gy = raw.map((_, f) => { const a = raw.slice(Math.max(0, f - 2), f + 3); return a.reduce((x, v) => x + v, 0) / a.length; }); }
   return (P.stand = { P: P2, fs, d: bd, dh: P2.F[fs].hips.y - hEnd }); }
 // 공과 상자의 겹침(공의 가운데에서 상자까지의 거리 < r)
-const hitBox = (p, r, x) => { const dx = Math.max(x.min.x - p.x, 0, p.x - x.max.x), dy = Math.max(x.min.y - p.y, 0, p.y - x.max.y), dz = Math.max(x.min.z - p.z, 0, p.z - x.max.z); return dx * dx + dy * dy + dz * dz < r * r; };
+// p3d-0.24.2 돌린 상자(비스듬한 바위 면의 손 턱)는 돌린 그대로(둘레 상자로 재면 하켄 암벽 R2 정상 아래 1.2m 크랙이 가슴을 막았다)
+const hitBox = (p, r, x) => { if (x.arenaRotation) return arenaSphereHit(x, p, r); const dx = Math.max(x.min.x - p.x, 0, p.x - x.max.x), dy = Math.max(x.min.y - p.y, 0, p.y - x.max.y), dz = Math.max(x.min.z - p.z, 0, p.z - x.max.z); return dx * dx + dy * dy + dz * dz < r * r; };
 // 두 끝이 상자 밖이어도 다리 중간이 모서리를 통과할 수 있다.
 function legSegmentHits(a, b, radius, box) {
+  if (box.arenaRotation) { const h = box.arenaRotation.half; return legSegmentHits(arenaLocal(box, a), arenaLocal(box, b), radius, { min: h.clone().negate(), max: h }); }
   let enter = 0, leave = 1;
   for (const axis of ['x', 'y', 'z']) {
     const lo = box.min[axis] - radius, hi = box.max[axis] + radius;
@@ -76,9 +79,9 @@ function legSegmentHits(a, b, radius, box) {
   }
   return true;
 }
-const frontOf = (x, n) => Math.max(x.min.x * n.x, x.max.x * n.x) + Math.max(x.min.z * n.z, x.max.z * n.z); // 상자가 n 쪽으로 가장 멀리 나온 자리(n·p)
+const frontOf = (x, n) => x.arenaRotation ? arenaFront(x, V(n.x, 0, n.z)) : Math.max(x.min.x * n.x, x.max.x * n.x) + Math.max(x.min.z * n.z, x.max.z * n.z); // 상자가 n 쪽으로 가장 멀리 나온 자리(n·p)
 // 상자가 벽 쪽(−n)으로 가장 들어온 자리(n·p) — 이보다 몸이 벽 쪽이면 그 상자는 등 뒤에 있다
-const backOf = (x, n) => Math.min(x.min.x * n.x, x.max.x * n.x) + Math.min(x.min.z * n.z, x.max.z * n.z);
+const backOf = (x, n) => x.arenaRotation ? arenaBack(x, V(n.x, 0, n.z)) : Math.min(x.min.x * n.x, x.max.x * n.x) + Math.min(x.min.z * n.z, x.max.z * n.z);
 const TOP_FOOT = { pad: 0.017, approach: 0.095, backFade: 0.13, maxOut: 0.32, toeStep: 0.11, speed: 6.5 };
 // 가장 가까운 탈출 면을 매 순간 바꾸면 발이 턱의 위·아래·옆으로 튄다. 바깥 면 가까이에서는 같은 방향으로 미리 비킨다.
 function topFootClearance(normal, boxes, points) {

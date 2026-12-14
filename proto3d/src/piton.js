@@ -68,7 +68,7 @@ export function pitCommand(S, c) { const P = S.pit; if (!P) return false; if (c.
   // 이어 박기: 박다 만 하켄이 닿으면 그것부터
   let tgt = null; for (const q of P.list) if (!q.done) for (const e of hands) if (!tgt && reachOk(S, e, V(...q.p), V(...q.n))) tgt = { pt: q, e };
   if (!tgt) { const aim = c.p && c.p[1] > -50 ? V(...c.p) : null, near = aim ? seamNear(M, aim) : null;
-    if (near && near.d <= PT.SNAP) { const e = pickHand(A, hands, near.p); if (!ok(near.p, near.n, e)) { say(P, reachOk(S, e, near.p, near.n) ? '다른 하켄과 너무 가까워요' : '팔이 닿지 않아요'); return true; } tgt = { p: near.p, n: near.n, e }; }
+    if (near && near.d <= PT.SNAP) { let e = pickHand(A, hands, near.p); if (!ok(near.p, near.n, e) && hands.length > 1 && ok(near.p, near.n, 1 - e)) e = 1 - e; if (!ok(near.p, near.n, e)) { say(P, reachOk(S, e, near.p, near.n) ? '다른 하켄과 너무 가까워요' : '팔이 닿지 않아요'); return true; } tgt = { p: near.p, n: near.n, e }; }
     else { const order = hands.length > 1 ? (A.hw[0].y <= A.hw[1].y ? [0, 1] : [1, 0]) : hands; let best = null;
       for (const e of order) { if (best) break; for (const s of seamSamples(M)) if (ok(s.p, s.n, e, true) && (!best || s.p.y > best.p.y + 1e-6)) best = { p: s.p, n: s.n, e }; }
       if (!best) { say(P, aim ? '실금에 대고 F' : '닿는 실금이 없어요'); return true; } tgt = best; } }
@@ -76,6 +76,7 @@ export function pitCommand(S, c) { const P = S.pit; if (!P) return false; if (c.
   const e = tgt.e; if (A.hw[e] && A.hw[1 - e]) { A.relQ = (A.relQ || []).filter(r => r.limb !== 'hand' || r.i !== e).concat([{ limb: 'hand', i: e, t: K.tick }]); }
   P.ham = { pid: tgt.pt.id, e, ph: 0, cyc: PT.CYC, strikeT: 0, wait: PT.WAIT, w: 0, last: null };
   say(P, `하켄 대기 — 게이지가 초록일 때 F (${tgt.pt.prog > 0 ? '이어 박기' : `남은 하켄 ${P.left}`})`); P.ev.push({ type: 'start', id: tgt.pt.id }); return true; }
+// 겨눈 자리에 가까운 손 먼저 — 그 손으로 안 되면(닿지 않음 · 남은 손이 낮음) 다른 손(p3d-0.24.2)
 function pickHand(A, hands, p) { if (hands.length === 1) return hands[0]; return A.hw[0].distanceToSquared(p) <= A.hw[1].distanceToSquared(p) ? 0 : 1; }
 function strike(S, P) { const H = P.ham; if (H.strikeT > 0 || H.wait > 0) return; const pt = P.list.find(q => q.id === H.pid), d = Math.abs(H.ph - PT.SWEET);
   if (d <= PT.GOOD) { pt.prog += 1; H.cyc = Math.max(PT.CYC_MIN, H.cyc * PT.CYC_K); H.last = 'good'; say(P, '딱!'); }

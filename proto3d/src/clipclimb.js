@@ -19,7 +19,7 @@ import { actPrep, limbTo, actStart, clearPole } from './clipact.js';
 import { armExcess, kneeExcess, midAt } from './anat.js';
 import { pjGauge } from './controller.js';
 import { groundWalk } from './world.js';
-import { arenaInside } from './arena.js';
+import { arenaInside, arenaLocal, arenaSphereHit, arenaFront } from './arena.js';
 import { ladderEnter, ladderStep } from './ladder.js';
 import { GRID_PAD, cellBoxes } from './boxgrid.js';
 import { terrSolid, terrSolidBox, terrRay, terrBox, terrGround } from './terrain.js';
@@ -116,7 +116,7 @@ function planMove(S, api, name, st, yaw, n, opt = {}) { const G = S.acts, P = ac
   // 지나갈 몸통: 지형에 든 만큼 벽에서 뺀다
   const nF = P.c.n, out = new Array(nF).fill(0); for (let f = 0; f < nF; f++) { const w = sm(f / (nF - 1)), Oc = O0.clone().addScaledVector(D, w).addScaledVector(n, depth0 + (depth1 - depth0) * w), Fr = P.F[f];
     for (const [p0, r, nm] of [[Fr.hips, CC.R_HIP, '골반'], [Fr.chest, CC.R_CHEST, '가슴'], [Fr.head, CC.R_HEAD, '머리']]) { const p = rotY(p0, yaw).add(Oc);
-      for (const x of nearBoxes(W, p, r)) { if (!inBox(p, x, r)) continue; const fr = Math.max(x.min.x * n.x, x.max.x * n.x) + Math.max(x.min.z * n.z, x.max.z * n.z), s = fr + r - p.dot(n);
+      for (const x of nearBoxes(W, p, r)) { if (!inBox(p, x, r) || (x.arenaRotation && !arenaSphereHit(x, p, r))) continue; const fr = x.arenaRotation ? arenaFront(x, n) : Math.max(x.min.x * n.x, x.max.x * n.x) + Math.max(x.min.z * n.z, x.max.z * n.z), s = fr + r - p.dot(n);
         if (s <= CC.OUT_MAX) out[f] = Math.max(out[f], s); else return { why: `${nm}이 지나갈 자리가 없음(${x.name || '지형'})` }; }
       if (W.terrain) out[f] = Math.max(out[f], terrOut(W, p, r, n, floorY)); } }
   const wide = out.map((_, f) => Math.max(...out.slice(Math.max(0, f - 3), f + 4))), outS = wide.map((_, f) => { const a = wide.slice(Math.max(0, f - 2), f + 3); return a.reduce((s, v) => s + v, 0) / a.length; });
@@ -474,7 +474,11 @@ function idleRef(S) { const P = actPrep(S.acts, CC.IDLE), F = P.F[0]; if (!P.ccH
 const planeOf = (v, n) => v.clone().addScaledVector(n, -v.dot(n));
 // 몸 자리 맞추기: 벽 면 안의 자리 Op → 쉬는 동작의 원점 O(앞뒤는 toIdle과 같은 식 — 손 면과 발 면 사이) + 몸통이 지형에 든 만큼 뺌. 네 손발이 닿는 거리에서 넘친 양(ex)과 몸의 위아래 한계 넘침(lim)
 // 손발 고르기의 몸통 공: 벽 쪽(n)으로 얼마나 빼야 상자에서 벗어나나 — 공으로 잰다(상자를 r만큼 키운 네모로 재면 상자 끝을 지나는 걸음에 뺀 양이 5cm에서 0으로 끊겨 골반이 튀었다). 벗어나 있으면 0 · OLDCCSPH = 네모로
-const sphOut = (p, x, r, n) => { if (globalThis.OLDCCSPH) return inBox(p, x, r) ? Math.max(x.min.x * n.x, x.max.x * n.x) + Math.max(x.min.z * n.z, x.max.z * n.z) + r - p.dot(n) : 0; if (!inBox(p, x, r)) return 0;
+//   p3d-0.24.2 돌린 상자(arenaRotation — 비스듬한 바위 면의 긴 손 턱)는 돌린 그대로 잰다(둘레 상자로 재면 법선 x 0.41 면의 1.26m 크랙이 벽 앞 26cm까지 막아 가슴이 못 올라갔다 — 하켄 암벽 R2)
+const sphOutRot = (p, x, r, n) => { const R = x.arenaRotation, q = arenaLocal(x, p), h = R.half, cx = clamp(q.x, -h.x, h.x), cy = clamp(q.y, -h.y, h.y), cz = clamp(q.z, -h.z, h.z);
+  const d = R.u.clone().multiplyScalar(q.x - cx).addScaledVector(R.v, q.y - cy).addScaledVector(R.normal, q.z - cz); if (d.lengthSq() >= r * r) return 0; const dl2 = d.lengthSq() - d.dot(n) ** 2; if (dl2 >= r * r) return 0;
+  return Math.max(0, R.origin.dot(n) + Math.abs(R.u.dot(n)) * h.x + Math.abs(R.v.dot(n)) * h.y + Math.abs(R.normal.dot(n)) * h.z + Math.sqrt(r * r - dl2) - p.dot(n)); };
+const sphOut = (p, x, r, n) => { if (globalThis.OLDCCSPH) return inBox(p, x, r) ? Math.max(x.min.x * n.x, x.max.x * n.x) + Math.max(x.min.z * n.z, x.max.z * n.z) + r - p.dot(n) : 0; if (!inBox(p, x, r)) return 0; if (x.arenaRotation) return sphOutRot(p, x, r, n);
   const d = V(p.x - clamp(p.x, x.min.x, x.max.x), p.y - clamp(p.y, x.min.y, x.max.y), p.z - clamp(p.z, x.min.z, x.max.z)), dl2 = d.lengthSq() - d.dot(n) ** 2; if (dl2 >= r * r) return 0;
   return Math.max(0, Math.max(x.min.x * n.x, x.max.x * n.x) + Math.max(x.min.z * n.z, x.max.z * n.z) + Math.sqrt(r * r - dl2) - p.dot(n)); };
 function bodyFit(S, A, Op, hw, fb, railRise = false) { const { F, hj } = idleRef(S), n = A.n, y = A.yaw, W = S.worldAll || S.world;

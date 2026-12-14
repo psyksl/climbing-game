@@ -1,0 +1,159 @@
+{
+  "dimensions": {
+    "height_m": 18.700000762939453,
+    "width_m": 12.700000286102295
+  },
+  "budgets": {
+    "collision_triangles": 2294,
+    "collision_limit": 15000,
+    "visible_triangles": 2538,
+    "visible_limit": 60000,
+    "visible_bytes": 13610068
+  },
+  "topology": {
+    "open": 0,
+    "nonmanifold": 0,
+    "orientation_errors": 0
+  },
+  "hand_space_fail_on_wall": 0,
+  "hand_lips": {
+    "detected": 198,
+    "rejected_by_palm_finger": 26,
+    "wall_lips_over_half_m": 52,
+    "wall_failures": [],
+    "ground_stone_rejections": 26
+  },
+  "blank_sections": [
+    {
+      "id": "A1",
+      "route": "A",
+      "x_from": 0,
+      "x_to": 6.5,
+      "z_from": 4,
+      "z_to": 7.8,
+      "seams": [
+        "A1a",
+        "A1b"
+      ],
+      "height_m": 3.8,
+      "raw_hand_lips": 0,
+      "lip_indices": [],
+      "inclination_min_deg": 86.09163075615439,
+      "inclination_max_deg": 88.94449295140399,
+      "front_face_triangles": 57,
+      "count_scope": "Route X half-face; raw findLips before any hand-space rejection"
+    },
+    {
+      "id": "A2",
+      "route": "A",
+      "x_from": 0,
+      "x_to": 6.5,
+      "z_from": 10,
+      "z_to": 14.6,
+      "seams": [
+        "A2a",
+        "A2b"
+      ],
+      "height_m": 4.6,
+      "raw_hand_lips": 0,
+      "lip_indices": [],
+      "inclination_min_deg": 87.78338988117255,
+      "inclination_max_deg": 88.65665374849523,
+      "front_face_triangles": 34,
+      "count_scope": "Route X half-face; raw findLips before any hand-space rejection"
+    },
+    {
+      "id": "B2",
+      "route": "B",
+      "x_from": -6.5,
+      "x_to": 0,
+      "z_from": 11.5,
+      "z_to": 14,
+      "seams": [
+        "B2a"
+      ],
+      "height_m": 2.5,
+      "raw_hand_lips": 0,
+      "lip_indices": [],
+      "inclination_min_deg": 87.55273132957856,
+      "inclination_max_deg": 88.95469659612087,
+      "front_face_triangles": 30,
+      "count_scope": "Route X half-face; raw findLips before any hand-space rejection"
+    }
+  ],
+  "free_bands": [
+    {
+      "id": "A_start",
+      "max_gap": 0.6230000000000002,
+      "chain": 3
+    },
+    {
+      "id": "A_middle",
+      "max_gap": 0.5759999999999987,
+      "chain": 3
+    },
+    {
+      "id": "A_runout",
+      "max_gap": 0.6326613162118768,
+      "chain": 3
+    },
+    {
+      "id": "B_lower",
+      "max_gap": 0.7399999999999993,
+      "chain": 3
+    },
+    {
+      "id": "B_middle",
+      "max_gap": 0.7400000000000002,
+      "chain": 3
+    },
+    {
+      "id": "B_runout",
+      "max_gap": 0.7400000000000002,
+      "chain": 3
+    }
+  ],
+  "transfers": [
+    {
+      "section": "A1",
+      "details": [
+        {
+          "seam": "A1a",
+          "next_feature": "A_middle_1",
+          "distance_m": 0.39869482376875703
+        },
+        {
+          "seam": "A1b",
+          "next_feature": "A_middle_1",
+          "distance_m": 0.49805898829220846
+        }
+      ]
+    },
+    {
+      "section": "A2",
+      "details": [
+        {
+          "seam": "A2a",
+          "next_feature": "A_runout_1",
+          "distance_m": 0.6345471318192203
+        },
+        {
+          "seam": "A2b",
+          "next_feature": "A_runout_1",
+          "distance_m": 0.5036507346366125
+        }
+      ]
+    },
+    {
+      "section": "B2",
+      "details": [
+        {
+          "seam": "B2a",
+          "next_feature": "B_runout_1",
+          "distance_m": 0.39506664376390155
+        }
+      ]
+    }
+  ],
+  "issues": []
+}

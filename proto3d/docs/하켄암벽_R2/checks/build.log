@@ -1,0 +1,87 @@
+ERROR Draco mesh compression is not available because library could not be found at /usr/bin/4.3/python/lib/python3.13/site-packages/libextern_draco.so
+13:30:05 | INFO: Starting glTF 2.0 export
+13:30:05 | INFO: Extracting primitive: PitonCrag
+13:30:07 | INFO: Primitives created: 2
+13:30:07 | INFO: Extracting primitive: Flat_Belay_Ground
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_00.002
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Grass_01.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: VISUAL_ONLY_A1a.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Finished glTF 2.0 export in 1.6613779067993164 s
+
+13:30:07 | INFO: Starting glTF 2.0 export
+13:30:07 | INFO: Extracting primitive: PitonCrag.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Flat_Belay_Ground.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_00.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_01.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_02.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_03.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_04.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_05.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_06.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_07.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_08.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_09.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_10.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_11.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_12.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_13.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_14.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_15.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_16.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_17.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_18.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_19.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_20.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_21.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_22.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_23.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_24.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_25.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_26.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_27.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_28.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Extracting primitive: Rockfall_29.001
+13:30:07 | INFO: Primitives created: 1
+13:30:07 | INFO: Finished glTF 2.0 export in 0.030559539794921875 s
+
+Info: No new files have been packed
+Info: Saved "Granite_Piton_Crag_R2.blend"
+PITON_ASSET_EXPORTED
+Blender 4.3.2
+
+Blender quit
