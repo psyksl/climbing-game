@@ -85,5 +85,7 @@ if (!E.SHORT) { sim.load(snap); run(1); check(world.boxes.length === nBox && K()
   { const A = K().act, lo = A && A.hw[0] && A.hw[1] ? (A.hw[0].y <= A.hw[1].y ? 0 : 1) : null; if (lo != null && A.hw[lo].y < 11.8) vb(`  다른 손 꼭대기: ${reach(lo, lip(lo ? 0.35 : -0.35, 12)) ? '잡음' : '못 잡음'}`); feetUp(11.0); body(1, 1.5); vb(`  꼭대기 앞: ${state()}`); }
   for (let t = 0; t < 4 && K().on; t++) { run(Math.round(1.5 * 120), { cy: 1 }); settle(); for (let w = 0; w < 900 && K().on; w++) run(1); vb(`  W ${t}: ${state()} · ${lastWhy()}`); }
   run(60); check(!K().on && sim.body.onGround && sim.body.pos.y > 11.9, `꼭대기에 올라섬(몸 y ${f2(sim.body.pos.y)})`); }
+// DUMP=<파일>: 박힌 하켄 자리(그림·GPT 요청 자료용)
+if (E.DUMP) fs.writeFileSync(E.DUMP, JSON.stringify({ pitons: P().list.filter(p => p.done).map(p => p.p.map(v => +v.toFixed(3))), left: P().left }));
 log(`\n걸음 ${steps}(${f2(steps / 120)}초) · 실패 ${fails.length}${fails.length ? ' — ' + fails.join(' · ') : ''}`);
 process.exit(fails.length ? 1 : 0);
