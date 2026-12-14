@@ -16,6 +16,7 @@ const MAPS = { alley: { dir: '골목_p3d-0.17.38', glb: 'Alley_Terrace.glb', tit
   natrock: { gen: 'natrock', title: '바위 시험장' },
   // p3d-0.24.0 하켄 판(src/pitonwall.js가 지음 — 자료·GLB 없음)
   piton: { gen: 'pitonwall', title: '하켄 벽' },
+  granite: { dir: '자연지형/piton', glb: 'piton.glb', title: '화강암 하켄 암벽', terrain: true },
   // p3d-0.23.3 스캔 바위 시험장(tools/scan_map.mjs — Poly Haven CC0 사진 스캔 · 원본은 assets_local/polyhaven · tools/fetch_polyhaven.mjs로 받음)
   scan: { scan: true, title: '바위 시험장(스캔)' } };
 const M = MAPS[process.env.MAP || 'alley']; if (!M) throw new Error('MAP = ' + Object.keys(MAPS).join(' | '));

@@ -1,0 +1,78 @@
+{
+  "all_solid_visual_and_collision_triangles_identical": true,
+  "max_surface_error_m": 0,
+  "hairlines_are_visual_only": true,
+  "exported_hairline_color_is_dark": true,
+  "embedded_images": [
+    {
+      "name": "granite_normal",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "3fed62248ba633b5c859a8d66cff92252369cdb70f0ee1be39d55c19d0823f10"
+    },
+    {
+      "name": "granite_scan_basecolor",
+      "size": [
+        1254,
+        1254
+      ],
+      "sha256": "a83aaab9a92017c6346e79c7b4452f2800254ad8b312fc9b90c095391e13ddae"
+    },
+    {
+      "name": "granite_roughness",
+      "size": [
+        2048,
+        2048
+      ],
+      "sha256": "6a6e3e5072d810410b8b8d438caf584de6f44bce52f6a15415b16d46591dd034"
+    },
+    {
+      "name": "ground_normal",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "86993e9276b669289b91c2563b704bd0116c0c59af1949f08c79bfc2e2e8ff9b"
+    },
+    {
+      "name": "ground_basecolor",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "05fdaa7baca34eec38da9b449ba6239c74a57eaeea08f889ee8d85b4ed977566"
+    },
+    {
+      "name": "ground_roughness",
+      "size": [
+        1024,
+        1024
+      ],
+      "sha256": "51b353683d1c3a0d26edd8dadbec1c9936586f6876e22033a0f95c162771e806"
+    }
+  ],
+  "fresh_folder_rebuild": [
+    {
+      "file": "mesh.json",
+      "sha256": "879b1c315932cdf299e22dfa725eba29a2f1b67685486d9b814c6cabd79fc176",
+      "identical": true
+    },
+    {
+      "file": "piton/piton.glb",
+      "sha256": "c03096caa8a6af717ae0b966ef797e698866fd50cffacdcd88c7b38aa8e3b690",
+      "identical": true
+    },
+    {
+      "file": "piton/piton_Collision.glb",
+      "sha256": "31c0af9089437298ae02a519ea3382773c158dd8b791901f83e92ad551ce77b1",
+      "identical": true
+    },
+    {
+      "file": "piton/piton.json",
+      "sha256": "4f3bffde38cfd102fddf31e9bd0ff4d14a4c782e906bebdd6a00003114b1cad1",
+      "identical": true
+    }
+  ]
+}

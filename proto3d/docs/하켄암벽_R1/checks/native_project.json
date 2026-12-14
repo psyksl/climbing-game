@@ -1,0 +1,25 @@
+{
+  "project_sha256": "3e5a7d6bed7a1d625cc06e5ebd9a78addb003c203e3fd485b63d190789b4eea6",
+  "project_opens": true,
+  "all_used_images_packed": true,
+  "images": [
+    "granite_normal.png",
+    "granite_roughness.png",
+    "granite_scan_basecolor.png",
+    "ground_basecolor.png",
+    "ground_normal.png",
+    "ground_roughness.png"
+  ],
+  "main_vertex_colors_valid": true,
+  "collections": [
+    "00_Geology_Source_and_Cutters",
+    "01_Granite_Cliff",
+    "02_Ground_and_Talus",
+    "03_Grasses",
+    "04_Visual_Only_Seams",
+    "90_Collision",
+    "98_Export",
+    "99_Lighting"
+  ],
+  "blender": "4.3.2"
+}

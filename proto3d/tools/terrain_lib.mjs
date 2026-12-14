@@ -22,4 +22,10 @@ const { holds: lips, open } = findLips(V.flat(), T.flat(), H), holds = lips.map(
 const route = J.routes.map(r => ({ id: r.id, label: r.label, stops: r.stops.map(s => ({ id: s.id, label: s.label, action: s.action, kind: s.contact_kind || null, p: B2G(s.p), n: s.normal ? B2G(s.normal) : null })) }));
 const out = { id: J.id, revision: J.revision, title: J.title, subtitle: J.subtitle, height: J.height, unit: 'meter', coordinate_system: 'game Y-up (= Blender (x, z, -y))', source: NAME + '_Collision.glb',
   thresholds: H, parts, verts: V.flat(), tris: T.flat(), triPart: part, holds, route, spawn: B2G(J.start_position), goal: B2G(J.goal_position), goals: J.routes.every(r => r.top_height_m != null) ? J.routes.map(r => B2G(r.stops[r.stops.length - 1].p)) : null, zones: (J.zones || []).map(z => ({ id: z.id, behavior: z.behavior, min: B2G(z.min), max: B2G(z.max) })) };
+// p3d-0.24.1 하켄 암벽(GPT R1): piton_seams(점마다 법선 normals — 곡면) · piton_sections(민벽 높이) · belay_position(땅의 확보자) → 게임 좌표
+//   하켄 수는 맵에 없음 → 민벽 높이 합 ÷ 0.4m(요청서의 하켄 간격) + 여유 10(시험 봇이 R1에서 22~25개 씀 — 휜 하켄·촘촘히 박기 몫)
+if (J.piton_seams) { const nz = a => { const l = Math.hypot(...a) || 1; return a.map(x => +(x / l).toFixed(5)); };
+  out.seams = J.piton_seams.map(s => { const pts = s.points.map(B2G), ns = (s.normals || s.points.map(() => s.normal)).map(n => nz(B2G(n))); return { id: s.id, section: s.section, pts, ns, n: nz(ns.reduce((a, n) => a.map((x, i) => x + n[i]), [0, 0, 0])) }; });
+  const secs = J.piton_sections || [], tall = secs.reduce((t, c) => t + c.z_to - c.z_from, 0) || out.seams.reduce((t, s) => t + Math.abs(s.pts.at(-1)[1] - s.pts[0][1]), 0) / 2;
+  out.piton = { count: Math.ceil(tall / 0.4 - 1e-9) + 10, belay: J.belay_position ? B2G(J.belay_position) : null, sections: secs.map(c => ({ id: c.id, y0: c.z_from, y1: c.z_to, seams: c.seams })) }; }
 return { out, NAME, open, holds, route, J }; }

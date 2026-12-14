@@ -173,7 +173,7 @@ export function makeTerrainWorld(J) {
   const GL = J.goals && J.goals.length > 1 ? J.goals : null;
   const sp = J.spawn, g = J.goal, R = 1.5, route = (J.route || []).flatMap(r => r.stops.map(s => ({ id: `${r.id}:${s.id}`, feature: s.kind || s.action, limbs: /smear|foot|start/.test(s.action) ? ['foot'] : ['hand'], p: V(...s.p) })));
   // p3d-0.24.0 하켄 판(src/pitonwall.js): 실금이 있으면 하켄 박기·로프(src/piton.js)가 켜진다
-  return { boxes, custom: true, terrain: T, terrainInfo: { holds: J.holds.length, dropped: drop }, pitMap: J.seams ? { seams: J.seams, count: J.piton?.count ?? 16, base: null, sig: null } : null, alley: { id: J.id, rev: J.revision, title: J.title, route, trav: null, terrain: true,
+  return { boxes, custom: true, terrain: T, terrainInfo: { holds: J.holds.length, dropped: drop }, pitMap: J.seams ? { seams: J.seams, count: J.piton?.count ?? 16, belay: J.piton?.belay || null, sections: J.piton?.sections || null, base: null, sig: null } : null, alley: { id: J.id, rev: J.revision, title: J.title, route, trav: null, terrain: true,
     landing: GL ? { min: V(Math.min(...GL.map(q => q[0])) - R, Math.min(...GL.map(q => q[1])), Math.min(...GL.map(q => q[2])) - R), max: V(Math.max(...GL.map(q => q[0])) + R, Math.max(...GL.map(q => q[1])) + 2, Math.max(...GL.map(q => q[2])) + R) } : { min: V(g[0] - R, g[1], g[2] - R), max: V(g[0] + R, g[1] + 2, g[2] + R) } }, spawn: { pos: [sp[0], sp[1], sp[2]], yaw: Math.PI } };
 }
 export const isTerrainData = J => !!(J && Array.isArray(J.verts) && Array.isArray(J.tris) && Array.isArray(J.holds));

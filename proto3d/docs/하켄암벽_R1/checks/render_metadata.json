@@ -1,0 +1,66 @@
+{
+  "model_sha256": "c03096caa8a6af717ae0b966ef797e698866fd50cffacdcd88c7b38aa8e3b690",
+  "source": "Final delivered GLB imported into an empty Blender scene",
+  "renderer": "4.3.2 Cycles",
+  "samples": 24,
+  "shots": [
+    {
+      "file": "01_Piton_Front.png",
+      "camera": [
+        0,
+        -29,
+        9
+      ],
+      "target": [
+        0,
+        0.8,
+        9
+      ],
+      "lens": 38,
+      "resolution": [
+        1200,
+        1600
+      ],
+      "camera_target_distance_m": 29.799999631331268
+    },
+    {
+      "file": "02_Piton_Side.png",
+      "camera": [
+        19,
+        -16,
+        11
+      ],
+      "target": [
+        0,
+        1.8,
+        9
+      ],
+      "lens": 40,
+      "resolution": [
+        1200,
+        1600
+      ],
+      "camera_target_distance_m": 26.112065521906008
+    },
+    {
+      "file": "04_Piton_Hairline_Close.png",
+      "camera": [
+        0.7652508020401001,
+        -4.451054573059082,
+        5.915285587310791
+      ],
+      "target": [
+        -0.5249999761581421,
+        0.3723125159740448,
+        5.650000095367432
+      ],
+      "lens": 100,
+      "resolution": [
+        1200,
+        900
+      ],
+      "camera_target_distance_m": 4.999999319761946
+    }
+  ],
+  "game_screenshot": false
+}

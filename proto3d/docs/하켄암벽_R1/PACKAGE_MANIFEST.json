@@ -1,0 +1,251 @@
+{
+  "map": "granite-piton-r1",
+  "date_korea": "2026-12-14",
+  "files": [
+    {
+      "path": "00_READ_FIRST.md",
+      "bytes": 3111,
+      "sha256": "ddf210a74f7c81583c9f295bb1e131870788aa159c2c85cc26c86a5caee38a25"
+    },
+    {
+      "path": "01_CLAUDE_INTEGRATION.md",
+      "bytes": 3314,
+      "sha256": "b5de17af2bcad53956026e0e3d66b5e5960c2a76fdbf3c5053d8c3709f80fc17"
+    },
+    {
+      "path": "02_VALIDATION.md",
+      "bytes": 2658,
+      "sha256": "47e33d1c0caf9810b13438bc7602139ae14874c5155fe33f55bc6f66c2a4f093"
+    },
+    {
+      "path": "03_REBUILD.md",
+      "bytes": 2545,
+      "sha256": "b88024d0f91eaab80cb5cdd6d60c53e7e3158fca20385ef5661599c687885c70"
+    },
+    {
+      "path": "ASSET_NOTICES.md",
+      "bytes": 1252,
+      "sha256": "6dfa90de16bbd941f95daefc5adf4575469805fb31c31ee00222462e53a5259a"
+    },
+    {
+      "path": "CLAUDE_MESSAGE.txt",
+      "bytes": 779,
+      "sha256": "e20f1d7323e5acba53f9f941ea5019e9866d73b5606e8e81606a0ea70ac65cc7"
+    },
+    {
+      "path": "Granite_Piton_Crag_R1.blend",
+      "bytes": 14793064,
+      "sha256": "3e5a7d6bed7a1d625cc06e5ebd9a78addb003c203e3fd485b63d190789b4eea6"
+    },
+    {
+      "path": "Piton_Geology_Source_R1.blend",
+      "bytes": 1052324,
+      "sha256": "4f87bbf4ecd1d9b641d02201684eb7fe501549a6ea89307abc9c9b650929e1ab"
+    },
+    {
+      "path": "checks/art_build.json",
+      "bytes": 998,
+      "sha256": "f84cd94f9201200b9050b35c892e772340a5b9fc2960126c74146dc3654987bc"
+    },
+    {
+      "path": "checks/delivery_geometry.json",
+      "bytes": 1946,
+      "sha256": "ad6297fe8295e54cbee24da22bc098134b5bbc6f3f255cad4253a23a0d9b26c3"
+    },
+    {
+      "path": "checks/geology_build.json",
+      "bytes": 150,
+      "sha256": "97845a3625e5d4a8ebbc77c0ff99e4fd507dcdcb57844b0d459c782bcdbdff3e"
+    },
+    {
+      "path": "checks/lips.json",
+      "bytes": 39829,
+      "sha256": "39691bf711dac53e70d052a10e5e9a281c3b7647018ddf0cd2e3d158400b217a"
+    },
+    {
+      "path": "checks/lower_lip_edges.json",
+      "bytes": 1110,
+      "sha256": "b6efeb7ae50a75f9ea6d737c1c897abe25b4bc6ac74863acd2ef61d3f4b629d1"
+    },
+    {
+      "path": "checks/native_project.json",
+      "bytes": 608,
+      "sha256": "a915b0c6f56953bdba29b441ba75e8ff31604883cfb3f84b3ec29c089f6d1bac"
+    },
+    {
+      "path": "checks/render_metadata.json",
+      "bytes": 1258,
+      "sha256": "e4dbb0c236951f60bc014d9473e9d633bf520e6784971f1cf956d0b6a9d0eac4"
+    },
+    {
+      "path": "checks/terrain.json",
+      "bytes": 289850,
+      "sha256": "fa0d240a4a3e3ffec1fa99d9c5fc81b45bcd200a9c48834749d108932cd2c6fd"
+    },
+    {
+      "path": "mesh.json",
+      "bytes": 272306,
+      "sha256": "879b1c315932cdf299e22dfa725eba29a2f1b67685486d9b814c6cabd79fc176"
+    },
+    {
+      "path": "piton/01_Piton_Front.png",
+      "bytes": 3118969,
+      "sha256": "26b98652ccf81dc8ffc653b09cc6f20a3edaba9c7de76055c9d6b63352809aa1"
+    },
+    {
+      "path": "piton/02_Piton_Side.png",
+      "bytes": 3303880,
+      "sha256": "c21a8166437441f02b3293c4295cca9c214bb41b05c984b2e61d104d7a8f3fff"
+    },
+    {
+      "path": "piton/03_Piton_Sections_Seams.png",
+      "bytes": 135618,
+      "sha256": "dd9e7fe46df09cead8daf97040a761f6065d8304118a315ed33bf7aca10b7d64"
+    },
+    {
+      "path": "piton/04_Piton_Hairline_Close.png",
+      "bytes": 2066283,
+      "sha256": "d77fdc58277fc160cca12155138807272419e2f0d0970ba175d9a4098060f904"
+    },
+    {
+      "path": "piton/piton.glb",
+      "bytes": 13745324,
+      "sha256": "c03096caa8a6af717ae0b966ef797e698866fd50cffacdcd88c7b38aa8e3b690"
+    },
+    {
+      "path": "piton/piton.json",
+      "bytes": 24451,
+      "sha256": "4f3bffde38cfd102fddf31e9bd0ff4d14a4c782e906bebdd6a00003114b1cad1"
+    },
+    {
+      "path": "piton/piton_Collision.glb",
+      "bytes": 88980,
+      "sha256": "31c0af9089437298ae02a519ea3382773c158dd8b791901f83e92ad551ce77b1"
+    },
+    {
+      "path": "piton/scene_lighting.json",
+      "bytes": 417,
+      "sha256": "26a99c866c1afb604f2e6e661907e6a44e7a54d9921843c2331dff69024732a5"
+    },
+    {
+      "path": "piton/validation.json",
+      "bytes": 186173,
+      "sha256": "01fa4287ce5153c73753dcc63c9e4b7f4d1cb308c9cd527e564d9d58224c908f"
+    },
+    {
+      "path": "reference/PROVENANCE.json",
+      "bytes": 561,
+      "sha256": "1401b8d0266d3d4da6a4e8b684b64ed315ad95670ac50f199e661e18b20d125e"
+    },
+    {
+      "path": "reference/REQUEST.md",
+      "bytes": 9914,
+      "sha256": "117552fbecd3e6b13393889fb99c4feb2568dbef2f61bff884b4a159b143304f"
+    },
+    {
+      "path": "reference/Trial_Wall_Cross_Section.png",
+      "bytes": 44872,
+      "sha256": "6d1f73252c94833c1d95dbf37fd9ce93db82775c4b943d42cb15e6505a50cff3"
+    },
+    {
+      "path": "reference/Trial_Wall_Front.png",
+      "bytes": 79596,
+      "sha256": "6e08ad0f249e9bab5792640768ffca601be36d93d33ef54c3e8d1f8b4583482d"
+    },
+    {
+      "path": "reference/request_data.json",
+      "bytes": 2781,
+      "sha256": "d94d8330762d54b42f6f21e8988e9ad3fb8b997969e94e3e766c0eb79e1abcd1"
+    },
+    {
+      "path": "reference/src/pitonwall.js",
+      "bytes": 4647,
+      "sha256": "5668f742c6dc4aa99119adbaa1218a846a94d49636657019c99010592e63c24f"
+    },
+    {
+      "path": "reference/src/terrain.js",
+      "bytes": 25028,
+      "sha256": "ae6c712df3ff2841ac801b5ba66930cf6ec6bec7177865160e5f3c0f05b93316"
+    },
+    {
+      "path": "source/build_geometry.py",
+      "bytes": 11241,
+      "sha256": "8d57780901e85e2ecd6dccc6f6b00709bcb1c528fc6d75e9e35dfc33a39684c2"
+    },
+    {
+      "path": "source/build_scene.py",
+      "bytes": 11014,
+      "sha256": "29acd483e077a304faa06be122ea3517f6dbed018a77ea3f6c65fdfbf6a202ff"
+    },
+    {
+      "path": "source/plot_sections.py",
+      "bytes": 2822,
+      "sha256": "d71a4062e7a613df35f7f97f1a1c156b9d38414928daacbb28140d5804366b32"
+    },
+    {
+      "path": "source/rebuild.py",
+      "bytes": 1169,
+      "sha256": "b7579512a9a3bd1e4b23601841cbe079243b2a37d508d3bcecf09e073085f5a3"
+    },
+    {
+      "path": "source/render_asset.py",
+      "bytes": 2555,
+      "sha256": "8422138806f2531ff1482cb5438cf830d0b7bc5f6fa1c34f5c1bb8b087a8e61a"
+    },
+    {
+      "path": "source/validate_piton.mjs",
+      "bytes": 18912,
+      "sha256": "4b059755bfe94cf2760b693c722540266c9ebdd5c0ff9dcf0ac8ea69dbf7d44d"
+    },
+    {
+      "path": "textures/GENERATED_MATERIAL_PROMPT.txt",
+      "bytes": 1184,
+      "sha256": "0526715e8f45f395ca6717e421787ffbc731c635ca2b7cfa42a4df0b6c694292"
+    },
+    {
+      "path": "textures/granite_normal.png",
+      "bytes": 4362398,
+      "sha256": "3fed62248ba633b5c859a8d66cff92252369cdb70f0ee1be39d55c19d0823f10"
+    },
+    {
+      "path": "textures/granite_roughness.png",
+      "bytes": 1759008,
+      "sha256": "a44d314809868f4b598cd215df764e92a1892bc4a98d70a439b7900ddac57d55"
+    },
+    {
+      "path": "textures/granite_scan_basecolor.png",
+      "bytes": 3931360,
+      "sha256": "a83aaab9a92017c6346e79c7b4452f2800254ad8b312fc9b90c095391e13ddae"
+    },
+    {
+      "path": "textures/ground_basecolor.png",
+      "bytes": 1303180,
+      "sha256": "05fdaa7baca34eec38da9b449ba6239c74a57eaeea08f889ee8d85b4ed977566"
+    },
+    {
+      "path": "textures/ground_normal.png",
+      "bytes": 5334,
+      "sha256": "86993e9276b669289b91c2563b704bd0116c0c59af1949f08c79bfc2e2e8ff9b"
+    },
+    {
+      "path": "textures/ground_roughness.png",
+      "bytes": 356466,
+      "sha256": "7d8fb071d803bc9c3219c8adc9c160eba33c4a9d0b46531641ae6474f9b1d44e"
+    },
+    {
+      "path": "tools/glb_tools.py",
+      "bytes": 1844,
+      "sha256": "547b8d3320cad102d47f645dbdd18916b3b5e469f3f4232b37767c1070261c12"
+    },
+    {
+      "path": "tools/inspect_delivery.py",
+      "bytes": 1968,
+      "sha256": "ad83427b03d368b0efe397b03b082f34787fc59b2a13fd142404884c91803534"
+    },
+    {
+      "path": "tools/inspect_native.py",
+      "bytes": 806,
+      "sha256": "8d374f814cc70b23b93f8253c48b60f584f40565aa95272bb962fbc6706e8f82"
+    }
+  ]
+}

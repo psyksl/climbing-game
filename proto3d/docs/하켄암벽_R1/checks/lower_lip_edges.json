@@ -1,0 +1,57 @@
+[
+  {
+    "id": "S1",
+    "lower_core_edges": 5,
+    "minimum_edge_length_m": 0.3108842198155477
+  },
+  {
+    "id": "S2",
+    "lower_core_edges": 5,
+    "minimum_edge_length_m": 0.2252221017471428
+  },
+  {
+    "id": "S3",
+    "lower_core_edges": 9,
+    "minimum_edge_length_m": 0.18359464739121717
+  },
+  {
+    "id": "S4",
+    "lower_core_edges": 5,
+    "minimum_edge_length_m": 0.20771615289747977
+  },
+  {
+    "id": "M1",
+    "lower_core_edges": 7,
+    "minimum_edge_length_m": 0.18231018082783837
+  },
+  {
+    "id": "M2",
+    "lower_core_edges": 5,
+    "minimum_edge_length_m": 0.20709899855636602
+  },
+  {
+    "id": "M3",
+    "lower_core_edges": 5,
+    "minimum_edge_length_m": 0.23704851988219316
+  },
+  {
+    "id": "F1",
+    "lower_core_edges": 6,
+    "minimum_edge_length_m": 0.28638962751589203
+  },
+  {
+    "id": "F2",
+    "lower_core_edges": 4,
+    "minimum_edge_length_m": 0.3117980172576526
+  },
+  {
+    "id": "F3",
+    "lower_core_edges": 7,
+    "minimum_edge_length_m": 0.20639768044125123
+  },
+  {
+    "id": "F4",
+    "lower_core_edges": 4,
+    "minimum_edge_length_m": 0.25366300939000436
+  }
+]

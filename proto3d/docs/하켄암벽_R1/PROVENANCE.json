@@ -1,0 +1,18 @@
+{
+  "repository": "psyksl/climbing-game",
+  "branch": "claude/trusting-wright-ov2jvz",
+  "date_korea": "2026-12-14",
+  "read_only": true,
+  "files": [
+    {
+      "path": "proto3d/src/terrain.js",
+      "git_blob_sha": "a5a4785bcaca7075360024a2679ee29b49b0d766",
+      "sha256": "ae6c712df3ff2841ac801b5ba66930cf6ec6bec7177865160e5f3c0f05b93316"
+    },
+    {
+      "path": "proto3d/src/pitonwall.js",
+      "git_blob_sha": "32840bed5f82e1ae9ace60ad0b6685270ff58992",
+      "sha256": "5668f742c6dc4aa99119adbaa1218a846a94d49636657019c99010592e63c24f"
+    }
+  ]
+}

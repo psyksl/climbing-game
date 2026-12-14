@@ -1,0 +1,19 @@
+{
+  "theme": "Wild granite piton wall",
+  "sun": {
+    "position_game": [
+      -18,
+      25,
+      15
+    ],
+    "intensity": 3,
+    "color": "#ffecd0"
+  },
+  "ambient_intensity": 0.38,
+  "ground_height": 0,
+  "notes": [
+    "GLB contains no preinstalled pitons, ropes or hammers.",
+    "Hairline ribbon geometry is visual only.",
+    "Use piton_seams points/normals for attachment; collision remains smooth."
+  ]
+}

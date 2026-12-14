@@ -16,11 +16,12 @@ import { ccCommand } from './clipclimb.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), clamp = THREE.MathUtils.clamp;
 // SNAP = 겨눈 자리에서 실금을 찾는 거리 · GAP = 하켄 사이 최소 · RESUME = 박다 만 하켄을 이어 박는 거리 · EYE = 하켄 귀가 벽에서 나온 길이 · HALF = 귀(잡는 곳) 폭의 반
 // REACH·HAM_REACH = 박을 수 있는 거리: 망치 손 어깨–하켄 ≤ 팔 길이 × REACH + HAM_REACH(망치 자루만큼 — 손은 하켄 앞 0.2m에서 친다) · CYC = 게이지 한 바퀴(초) · SWEET = 맞는 자리 · GOOD·OK = 맞음 폭 · STRIKE = 내려치는 동작(초)
-// BELAY = 확보자 자리(땅) · SLACK = 늘어진 로프 · K = 로프 굳기(1/s² · 로프 길이 1m 기준 — 길수록 무름) · ZETA = 감쇠 · MAXEXT = 늘어남 상한 · LOWER_V = 내려 주는 빠르기 · LMIN = 가장 짧은 로프
+// BELAY = 확보자 자리(땅 — 맵에 belay가 있으면 그것 · pitBelay) · SLACK = 늘어진 로프 · K = 로프 굳기(1/s² · 로프 길이 1m 기준 — 길수록 무름) · ZETA = 감쇠 · MAXEXT = 늘어남 상한 · LOWER_V = 내려 주는 빠르기 · LMIN = 가장 짧은 로프
 export const PT = { SNAP: 0.35, GAP: 0.25, RESUME: 0.12, EYE: 0.035, HALF: 0.05, HAM_REACH: 0.12, REACH: 0.98, CYC: 0.9, CYC_K: 0.88, CYC_MIN: 0.5, SWEET: 0.8, GOOD: 0.06, OK: 0.15, HITS: 3, OKV: 0.4, BENT: 3, STRIKE: 0.22, WAIT: 0.4,
   BELAY: [0, 0, 1.2], SLACK: 0.3, K: 600, KMIN: 150, KMAX: 900, ZETA: 0.5, MAXEXT: 0.8, CATCH_V: 1.0, LOWER_V: 0.8, LMIN: 0.45, MSG_T: 1.6, SWING_DAMP: 2.0, HANG_OUT: 0.45 };
 const W_ = S => S.worldAll || S.world;
 export const pitMapOf = S => W_(S)?.pitMap || null;
+export const pitBelay = M => V(...(M?.belay || PT.BELAY));
 export function pitReset(S) { const M = pitMapOf(S); S.pit = M ? { left: M.count, list: [], ham: null, rope: { L: null, air: false, caught: false, hang: false }, msg: null, msgT: 0, ev: [], seq: 0 } : null; if (M) pitSync(S); }
 const say = (P, m) => { P.msg = m; P.msgT = PT.MSG_T; };
 export const harness = S => S.body.pos.clone().addScaledVector(UP, DIM.hipY);
@@ -28,13 +29,15 @@ export const harness = S => S.body.pos.clone().addScaledVector(UP, DIM.hipY);
 export function pitTop(P) { let best = null; for (const p of P.list) if (p.done && (!best || p.p[1] > best.p[1])) best = p; return best; }
 export function pitAnchor(P) { const best = pitTop(P); return best ? V(...best.p).addScaledVector(V(...best.n), PT.EYE) : null; }
 
+// 실금 마디 i의 t 자리 바깥 방향: 점마다 법선(ns — 곡면 맵 · p3d-0.24.1)이 있으면 두 끝 사이를 잇고, 없으면 실금 하나의 n
+const seamN = (s, i, t) => (s.ns ? V(...s.ns[i]).lerp(V(...s.ns[i + 1]), t).normalize() : V(...s.n));
 // 실금 위의 가장 가까운 점
 function seamNear(M, q) { let best = null;
   M.seams.forEach((s, si) => { for (let i = 0; i + 1 < s.pts.length; i++) { const a = V(...s.pts[i]), b = V(...s.pts[i + 1]), ab = b.clone().sub(a), t = clamp(q.clone().sub(a).dot(ab) / ab.lengthSq(), 0, 1), p = a.addScaledVector(ab, t), d = p.distanceTo(q);
-    if (!best || d < best.d) best = { p, n: V(...s.n), d, si }; } });
+    if (!best || d < best.d) best = { p, n: seamN(s, i, t), d, si }; } });
   return best; }
 function seamSamples(M, step = 0.02) { const out = []; M.seams.forEach((s, si) => { for (let i = 0; i + 1 < s.pts.length; i++) { const a = V(...s.pts[i]), b = V(...s.pts[i + 1]), L = a.distanceTo(b), n = Math.max(1, Math.ceil(L / step));
-  for (let k = 0; k <= n; k++) out.push({ p: a.clone().lerp(b, k / n), n: V(...s.n), si }); } }); return out; }
+  for (let k = 0; k <= n; k++) out.push({ p: a.clone().lerp(b, k / n), n: seamN(s, i, k / n), si }); } }); return out; }
 const armLen = () => DIM.upperArm + DIM.foreArm;
 const shoulder = (S, e) => worldPos(S.rig.bones[`upperArm.${e ? 'R' : 'L'}`]);
 // strict = 박은 뒤 그 손으로 잡을 수 있는 거리(겨누지 않은 F의 자동 자리 — 박고 바로 잡게) · 아니면 망치 자루만큼 더(겨눈 자리)

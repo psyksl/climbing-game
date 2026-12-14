@@ -1,18 +1,20 @@
 // p3d-0.24.0 하켄 판 그림(읽기만 — 계산 상태를 바꾸지 않는다): 바위 벽 · 실금 · 박힌·박는 중인 하켄 · 로프 · 망치 · 박기 게이지
 //   치수는 piton.js(PT)와 pitonwall.js(PWALL·PSEAMS)에서 읽는다. 그림 모양·색·문구는 임시(M4에서 GPT)
 import * as THREE from 'three';
-import { PT, pitAnchor, harness } from './piton.js';
+import { PT, pitAnchor, harness, pitBelay } from './piton.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0);
-export function makePitonArt(scene, J) {
+// wall = 벽·실금을 그림(시험 벽 — GPT 맵은 보이는 모델 GLB에 벽·실금이 있으므로 끔)
+export function makePitonArt(scene, J, { wall = true } = {}) {
   const grp = new THREE.Group(); grp.name = '하켄 판'; scene.add(grp);
+  const belay = pitBelay(J.piton);
   // 벽: 면 자료 그대로(물리와 같은 면) · 화강암 비슷한 색에 아주 옅은 얼룩(정점 색)
-  { const g = new THREE.BufferGeometry(), n = J.verts.length / 3, col = new Float32Array(n * 3);
+  if (wall) { const g = new THREE.BufferGeometry(), n = J.verts.length / 3, col = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) { const x = J.verts[3 * i], y = J.verts[3 * i + 1], k = 0.86 + 0.08 * Math.sin(x * 2.1 + y * 1.3) * Math.cos(y * 0.7 - x * 0.4); col[3 * i] = 0.55 * k; col[3 * i + 1] = 0.53 * k; col[3 * i + 2] = 0.50 * k; }
     g.setAttribute('position', new THREE.Float32BufferAttribute(J.verts, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setIndex(J.tris); g.computeVertexNormals();
     const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true })); m.castShadow = m.receiveShadow = true; grp.add(m); }
   // 실금: 면 바로 앞의 가는 검은 띠
-  { const mat = new THREE.MeshBasicMaterial({ color: '#1d1b19' });
+  if (wall) { const mat = new THREE.MeshBasicMaterial({ color: '#1d1b19' });
     for (const s of J.seams || []) for (let i = 0; i + 1 < s.pts.length; i++) { const a = V(...s.pts[i]), b = V(...s.pts[i + 1]), d = b.clone().sub(a), L = d.length();
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.014, L + 0.01, 0.004), mat); m.position.copy(a).add(b).multiplyScalar(0.5).addScaledVector(V(...s.n), 0.002); m.quaternion.setFromUnitVectors(UP, d.normalize()); grp.add(m); } }
   // 하켄(날 + 고리) · 로프 마디 · 망치 — 모아 두고 다시 씀
@@ -35,7 +37,7 @@ export function makePitonArt(scene, J) {
     let k = 0; for (const p of P.list) { const o = pitMesh(k++), n = V(...p.n), out = (1 - Math.min(1, p.prog / PT.HITS)) * 0.06; o.visible = true; o.position.set(...p.p).addScaledVector(n, out); o.quaternion.setFromUnitVectors(V(0, 0, 1), n); o.userData.blade.scale.set(1, 1, 1); }
     for (; k < pitPool.length; k++) pitPool[k].visible = false;
     // 로프: 확보점 → 박힌 하켄(박은 차례) → 안전벨트
-    const pts = [V(...PT.BELAY)]; for (const p of P.list) if (p.done) pts.push(V(...p.p).addScaledVector(V(...p.n), PT.EYE)); pts.push(harness(S));
+    const pts = [belay.clone()]; for (const p of P.list) if (p.done) pts.push(V(...p.p).addScaledVector(V(...p.n), PT.EYE)); pts.push(harness(S));
     let s = 0; if (pts.length > 2 || pitAnchor(P)) for (let i = 0; i + 1 < pts.length; i++) { const a = pts[i], b = pts[i + 1], d = b.clone().sub(a), L = d.length(); if (L < 1e-3) continue; const m = ropeSeg(s++); m.visible = true; m.position.copy(a).add(b).multiplyScalar(0.5); m.scale.set(1, L, 1); m.quaternion.setFromUnitVectors(UP, d.multiplyScalar(1 / L)); }
     for (; s < ropePool.length; s++) ropePool[s].visible = false;
     // 망치: 박는 손에 · 머리는 하켄 쪽, 들어 올린 만큼(H.w) 위로
